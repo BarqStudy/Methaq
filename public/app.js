@@ -489,6 +489,7 @@ const universityEventTypes = [
   ['study','الدراسة','book-open',/.*/]
 ];
 let selectedUniversityTerm;
+let universityFilter = 'all';
 let showPastUniversityEvents = false;
 const universityMonth = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'});
 const universityShortDate = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'short',timeZone:'UTC'});
@@ -498,10 +499,12 @@ function universityPage() {
   const upcomingTerm = universityTerms.findIndex(([,events])=>events.some(([,start,end])=>(end || start)>=today));
   const selected = selectedUniversityTerm ?? Math.max(0,upcomingTerm);
   const [name,events] = universityTerms[selected];
-  const sorted = [...events].sort((a,b)=>a[1].localeCompare(b[1]));
+  const typeOf = ([title]) => universityEventTypes.find(([, , ,pattern])=>pattern.test(title));
+  const sorted = events.filter(event=>universityFilter==='all'||typeOf(event)[0]===universityFilter)
+    .sort((a,b)=>a[1].localeCompare(b[1]));
   const remaining = sorted.filter(([,start,end])=>(end || start)>=today);
   const past = sorted.filter(([,start,end])=>(end || start)<today);
-  const next = remaining.find(([,start])=>start>=today) ?? remaining[0];
+  const next = remaining.find(([,start,end])=>end&&start<=today) ?? remaining[0];
   function eventRow([title,start,end], expired=false) {
     const [type,category,symbol] = universityEventTypes.find(([, , ,pattern])=>pattern.test(title));
     const ongoing = end && start <= today;
@@ -532,13 +535,16 @@ function universityPage() {
       <span>${icon('calendar-clock')} ${next[1]<today?'جارٍ الآن':'أقرب موعد'}</span>
       <h2>${esc(next[0])}</h2>
       <div class="academic-highlight-footer">
-        <time datetime="${next[1]}">${formatUniversityDate(next[1])}${next[2]?' – '+formatUniversityDate(next[2]):''}</time>
+        <time datetime="${next[1]}">${formatUniversityDate(next[1])}</time>${next[2]?`<time datetime="${next[2]}">إلى ${formatUniversityDate(next[2])}</time>`:''}
         ${!next[2]&&next[1]===today?'<span class="countdown-chip">اليوم</span>':countdown(Date.parse(next[1]<=today&&next[2]?next[2]+'T23:59:59+03:00':next[1]+'T00:00:00+03:00'),next[1]<=today?'حتى نهاية الفترة':'الوقت المتبقي')}
       </div>
     </section>`:''}
+    <div class="academic-filters" role="group" aria-label="تصفية المواعيد">
+      ${[['all','الكل'],...universityEventTypes].map(([key,label,symbol])=>`<button type="button" data-action="universityFilter" data-value="${key}" aria-pressed="${key===universityFilter}">${symbol?icon(symbol):''}${label}</button>`).join('')}
+    </div>
     <h2 class="academic-title">أحداث ${name}</h2>
     ${timeline(remaining.filter(entry=>entry!==next))}
-    ${!remaining.length?'<p class="panel bodycopy">انتهت مواعيد هذا الفصل.</p>':''}
+    ${!remaining.length?`<p class="panel bodycopy">${universityFilter==='all'?'انتهت مواعيد هذا الفصل.':'لا توجد مواعيد قادمة من هذا النوع.'}</p>`:''}
     ${past.length?`<button type="button" class="secondary wide" data-action="universityPast" aria-expanded="${showPastUniversityEvents}">${showPastUniversityEvents?'إخفاء':'عرض'} المواعيد المنتهية (${num(past.length)})</button>
     ${showPastUniversityEvents?timeline(past,true):''}`:''}
   </div>`;
@@ -1195,8 +1201,14 @@ document.addEventListener('click',event=>{
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='previewReminder')openAppointmentReminder();
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
+  else if(action==='universityFilter'){
+    universityFilter=value;
+    render(true);
+    page.querySelector('[data-action="universityFilter"][aria-pressed="true"]')?.focus({preventScroll:true});
+  }
   else if(action==='universityTerm'){
     selectedUniversityTerm=Number(value);
+    universityFilter='all';
     showPastUniversityEvents=false;
     render(true);
   }

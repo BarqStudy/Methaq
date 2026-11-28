@@ -1160,3 +1160,12 @@ body{font-size:17px}
 .academic-calendar .academic-event-copy strong{font-size:15px}
 .academic-calendar .academic-event-copy small{font-size:12px}
 .academic-calendar .academic-event .countdown-chip{max-width:76px}
+.academic-filters{display:flex;gap:7px;flex-wrap:wrap;margin-block:14px}
+.academic-filters button{
+  display:inline-flex;align-items:center;gap:5px;min-height:44px;padding-inline:11px;
+  border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--text);font-size:12px;
+}
+.academic-filters button i{width:14px;height:14px}
+.academic-filters button[aria-pressed=true]{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft)}
+.academic-calendar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.academic-highlight-footer .countdown-chip{margin-inline-start:auto}
