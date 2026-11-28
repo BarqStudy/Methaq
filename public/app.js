@@ -228,7 +228,29 @@ function dashboard() {
     </section>
   </div>`;
 }
+let soloSession;
+function saveSoloSession() {
+  const key = 'methaq.solo.' + (tg?.initDataUnsafe?.user?.id ?? guestId);
+  try {
+    if (soloSession) localStorage.setItem(key,JSON.stringify(soloSession));
+    else localStorage.removeItem(key);
+  } catch { /* Storage may be unavailable. */ }
+}
+try {
+  const saved = JSON.parse(localStorage.getItem('methaq.solo.' + (tg?.initDataUnsafe?.user?.id ?? guestId)));
+  if (Number.isFinite(saved?.endsAt) && typeof saved.goal==='string') soloSession=saved;
+} catch { /* Leave the timer idle if storage is unavailable. */ }
 function home() {
+  if (soloSession) return `<div class="inner focus-home">
+    ${studyTabs()}
+    <section class="panel stack">
+      <h2>جلسة مذاكرة فردية</h2>
+      ${soloSession.goal ? `<p class="bodycopy">${esc(soloSession.goal)}</p>` : ''}
+      <strong class="digits" id="solo-clock" dir="ltr">00:00</strong>
+      <p class="bodycopy" id="solo-status" role="status">الوقت المتبقي</p>
+      ${button('endSolo','إنهاء الجلسة','secondary','square')}
+    </section>
+  </div>`;
   return `<div class="inner focus-home">
     ${studyTabs()}
     ${studentProfile()}
@@ -240,7 +262,9 @@ function home() {
     </section>
     <section class="duration-picker" aria-label="اختيار سريع للمدة"><div class="duration-picker-head"><span>${icon('clock-3')} اختيار سريع</span><small>بالدقائق</small></div><div class="durations" role="group" aria-label="مدة الجلسة">${durations.map(m=>`<button type="button" class="duration ${m===chosen?'on':''}" data-action="duration" data-value="${m}" aria-pressed="${m===chosen}"><strong>${num(m)}</strong><span>دقيقة</span></button>`).join('')}</div></section>
     <form class="panel form-main create-room-form" id="create-session-form"><button class="create-room-heading" aria-label="إنشاء غرفة جديدة"><span class="tile-icon">${icon('plus')}</span><span><strong>إنشاء غرفة</strong><small>اضغط هنا بعد اختيار المدة</small></span></button>
-    <label class="field">هدف الجلسة <small class="optional">اختياري</small><input maxlength="160" name="goal" placeholder="ماذا ستنجز في هذه الجلسة؟" value="${esc(goal)}"></label></form></div>`;
+    <label class="field">هدف الجلسة <small class="optional">اختياري</small><input maxlength="160" name="goal" placeholder="ماذا ستنجز في هذه الجلسة؟" value="${esc(goal)}"></label>
+    ${button('startSolo','ذاكر لحالك','primary wide','timer')}
+    </form></div>`;
 }
 function roomsPage(){
   const joining=isInvite();
@@ -911,6 +935,19 @@ function formatClock(seconds) {
   return [Math.floor(seconds/60),seconds%60].map(value=>String(value).padStart(2,'0')).join(':');
 }
 function updateClock() {
+  const soloClock = document.querySelector('#solo-clock');
+  if (soloClock && soloSession) {
+    const seconds = Math.max(0,Math.ceil((soloSession.endsAt-Date.now())/1000));
+    const time = formatClock(seconds);
+    if (soloClock.textContent!==time) soloClock.textContent=time;
+    if (!seconds) {
+      const status = document.querySelector('#solo-status');
+      if (status.textContent!=='انتهت جلسة المذاكرة') {
+        status.textContent='انتهت جلسة المذاكرة';
+        soloClock.closest('section').querySelector('[data-action="endSolo"]').textContent='رجوع للمؤقت';
+      }
+    }
+  }
   const countdownNow = Date.now();
   document.querySelectorAll('[data-countdown]').forEach(element=>{
     const label = countdownText(Number(element.dataset.countdown),countdownNow);
@@ -1121,6 +1158,17 @@ document.addEventListener('click',event=>{
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='previewReminder')openAppointmentReminder();
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
+  else if(action==='startSolo'){
+    if (soloSession || (room && room.phase!=='outcome')) return;
+    soloSession={endsAt:Date.now()+chosen*60000,goal:goal.trim()};
+    saveSoloSession();
+    render(true);
+  }
+  else if(action==='endSolo'){
+    soloSession=null;
+    saveSoloSession();
+    render(true);
+  }
   else if(action==='startTour')startTour();
   else if(action==='absenceCalculator')openAbsenceCalculator();
   else if (action==='duration') {
