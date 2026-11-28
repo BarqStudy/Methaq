@@ -933,7 +933,12 @@ function applyAppearance() {
     document.documentElement.style.setProperty('--specialty-first',first);
     document.documentElement.style.setProperty('--specialty-second',second);
     document.documentElement.style.setProperty('--specialty-symbol','url(/icons/'+symbol+'.svg)');
-  } else delete document.documentElement.dataset.specialty;
+  } else {
+    delete document.documentElement.dataset.specialty;
+    for (const property of ['--specialty-first','--specialty-second','--specialty-symbol']) {
+      document.documentElement.style.removeProperty(property);
+    }
+  }
   const custom = profile?.appearance?.custom;
   if (palette==='custom' && custom) {
     document.documentElement.style.setProperty('--custom-color',custom.first);

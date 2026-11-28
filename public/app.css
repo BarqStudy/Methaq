@@ -1304,8 +1304,14 @@ body{font-size:17px}
 }
 :root[data-mode] .dashboard-hero{
   color:var(--text);border-color:var(--themed-edge);
-  background:radial-gradient(ellipse at 3% 5%,color-mix(in srgb,var(--theme-secondary) 27%,transparent),transparent 65%),
-    linear-gradient(145deg,var(--themed-panel),color-mix(in srgb,var(--theme-primary) 19%,var(--panel)));
+  background:linear-gradient(145deg,
+    color-mix(in srgb,var(--theme-primary) 36%,var(--panel)),
+    color-mix(in srgb,var(--theme-secondary) 28%,var(--panel)));
+}
+:root[data-mode="dark"] .dashboard-hero{
+  background:linear-gradient(145deg,
+    color-mix(in srgb,var(--theme-primary) 46%,var(--panel)),
+    color-mix(in srgb,var(--theme-secondary) 33%,var(--panel)));
 }
 :root[data-mode] .dashboard-hero .student-profile,
 :root[data-mode] .dashboard-shortcuts button,
