@@ -218,6 +218,7 @@ function dashboard() {
   return `<div class="inner focus-home student-dashboard">
     <section class="dashboard-hero" aria-label="خدمات طلاب جامعة نجران">
       ${studentProfile()}
+      <div class="dashboard-intro"><h1>مساحتك الدراسية</h1><p>جامعة نجران</p></div>
       <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
         ${service('home','timer','المذاكرة')}
         ${service('university','calendar-days','تقويم الجامعة')}

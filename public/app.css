@@ -1290,3 +1290,45 @@ body{font-size:17px}
 }
 .study-session-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .study-session-actions>button{min-height:48px;margin:0;padding-inline:6px}
+.dashboard-intro{
+  padding:16px 4px 20px;
+  background:repeating-radial-gradient(circle at 12% 54%,transparent 0 12px,color-mix(in srgb,var(--theme-primary) 19%,transparent) 13px 14px,transparent 15px 23px) left center/115px 100% no-repeat;
+}
+.dashboard-intro h1{font-size:clamp(24px,6vw,34px);line-height:1.25;margin:0}
+.dashboard-intro p{color:var(--muted);margin-top:4px;font-size:14px}
+:root{
+  --theme-primary:var(--specialty-first,var(--accent));
+  --theme-secondary:var(--specialty-second,var(--accent));
+  --themed-panel:color-mix(in srgb,var(--theme-primary) 9%,var(--panel));
+  --themed-edge:color-mix(in srgb,var(--theme-primary) 28%,var(--line));
+}
+:root[data-mode] .dashboard-hero{
+  color:var(--text);border-color:var(--themed-edge);
+  background:radial-gradient(ellipse at 3% 5%,color-mix(in srgb,var(--theme-secondary) 27%,transparent),transparent 65%),
+    linear-gradient(145deg,var(--themed-panel),color-mix(in srgb,var(--theme-primary) 19%,var(--panel)));
+}
+:root[data-mode] .dashboard-hero .student-profile,
+:root[data-mode] .dashboard-shortcuts button,
+:root[data-mode] .top .top-inner{
+  color:var(--text);
+  background:color-mix(in srgb,var(--themed-panel) 84%,transparent);
+  border-color:var(--themed-edge);
+}
+:root[data-mode] .dashboard-hero .student-profile small{color:var(--muted)}
+:root[data-mode] .dashboard-shortcuts button span{
+  color:var(--text);border-color:var(--themed-edge);
+  background:color-mix(in srgb,var(--theme-primary) 20%,var(--panel));
+}
+:root[data-mode] .dashboard-shortcuts button:is(:hover,:focus-visible) span{background:color-mix(in srgb,var(--theme-primary) 32%,var(--panel))}
+:root[data-mode] .dock.dock-connected .dock-links{
+  background:color-mix(in srgb,var(--themed-panel) 94%,transparent);
+  border:1px solid var(--themed-edge);
+}
+:root[data-mode] .dock.dock-connected .dock-links button{color:var(--text)}
+:root[data-mode] .dock.dock-connected .dock-links button[aria-current=page]{
+  background:color-mix(in srgb,var(--theme-primary) 25%,var(--panel));border-color:var(--themed-edge);
+}
+:root[data-mode] .panel:not([data-decoration],.student-profile){
+  border-color:var(--themed-edge);
+  background-color:var(--themed-panel);
+}
