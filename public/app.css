@@ -1238,6 +1238,29 @@ body{font-size:17px}
   .dock-connected .dock-links button:active{transform:scale(.95)}
 }
 .dashboard-shortcuts button:hover span,.dashboard-shortcuts button:focus-visible span{background:#ffffff28}
+:root[data-mode="light"] .dashboard-hero{
+  background:linear-gradient(145deg,#f8fffd,#e0f1ed);
+  border-color:#c7e2da;color:#153f36;
+}
+:root[data-mode="light"] .dashboard-hero .student-profile{
+  background:#ffffffa6;border-color:#fff;color:#173d35;
+  box-shadow:0 5px 16px #17554912;
+}
+:root[data-mode="light"] .dashboard-hero .student-profile small{color:#46675f}
+:root[data-mode="light"] .dashboard-shortcuts button{
+  background:#ffffffc9;border-color:#cde4dd;color:#173d35;
+}
+:root[data-mode="light"] .dashboard-shortcuts button span{
+  background:#e1f4ec;border-color:#c8e5da;color:#176957;
+}
+:root[data-mode="light"] .dashboard-shortcuts button:is(:hover,:focus-visible) span{background:#cceee1}
+:root[data-mode="light"] .dock.dock-connected .dock-links{
+  background:#fafffdef;border:1px solid #cfe6de;box-shadow:0 8px 22px #153f3626;
+}
+:root[data-mode="light"] .dock-connected .dock-links button{color:#345a50}
+:root[data-mode="light"] .dock-connected .dock-links button[aria-current=page]{
+  background:#d5f2e7;color:#135746;border-color:#bce6d7;
+}
 :root .dock.dock-connected{
   --dock-ink:#142a27;
   display:flex;align-items:center;gap:9px;
