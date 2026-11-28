@@ -216,7 +216,8 @@ function dashboard() {
     <span>${icon(symbol)}</span>${label}
   </button>`;
   return `<div class="inner focus-home student-dashboard">
-    <section class="dashboard-hero" aria-label="خدمات طلاب جامعة نجران">
+    <section class="dashboard-hero" ${decorationStyle()} aria-label="خدمات طلاب جامعة نجران">
+      ${decorationIcon()}
       ${studentProfile()}
       <div class="dashboard-intro"><h1>مساحتك الدراسية</h1><p>جامعة نجران</p></div>
       <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">

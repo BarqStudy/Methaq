@@ -1303,16 +1303,16 @@ body{font-size:17px}
   --themed-edge:color-mix(in srgb,var(--theme-primary) 28%,var(--line));
 }
 :root[data-mode] .dashboard-hero{
-  color:var(--text);border-color:var(--themed-edge);
-  background:linear-gradient(145deg,
-    color-mix(in srgb,var(--theme-primary) 36%,var(--panel)),
-    color-mix(in srgb,var(--theme-secondary) 28%,var(--panel)));
+  color:var(--text);border-color:var(--glass-edge);
+  background:
+    radial-gradient(ellipse at 12% 70%,color-mix(in srgb,var(--theme-primary) 24%,transparent),transparent 64%),
+    linear-gradient(140deg,var(--glass-rim),transparent 62%),
+    var(--glass-fill);
 }
-:root[data-mode="dark"] .dashboard-hero{
-  background:linear-gradient(145deg,
-    color-mix(in srgb,var(--theme-primary) 46%,var(--panel)),
-    color-mix(in srgb,var(--theme-secondary) 33%,var(--panel)));
+.dashboard-hero>.decoration-art{
+  inset-inline-end:8%;inset-block-end:23%;opacity:.55;
 }
+.dashboard-hero>.decoration-art i{width:56px;height:56px}
 :root[data-mode] .dashboard-hero .student-profile,
 :root[data-mode] .dashboard-shortcuts button,
 :root[data-mode] .top .top-inner{
