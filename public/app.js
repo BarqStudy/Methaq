@@ -809,6 +809,7 @@ function openAppearance() {
     </section>
     ${button('resetAppearance','استعادة المظهر الافتراضي','secondary','rotate-ccw')}
     ${button('startTour','إعادة الجولة التعريفية','plain','map')}
+    ${button('previewReminder','معاينة تنبيه الموعد','secondary','bell-ring')}
     ${adminAccessDetails()}</div>`;
   if (!dialog.open) dialog.showModal();
 }
@@ -945,7 +946,11 @@ function showAppointmentReminder() {
     return !entry.completed && !entry.started_at && due <= now && due > now - 86400000;
   });
   if (!item) return;
+  openAppointmentReminder(item);
+}
+function openAppointmentReminder(item = {id:'',title:'موعد تجريبي',details:'جرّب شكل تنبيه الموعد.'}) {
   dialog.innerHTML = `<section class="appointment-reminder stack" aria-labelledby="reminder-title">
+    <button type="button" class="reminder-close" data-action="reminderClose" data-value="${esc(item.id)}" aria-label="إغلاق التنبيه">×</button>
     <div class="reminder-art" aria-hidden="true"><span class="reminder-bell"><span></span></span></div>
     <div><h2 id="reminder-title">حان موعدك</h2><p>${esc(item.title)}</p>
     ${item.details ? `<p class="bodycopy">${esc(item.details)}</p>` : ''}</div>
@@ -953,7 +958,7 @@ function showAppointmentReminder() {
       ${button('reminderSnooze','غفوة 10 دقائق','secondary','alarm-clock',item.id)}
       ${button('reminderStart','بدأت الموعد','primary','check',item.id)}
     </div></section>`;
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
 }
 setInterval(showAppointmentReminder,1000);
 dialog.addEventListener('cancel',event=>{
@@ -963,13 +968,14 @@ async function answerAppointmentReminder(id, choice, control) {
   const card = control.closest('.appointment-reminder');
   const controls = [...card.querySelectorAll('button')];
   controls.forEach(button => button.disabled = true);
+  if (!id) return closeAppointmentReminder(card);
   try {
     const {error,snoozed_until,started_at} = await socket.timeout(6000).emitWithAck('appointmentReminder',{appointment:id,choice});
     if (error) throw new Error(error);
     const item = appointmentsData?.find(entry => entry.id===id);
     if (item) Object.assign(item,{snoozed_until,started_at});
     saveAppointmentsCache();
-    if (card.isConnected && dialog.open) dialog.close();
+    closeAppointmentReminder(card);
     if (tab==='appointments') render(true);
     toast(choice==='snooze'?'بنذكّرك بعد 10 دقائق.':'تم تسجيل بدء الموعد.');
   } catch (error) {
@@ -980,6 +986,15 @@ async function answerAppointmentReminder(id, choice, control) {
     message.textContent = error.message || 'تعذّر تحديث الموعد.';
     card.append(message);
   }
+}
+function closeAppointmentReminder(card) {
+  if (!card?.isConnected || !dialog.open) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return dialog.close();
+  const animation = dialog.animate([{transform:'translateY(0)'},{transform:'translateY(110%)'}],{duration:230,easing:'ease-in',fill:'forwards'});
+  animation.finished.then(()=>{
+    if (card.isConnected && dialog.open) dialog.close();
+    animation.cancel();
+  }).catch(()=>{});
 }
 function modal(title,text,buttons) {
   dialog.innerHTML = `<div class="stack"><h2>${title}</h2><p class="bodycopy">${text}</p><div class="actions">${buttons}</div></div>`;
@@ -1081,7 +1096,8 @@ document.addEventListener('click',event=>{
     if(tourIndex>=tourSteps.length-1)endTour(true);else{tourIndex++;showTourStep();}
   } else if(action==='tourPrevious'){tourIndex=Math.max(0,tourIndex-1);showTourStep();}
   else if(action==='tourSkip')endTour(true);
-  else if(action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
+  else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
+  else if(action==='previewReminder')openAppointmentReminder();
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
   else if(action==='startTour')startTour();
   else if(action==='absenceCalculator')openAbsenceCalculator();

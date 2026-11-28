@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>معاينة تنبيه ميثاق</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-content:center;gap:12px;padding:12px;background:#0e0e12;color:#fff;font:16px system-ui}
+main{position:relative;width:min(390px,calc(100vw - 24px));height:min(650px,80dvh);overflow:hidden;border-radius:36px;background:#211d30;border:1px solid #ffffff28;padding:24px}
+section{position:absolute;inset:auto 12px 12px;overflow:auto;max-height:calc(100% - 24px);padding:0 20px 20px;border-radius:32px;background:linear-gradient(#7673e6,#3d3b73 38%,#15141c 66%);transform:translateY(calc(100% + 12px));visibility:hidden;transition:transform .45s cubic-bezier(.2,.8,.25,1),visibility 0s .45s}
+section.open{transform:none;visibility:visible;transition-delay:0s}
+.art{display:grid;place-items:center;height:clamp(130px,29vh,205px);background:radial-gradient(ellipse,#dbd8ff55,transparent 62%)}
+.bell{width:98px;height:92px;position:relative;isolation:isolate;transform-origin:top center;animation:ring 2.8s ease-in-out infinite}
+.bell span{position:absolute;inset:0 0 14px;border-radius:50% 50% 23% 23% / 72% 72% 29% 29%;background:radial-gradient(ellipse at 35% 24%,#d9d6ff,#9d9bf2 57%,#565397);box-shadow:inset -8px -7px 12px #44397865}
+.bell span::after{content:"";position:absolute;inset:auto -5px 0;height:12px;border-radius:50%;background:linear-gradient(#aaa7ff,#635f9e)}
+.bell::after{content:"";position:absolute;bottom:0;left:36%;width:28%;aspect-ratio:1;border-radius:50%;background:linear-gradient(135deg,#b5afff,#635d9d);z-index:-1;transform-origin:50% -40%;animation:ring 2.8s .14s ease-in-out infinite reverse}
+@keyframes ring{0%,50%,100%{transform:rotate(0)}10%{transform:rotate(-12deg)}22%{transform:rotate(12deg)}34%{transform:rotate(-6deg)}}
+h2{margin:0;font-size:24px}p{color:#b1aebf;margin:8px 0 20px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:999px;background:#302d40;padding:10px}
+.close{position:absolute;top:14px;right:14px;width:32px;height:32px;padding:0;background:#ffffff26}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.start{background:#8a85ff;color:#171528}
+@media(prefers-reduced-motion:reduce){section,.bell,.bell::after{transition:none;animation:none}}
+</style>
+<main aria-label="معاينة ميثاق"><h1>ميثاق</h1>
+<section aria-labelledby="title" inert>
+  <button class="close" aria-label="إغلاق التنبيه">×</button>
+  <div class="art" aria-hidden="true"><div class="bell"><span></span></div></div>
+  <h2 id="title">حان موعدك</h2><p>موعد تجريبي</p>
+  <div class="actions"><button>غفوة 10 دقائق</button><button class="start">بدأت الموعد</button></div>
+</section>
+</main>
+<button id="show">إظهار التنبيه</button>
+<script>
+const sheet=document.querySelector('section');
+const replay=document.querySelector('#show');
+function show(){sheet.inert=false;sheet.classList.add('open');sheet.querySelector('.close').focus()}
+function dismiss(){sheet.inert=true;sheet.classList.remove('open');replay.focus()}
+replay.addEventListener('click',show);
+sheet.querySelectorAll('button').forEach(button=>button.addEventListener('click',dismiss));
+requestAnimationFrame(()=>requestAnimationFrame(show));
+</script>
+</html>

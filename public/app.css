@@ -969,6 +969,23 @@ dialog:has(.appointment-reminder){padding:0;overflow:auto;border:1px solid #9790
 .reminder-actions .secondary{background:#363044;border-color:#514766}
 .reminder-actions .primary{background:#a18aff;color:#1e133c;border-color:transparent}
 .reminder-error{color:var(--danger);font-size:12px}
+dialog:has(.appointment-reminder){
+  position:fixed;inset:auto 12px max(12px,env(safe-area-inset-bottom));margin:0 auto;
+  width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 24px);
+  border-radius:32px;background:#15141c;
+}
+dialog[open]:has(.appointment-reminder){animation:reminder-rise .48s cubic-bezier(.2,.8,.25,1) both}
+dialog:has(.appointment-reminder)::backdrop{background:#0e0e128c}
+.appointment-reminder{position:relative;gap:20px;padding:0 24px 24px}
+.reminder-art{min-height:clamp(160px,35dvh,240px);margin-inline:-24px;background:radial-gradient(ellipse at 50% 44%,#dedbff55,transparent 58%),linear-gradient(#7673e6,#3d3b73 57%,#15141c)}
+.reminder-bell>span{background:radial-gradient(ellipse at 36% 22%,#c9c8ff,#9d9bf2 58%,#6260ab)}
+.appointment-reminder .reminder-close{position:absolute;z-index:2;top:16px;right:16px;width:32px;height:32px;border:0;border-radius:50%;background:#ffffff26;color:white;font-size:20px;backdrop-filter:blur(8px)}
+.appointment-reminder h2{font-size:24px;color:#fff}
+.appointment-reminder .bodycopy{color:#aaa9b6}
+.reminder-actions .primary{background:#8a85ff;color:#151427}
+.reminder-actions .secondary{background:#25242b;border-color:#ffffff18}
+@keyframes reminder-rise{from{transform:translateY(110%)}to{transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){dialog[open]:has(.appointment-reminder){animation:none}}
 .student-profile[data-decoration]{background:linear-gradient(115deg,color-mix(in srgb,var(--decoration) 16%,var(--panel)),var(--panel) 72%)}
 .student-profile[data-decoration]::after{content:none}
 .student-profile[data-decoration]>.decoration-art{display:grid;position:static;z-index:auto;order:3;place-items:center;flex:0 0 42px;height:42px;border-radius:14px;background:color-mix(in srgb,var(--decoration) 16%,var(--panel));transform:none;opacity:1}
