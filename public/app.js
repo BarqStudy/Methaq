@@ -951,7 +951,29 @@ function showAppointmentReminder() {
 function openAppointmentReminder(item = {id:'',title:'موعد تجريبي',details:'جرّب شكل تنبيه الموعد.'}) {
   dialog.innerHTML = `<section class="appointment-reminder stack" aria-labelledby="reminder-title">
     <button type="button" class="reminder-close" data-action="reminderClose" data-value="${esc(item.id)}" aria-label="إغلاق التنبيه">×</button>
-    <div class="reminder-art" aria-hidden="true"><span class="reminder-bell"><span></span></span></div>
+    <div class="reminder-art" aria-hidden="true">
+      <svg class="reminder-bell-art" viewBox="0 0 210 190" focusable="false">
+        <defs>
+          <radialGradient id="bell-shell" cx=".36" cy=".22" r=".83">
+            <stop stop-color="#c6c4ff"/><stop offset=".55" stop-color="#9d9bea"/><stop offset="1" stop-color="#6662b2"/>
+          </radialGradient>
+          <linearGradient id="bell-cavity" x2="0" y2="1">
+            <stop stop-color="#38336f"/><stop offset="1" stop-color="#726ec0"/>
+          </linearGradient>
+          <radialGradient id="bell-tongue" cx=".31" cy=".28" r=".75">
+            <stop stop-color="#c4c2ff"/><stop offset="1" stop-color="#7c78c7"/>
+          </radialGradient>
+        </defs>
+        <ellipse cx="105" cy="19" rx="13" ry="9" fill="url(#bell-shell)"/>
+        <path d="M105 17C76 17 60 35 54 61C48 84 43 113 24 130C17 137 18 143 25 147C49 162 161 162 185 147C192 143 193 137 186 130C167 113 162 84 156 61C150 35 134 17 105 17Z" fill="url(#bell-shell)"/>
+        <ellipse cx="105" cy="139" rx="85" ry="22" fill="url(#bell-cavity)"/>
+        <g class="reminder-bell-tongue">
+          <path d="M100 126h10v23h-10z" fill="#817dcb"/>
+          <circle cx="105" cy="142" r="25" fill="url(#bell-tongue)"/>
+        </g>
+        <path d="M20 141C20 109 190 109 190 141C180 114 30 114 20 141Z" fill="#aaa8f2" opacity=".82"/>
+      </svg>
+    </div>
     <div><h2 id="reminder-title">حان موعدك</h2><p>${esc(item.title)}</p>
     ${item.details ? `<p class="bodycopy">${esc(item.details)}</p>` : ''}</div>
     <div class="reminder-actions">

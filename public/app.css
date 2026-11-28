@@ -1028,3 +1028,16 @@ body{font-size:17px}
 .dock button span{font-size:clamp(10px,2.8vw,13px)}
 .countdown-chip strong{font-size:12px}
 .reminder-actions button{font-size:13px}
+.reminder-bell-art{
+  width:min(190px,58%);height:auto;overflow:visible;
+  transform-origin:50% 9%;
+  filter:drop-shadow(0 16px 17px #1c174b80);
+  animation:reminder-ring 3.2s ease-in-out infinite;
+}
+.reminder-bell-tongue{
+  transform-origin:105px 119px;
+  animation:reminder-clapper 3.2s .09s ease-in-out infinite;
+}
+@media(prefers-reduced-motion:reduce){
+  .reminder-bell-art,.reminder-bell-tongue{animation:none}
+}
