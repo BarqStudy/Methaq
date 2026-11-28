@@ -539,10 +539,14 @@ function universityPage() {
         ${!next[2]&&next[1]===today?'<span class="countdown-chip">اليوم</span>':countdown(Date.parse(next[1]<=today&&next[2]?next[2]+'T23:59:59+03:00':next[1]+'T00:00:00+03:00'),next[1]<=today?'حتى نهاية الفترة':'الوقت المتبقي')}
       </div>
     </section>`:''}
-    <div class="academic-filters" role="group" aria-label="تصفية المواعيد">
-      ${[['all','الكل'],...universityEventTypes].map(([key,label,symbol])=>`<button type="button" data-action="universityFilter" data-value="${key}" aria-pressed="${key===universityFilter}">${symbol?icon(symbol):''}${label}</button>`).join('')}
+    <div class="academic-list-head">
+      <h2 class="academic-title">أحداث ${name}</h2>
+      <label class="academic-filter-control">${icon('list-filter')}
+        <select id="academic-filter" aria-label="نوع الموعد">
+          ${[['all','كل المواعيد'],...universityEventTypes].map(([key,label])=>`<option value="${key}" ${key===universityFilter?'selected':''}>${label}</option>`).join('')}
+        </select>
+      </label>
     </div>
-    <h2 class="academic-title">أحداث ${name}</h2>
     ${timeline(remaining.filter(entry=>entry!==next))}
     ${!remaining.length?`<p class="panel bodycopy">${universityFilter==='all'?'انتهت مواعيد هذا الفصل.':'لا توجد مواعيد قادمة من هذا النوع.'}</p>`:''}
     ${past.length?`<button type="button" class="secondary wide" data-action="universityPast" aria-expanded="${showPastUniversityEvents}">${showPastUniversityEvents?'إخفاء':'عرض'} المواعيد المنتهية (${num(past.length)})</button>
@@ -1201,11 +1205,6 @@ document.addEventListener('click',event=>{
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='previewReminder')openAppointmentReminder();
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
-  else if(action==='universityFilter'){
-    universityFilter=value;
-    render(true);
-    page.querySelector('[data-action="universityFilter"][aria-pressed="true"]')?.focus({preventScroll:true});
-  }
   else if(action==='universityTerm'){
     selectedUniversityTerm=Number(value);
     universityFilter='all';
@@ -1322,6 +1321,12 @@ page.addEventListener('pointerdown',event=>{
     chosen=candidate;render(true);tg?.HapticFeedback?.selectionChanged();
   };
   window.addEventListener('pointermove',move);window.addEventListener('pointerup',end,{once:true});
+});
+page.addEventListener('change',event=>{
+  if (event.target.id!=='academic-filter') return;
+  universityFilter=event.target.value;
+  render(true);
+  page.querySelector('#academic-filter')?.focus({preventScroll:true});
 });
 page.addEventListener('input',event=>{
   if (event.target.name==='goal') goal=event.target.value;
