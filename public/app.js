@@ -937,7 +937,7 @@ function showAppointmentReminder() {
   });
   if (!item) return;
   dialog.innerHTML = `<section class="appointment-reminder stack" aria-labelledby="reminder-title">
-    <div class="reminder-art" aria-hidden="true">${icon('bell-ring')}</div>
+    <div class="reminder-art" aria-hidden="true"><span class="reminder-bell"><span></span></span></div>
     <div><h2 id="reminder-title">حان موعدك</h2><p>${esc(item.title)}</p>
     ${item.details ? `<p class="bodycopy">${esc(item.details)}</p>` : ''}</div>
     <div class="reminder-actions">

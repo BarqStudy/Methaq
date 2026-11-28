@@ -915,14 +915,22 @@ body.viewer-open{overflow:hidden}.note-card img{cursor:zoom-in}.note-viewer{posi
 .appointment-card>div>strong{overflow-wrap:anywhere}
 @media(max-width:360px){.appointment-card .countdown-chip{min-width:0}.appointment-card .countdown-chip strong{white-space:normal}}
 .university-term .university-date.is-ended{filter:grayscale(1)}
-dialog:has(.appointment-reminder){padding:0;overflow:auto;border-radius:24px}
-.appointment-reminder{padding:22px;gap:18px;text-align:center}
-.reminder-art{display:grid;place-items:center;min-height:126px;border-radius:18px;background:radial-gradient(ellipse at center,var(--accent-soft),var(--surface));color:var(--accent)}
-.reminder-art>i{width:66px;height:66px;transform:rotate(-12deg);filter:drop-shadow(0 8px 10px var(--accent-line))}
+dialog:has(.appointment-reminder){padding:0;overflow:auto;border:1px solid #9790ff55;border-radius:28px;background:#1a172a;color:#fff;box-shadow:0 20px 65px #110b2490}
+.appointment-reminder{padding:0 22px 22px;gap:16px;text-align:start}
+.reminder-art{display:grid;place-items:center;min-height:210px;margin-inline:-22px;background:radial-gradient(ellipse at 50% 42%,#d3c1ff72,transparent 60%),linear-gradient(165deg,#6152c7,#34295e 60%,#1a172a)}
+.reminder-bell{position:relative;width:104px;height:100px;isolation:isolate;transform:rotate(13deg);filter:drop-shadow(0 14px 18px #180d4d80)}
+.reminder-bell>span{position:absolute;inset:0 0 14px;border-radius:54% 54% 22% 22% / 76% 76% 24% 24%;background:radial-gradient(ellipse at 31% 21%,#e3d5ff,#ad99f4 52%,#735fbb 90%);box-shadow:inset -10px -7px 15px #6350aa88}
+.reminder-bell::before,.reminder-bell::after{content:"";position:absolute;left:50%;translate:-50% 0;background:linear-gradient(135deg,#d0bcff,#7864c8);z-index:-1}
+.reminder-bell::before{top:-7px;width:19px;height:19px;border-radius:50%}
+.reminder-bell::after{bottom:0;width:31px;height:31px;border-radius:50%}
+.reminder-bell>span::after{content:"";position:absolute;inset:auto -6px 0;height:13px;border-radius:50%;background:linear-gradient(180deg,#bda7ff,#6a55b7)}
+.appointment-reminder .bodycopy{color:#c6bfd9}
 .appointment-reminder h2{font-size:23px;margin-bottom:5px}
 .appointment-reminder p{overflow-wrap:anywhere}
 .reminder-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.reminder-actions button{min-height:48px;padding-inline:6px;font-size:12px}
+.reminder-actions button{min-height:48px;padding-inline:6px;font-size:12px;border-radius:999px;color:#fff}
+.reminder-actions .secondary{background:#363044;border-color:#514766}
+.reminder-actions .primary{background:#a18aff;color:#1e133c;border-color:transparent}
 .reminder-error{color:var(--danger);font-size:12px}
 .student-profile[data-decoration]{background:linear-gradient(115deg,color-mix(in srgb,var(--decoration) 16%,var(--panel)),var(--panel) 72%)}
 .student-profile[data-decoration]::after{content:none}
