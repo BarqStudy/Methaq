@@ -924,6 +924,44 @@ dialog:has(.appointment-reminder){padding:0;overflow:auto;border:1px solid #9790
 .reminder-bell::before{top:-7px;width:19px;height:19px;border-radius:50%}
 .reminder-bell::after{bottom:0;width:31px;height:31px;border-radius:50%}
 .reminder-bell>span::after{content:"";position:absolute;inset:auto -6px 0;height:13px;border-radius:50%;background:linear-gradient(180deg,#bda7ff,#6a55b7)}
+.reminder-bell{
+  width:124px;height:115px;
+  transform-origin:50% 4%;
+  animation:reminder-ring 3.2s ease-in-out infinite;
+}
+.reminder-bell>span{
+  border-radius:50% 50% 21% 21% / 70% 70% 29% 29%;
+  background:radial-gradient(ellipse at 32% 16%,#fff3ffb8,transparent 42%),
+    linear-gradient(110deg,#64529e,#c4aafa 29%,#e5d2ff 43%,#9e81d8 68%,#493769 100%);
+  box-shadow:inset 1px 2px 3px #fff8,inset -10px -8px 16px #38245180;
+}
+.reminder-bell>span::after{
+  height:18px;
+  background:radial-gradient(ellipse at 50% 75%,#31214e 12%,#62468d 58%,transparent 64%),
+    linear-gradient(105deg,#9275ca,#ead7ff 40%,#62448c);
+  box-shadow:0 3px 5px #140d36aa,inset 0 2px 1px #fff6;
+}
+.reminder-bell::after{
+  transform-origin:50% -40%;
+  animation:reminder-clapper 3.2s ease-in-out infinite;
+}
+@keyframes reminder-ring{
+  0%,44%,100%{transform:rotate(0)}
+  8%{transform:rotate(17deg)}
+  16%{transform:rotate(-15deg)}
+  24%{transform:rotate(10deg)}
+  32%{transform:rotate(-6deg)}
+}
+@keyframes reminder-clapper{
+  0%,46%,100%{transform:rotate(0)}
+  10%{transform:rotate(-27deg)}
+  18%{transform:rotate(24deg)}
+  26%{transform:rotate(-15deg)}
+  34%{transform:rotate(8deg)}
+}
+@media(prefers-reduced-motion:reduce){
+  .reminder-bell,.reminder-bell::after{animation:none}
+}
 .appointment-reminder .bodycopy{color:#c6bfd9}
 .appointment-reminder h2{font-size:23px;margin-bottom:5px}
 .appointment-reminder p{overflow-wrap:anywhere}
