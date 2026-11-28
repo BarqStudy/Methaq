@@ -324,6 +324,12 @@ io.use(async(socket,next) => {
 io.on('connection', async(socket) => {
   const user = socket.data.user;
   const { id } = user;
+  action('appointmentsList',async()=>({
+    appointments:await db.all(
+      'SELECT id,title,details,due_at,completed,created_at,snoozed_until,started_at FROM appointments WHERE player=? ORDER BY completed,due_at',
+      id
+    )
+  }));
   await Promise.all([
     run('INSERT INTO players(id) VALUES(?) ON CONFLICT(id) DO NOTHING',id),
     telegramIdPattern.test(id)?run(`INSERT INTO telegram_students(id,name,handle) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,handle=excluded.handle`,id,user.name,user.handle||null):Promise.resolve(),
@@ -362,7 +368,6 @@ io.on('connection', async(socket) => {
       try { const result=await fn(payload??{}); ack(result&&typeof result==='object'?{ok:true,...result}:{ok:true}); } catch (error) { console.error(event,error);ack({ error:error.message }); }
     });
   }
-  action('appointmentsList',async()=>({appointments:await db.all('SELECT id,title,details,due_at,completed,created_at,snoozed_until,started_at FROM appointments WHERE player=? ORDER BY completed,due_at',id)}));
   action('appointmentReminder',async({appointment,choice})=>{
     if(typeof appointment!=='string'||!['snooze','start'].includes(choice)) fail('الإجراء غير صالح.');
     const now=clock.now();
