@@ -7,7 +7,7 @@
   <title>ميثاق التركيز | Lock-in Duo</title>
   <link rel="stylesheet" href="/fonts/500.css">
   <link rel="stylesheet" href="/utilities.css?v=20261120-5">
-  <link rel="stylesheet" href="/app.css?v=20261128-17">
+  <link rel="stylesheet" href="/app.css?v=20261128-18">
   <script src="/socket.io/socket.io.js" defer></script>
   <script type="module" src="/app.js?v=20261128-16"></script>
 </head>
@@ -19,11 +19,16 @@
     <div class="metrics top-metrics" id="account" role="group" aria-label="ملخص حسابك"></div>
   </div></header>
   <main class="shell" id="page"></main>
-  <nav class="dock" aria-label="التنقل الرئيسي">
+  <nav class="dock dock-connected" aria-label="التنقل الرئيسي">
+    <div class="dock-links">
     <button type="button" data-tab="dashboard"><i data-icon="house" aria-hidden="true"></i><span>الرئيسية</span></button>
     <button type="button" data-tab="home" aria-current="page"><i data-icon="timer" aria-hidden="true"></i><span>المذاكرة</span></button>
     <button type="button" data-tab="university"><i data-icon="calendar-days" aria-hidden="true"></i><span>تقويم الجامعة</span></button>
     <button type="button" data-tab="appointments"><i data-icon="calendar-clock" aria-hidden="true"></i><span>مواعيدي</span></button>
+    </div>
+    <span class="dock-brand" role="img" aria-label="شعار ميثاق">
+      <svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="11" cy="20" r="5"/><circle cx="29" cy="20" r="5"/><path d="M16 20h8"/></svg>
+    </span>
   </nav>
   <div id="notice" role="status" aria-live="polite"></div>
   <dialog id="dialog"></dialog>

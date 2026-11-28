@@ -1205,3 +1205,40 @@ body{font-size:17px}
 .dashboard-summary i{color:var(--accent)}
 .dashboard-summary strong{font-size:23px}
 .dashboard-summary span{font-size:13px;color:var(--muted)}
+:root .dock.dock-connected{
+  --dock-ink:#142a27;
+  display:flex;align-items:center;gap:9px;
+  width:min(442px,calc(100% - 20px));padding:0;border:0;
+  background:none;box-shadow:none;backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+.dock-connected .dock-links{
+  display:flex;flex:1;min-width:0;gap:2px;padding:5px;
+  border-radius:999px;background:var(--dock-ink);box-shadow:0 8px 22px #0003;
+}
+.dock-connected .dock-links button{
+  flex:1 1 40px;flex-direction:row;min-width:0;min-height:44px;
+  gap:5px;padding:0 5px;border-radius:999px;color:#fff;
+  transition:flex-grow .26s cubic-bezier(.2,.8,.3,1),background-color .2s,color .2s;
+}
+.dock-connected .dock-links button span{
+  max-width:0;overflow:hidden;white-space:nowrap;opacity:0;
+  transition:max-width .26s ease,opacity .2s ease;
+}
+.dock-connected .dock-links button[aria-current=page]{
+  flex-grow:2;background:#a1efd3;color:#103b34;border-color:transparent;
+}
+.dock-connected .dock-links button[aria-current=page] span{max-width:90px;opacity:1}
+.dock-brand{
+  display:grid;place-items:center;position:relative;isolation:isolate;
+  flex:0 0 54px;height:54px;border-radius:50%;background:var(--dock-ink);color:#a1efd3;
+}
+.dock-brand::before{
+  content:"";position:absolute;z-index:-1;inset-inline-start:-16px;top:50%;
+  width:26px;height:22px;transform:translateY(-50%);
+  border-radius:35%;background:var(--dock-ink);
+}
+.dock-brand svg{width:33px;height:33px}
+@media(prefers-reduced-motion:reduce){
+  .dock-connected .dock-links button,.dock-connected .dock-links button span{transition:none}
+}
