@@ -1229,16 +1229,6 @@ body{font-size:17px}
   flex-grow:2;background:#a1efd3;color:#103b34;border-color:transparent;
 }
 .dock-connected .dock-links button[aria-current=page] span{max-width:90px;opacity:1}
-.dock-brand{
-  display:grid;place-items:center;position:relative;isolation:isolate;
-  flex:0 0 54px;height:54px;border-radius:50%;background:var(--dock-ink);color:#a1efd3;
-}
-.dock-brand::before{
-  content:"";position:absolute;z-index:-1;inset-inline-start:-16px;top:50%;
-  width:26px;height:22px;transform:translateY(-50%);
-  border-radius:35%;background:var(--dock-ink);
-}
-.dock-brand svg{width:33px;height:33px}
 @media(prefers-reduced-motion:reduce){
   .dock-connected .dock-links button,.dock-connected .dock-links button span{transition:none}
 }
