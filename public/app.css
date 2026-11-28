@@ -1201,9 +1201,15 @@ body{font-size:17px}
   margin:0 0 20px;
 }
 .dashboard-hero .student-profile small{color:#d0ebe4}
-.dashboard-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
-.dashboard-shortcuts button{display:grid;justify-items:center;align-content:start;gap:8px;min-width:0;padding:4px 0;border:0;background:none;color:#fff;font-size:clamp(10px,3vw,14px);line-height:1.35}
-.dashboard-shortcuts button span{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#0b29276b;border:1px solid #ffffff38}
+.dashboard-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dashboard-shortcuts button{
+  display:grid;justify-items:center;align-content:center;gap:9px;
+  min-width:0;min-height:116px;padding:12px 6px;
+  border:1px solid #ffffff34;border-radius:18px;
+  background:#ffffff0b;color:#fff;font-size:clamp(13px,3.6vw,16px);line-height:1.35;
+}
+.dashboard-shortcuts button span{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#0b29276b;border:1px solid #ffffff38}
+.dashboard-shortcuts button i{width:24px;height:24px}
 .dashboard-shortcuts button:hover span,.dashboard-shortcuts button:focus-visible span{background:#ffffff28}
 :root .dock.dock-connected{
   --dock-ink:#142a27;
