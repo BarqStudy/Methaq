@@ -212,7 +212,7 @@ function studyTabs() {
   </nav>`;
 }
 function dashboard() {
-  const service = (target, symbol, label, description) => `<button type="button" class="service-tile" ${target==='absenceCalculator'?'data-action':'data-tab'}="${target}">
+  const service = (target, symbol, label, description) => `<button type="button" class="service-tile" data-service="${target}" ${target==='absenceCalculator'?'data-action':'data-tab'}="${target}">
     <span class="service-icon">${icon(symbol)}</span>
     <span class="service-copy"><strong>${label}</strong><small>${description}</small></span>
     ${icon('chevron-left')}

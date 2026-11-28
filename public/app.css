@@ -1028,6 +1028,35 @@ body{font-size:17px}
 .dock button span{font-size:clamp(10px,2.8vw,13px)}
 .countdown-chip strong{font-size:12px}
 .reminder-actions button{font-size:13px}
+
+.student-dashboard .university-services{
+  grid-template-columns:minmax(0,1fr);
+  gap:8px;
+  background:var(--glass-fill);
+}
+.student-dashboard .service-tile{
+  --service-color:var(--accent);
+  grid-template-columns:42px minmax(0,1fr) 18px;
+  align-items:center;
+  min-height:68px;
+  gap:12px;
+  padding:10px 13px;
+}
+.student-dashboard .service-copy{grid-area:1/2;gap:2px}
+.student-dashboard .service-icon{
+  color:var(--service-color);
+  background:color-mix(in srgb,var(--service-color) 15%,var(--surface));
+}
+.student-dashboard [data-service="university"]{--service-color:#5386ce}
+.student-dashboard [data-service="appointments"]{--service-color:#9772ce}
+.student-dashboard [data-service="absenceCalculator"]{--service-color:#bf8642}
+.student-dashboard .service-tile[data-service="home"]{
+  min-height:89px;
+  margin-bottom:4px;
+  border-color:var(--accent-line);
+  background:linear-gradient(115deg,var(--surface),var(--accent-soft));
+}
+.student-dashboard [data-service="home"] .service-copy strong{font-size:19px}
 .reminder-bell-art{
   width:min(190px,58%);height:auto;overflow:visible;
   transform-origin:50% 9%;
