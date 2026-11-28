@@ -212,20 +212,27 @@ function studyTabs() {
   </nav>`;
 }
 function dashboard() {
-  const service = (target, symbol, label, description) => `<button type="button" class="service-tile" data-service="${target}" ${target==='absenceCalculator'?'data-action':'data-tab'}="${target}">
-    <span class="service-icon">${icon(symbol)}</span>
-    <span class="service-copy"><strong>${label}</strong><small>${description}</small></span>
-    ${icon('chevron-left')}
+  const service = (target, symbol, label) => `<button type="button" ${target==='absenceCalculator'?'data-action':'data-tab'}="${target}">
+    <span>${icon(symbol)}</span>${label}
   </button>`;
   return `<div class="inner focus-home student-dashboard">
-    ${studentProfile()}
-    <section class="panel stack university-services">
-      <h2>خدمات طلاب جامعة نجران</h2>
-      ${service('home','timer','المذاكرة','ابدأ جلسة أو انضم لشريك')}
-      ${service('university','calendar-days','تقويم الجامعة','الاختبارات والحذف والإضافة')}
-      ${service('appointments','calendar-clock','مواعيدي','أضف موعدًا وتابع الوقت المتبقي')}
-      ${service('absenceCalculator','calculator','احسب غيابي','اعرف نسبة غيابك والمتبقي')}
+    <section class="dashboard-hero" aria-label="خدمات طلاب جامعة نجران">
+      ${studentProfile()}
+      <div class="dashboard-stat">
+        <span>دقائق التركيز المسجّلة</span>
+        <strong dir="ltr">${profile?.minutes==null?'—':num(profile.minutes)}</strong>
+      </div>
+      <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
+        ${service('home','timer','المذاكرة')}
+        ${service('university','calendar-days','تقويم الجامعة')}
+        ${service('appointments','calendar-clock','مواعيدي')}
+        ${service('absenceCalculator','calculator','احسب غيابي')}
+      </nav>
     </section>
+    <div class="dashboard-summary">
+      <section class="panel">${icon('check-circle')}<strong>${profile?.completed==null?'—':num(profile.completed)}</strong><span>جلسات مكتملة</span></section>
+      <section class="panel">${icon('flame')}<strong>${profile?.streak==null?'—':num(profile.streak)}</strong><span>سلسلة الأيام</span></section>
+    </div>
   </div>`;
 }
 let soloSession;

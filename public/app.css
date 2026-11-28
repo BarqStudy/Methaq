@@ -1191,3 +1191,17 @@ body{font-size:17px}
   .academic-calendar .academic-event{grid-template-columns:34px minmax(0,1fr) auto;gap:6px}
   .academic-calendar .academic-month ol{padding-inline:8px}
 }
+.dashboard-hero{padding:16px clamp(12px,4vw,24px) 23px;border-radius:28px;color:#fff;background:radial-gradient(ellipse at 0% 0%,#328577,transparent 74%),linear-gradient(145deg,#235f54,#103b34);box-shadow:var(--glass-depth)}
+.dashboard-hero .student-profile{background:#0a25243d;color:#fff;border-color:#ffffff30;box-shadow:none;margin:0}
+.dashboard-hero .student-profile small{color:#d0ebe4}
+.dashboard-stat{display:grid;justify-items:center;gap:6px;padding:26px 0;color:#e0f4ee}
+.dashboard-stat strong{font-size:clamp(38px,12vw,58px);font-variant-numeric:tabular-nums;line-height:1.1;color:#fff}
+.dashboard-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+.dashboard-shortcuts button{display:grid;justify-items:center;align-content:start;gap:8px;min-width:0;padding:4px 0;border:0;background:none;color:#fff;font-size:clamp(10px,3vw,14px);line-height:1.35}
+.dashboard-shortcuts button span{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#0b29276b;border:1px solid #ffffff38}
+.dashboard-shortcuts button:hover span,.dashboard-shortcuts button:focus-visible span{background:#ffffff28}
+.dashboard-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.dashboard-summary section{display:grid;gap:5px}
+.dashboard-summary i{color:var(--accent)}
+.dashboard-summary strong{font-size:23px}
+.dashboard-summary span{font-size:13px;color:var(--muted)}
