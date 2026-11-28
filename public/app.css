@@ -232,12 +232,14 @@ body {padding-bottom:calc(88px + var(--dock-bottom))}
   background:color-mix(in srgb,currentColor 10%,transparent);
 }
 .metrics .metric-icon i {width:14px;height:14px}
-#appearance-toggle {
-  grid-area:appearance;
+#appearance-toggle,
+#settings-top {
   width:44px;
   height:44px;
   border-radius:14px;
 }
+#appearance-toggle {grid-area:appearance}
+#settings-top {grid-area:settings}
 .dock {
   position:fixed;
   z-index:5;
