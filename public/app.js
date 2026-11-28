@@ -218,10 +218,6 @@ function dashboard() {
   return `<div class="inner focus-home student-dashboard">
     <section class="dashboard-hero" aria-label="خدمات طلاب جامعة نجران">
       ${studentProfile()}
-      <div class="dashboard-stat">
-        <span>دقائق التركيز المسجّلة</span>
-        <strong dir="ltr">${profile?.minutes==null?'—':num(profile.minutes)}</strong>
-      </div>
       <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
         ${service('home','timer','المذاكرة')}
         ${service('university','calendar-days','تقويم الجامعة')}
@@ -229,10 +225,6 @@ function dashboard() {
         ${service('absenceCalculator','calculator','احسب غيابي')}
       </nav>
     </section>
-    <div class="dashboard-summary">
-      <section class="panel">${icon('check-circle')}<strong>${profile?.completed==null?'—':num(profile.completed)}</strong><span>جلسات مكتملة</span></section>
-      <section class="panel">${icon('flame')}<strong>${profile?.streak==null?'—':num(profile.streak)}</strong><span>سلسلة الأيام</span></section>
-    </div>
   </div>`;
 }
 let soloSession;
