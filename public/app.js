@@ -1,4 +1,4 @@
-import { items,sections,sectionGroups,palettes,plans,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties,specialOnly,premiumOnly } from './catalog.js';
+import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties } from './catalog.js';
 import { readRoomInvite,readReferralInvite,telegramInviteUrl } from './invite.js';
 
 const telegramLaunch = /(?:^#|[&?])tgWebApp/.test(location.hash) || new URLSearchParams(location.search).has('tgWebAppStartParam')
@@ -46,8 +46,8 @@ const remainingTime=(value,now=Date.now())=>{const minutes=Math.max(0,Math.ceil(
 let room, socket, user, profile, bot, shortName, clockOffset = 0, chosen = 5, tab = invite?'rooms':'dashboard', category = 0, goal = '', pact = '', inviteDismissed = false;
 let viewKey, noticeTimeout, revisited;
 let preparingInvite = false, incomingInvite;
-let appearanceOpen = false, checkoutOpen = false, expiryTimer, glassPreview, glassRequest = 0;
-const isPaid = () => ['pro','special'].includes(profile?.plan?.tier);
+let appearanceOpen = false,  expiryTimer, glassPreview, glassRequest = 0;
+
 let purchaseBusy = false;
 let activityDay;
 let adminData, adminSearch = '', adminBusy = false, blocked = false;
@@ -143,14 +143,12 @@ function emit(event,payload={}) {
     else if (event==='customPalette') toast('تم حفظ ألوانك.');
     else if (event==='appearance') toast('تم حفظ المظهر.');
     else if (event==='directInvite') toast('أُرسلت الدعوة داخل ميثاق.');
-    else if (event==='redeemCode') toast('تم تفعيل عضويتك.');
-    else if (event==='startTrial') toast('بدأت تجربة برو المجانية لمدة 3 أيام.');
     else if (event==='resetAppearance') toast('عاد المظهر إلى الإعداد الافتراضي.');
     else if (event==='claimReferral') toast('تمت إضافة 100 نقطة لك ولصديقك.');
   });
 }
 function avatar(person) {
-  const classes = 'avatar'+(person?.equipped?.frame ? ' gold-frame':'')+(person?.tier==='pro'?' plan-ring-pro':person?.tier==='special'?' plan-ring-special':'');
+  const classes = 'avatar'+(person?.equipped?.frame ? ' gold-frame':'')+'';
   const photo = person?.photo;
   return photo && /^https:\/\//i.test(photo)
     ? '<img class="'+classes+'" src="'+esc(photo)+'" alt="" referrerpolicy="no-referrer">'
@@ -168,7 +166,7 @@ function account() {
 const button = (action,label,type='secondary',symbol='',value='') => `<button type="button" class="${type}" data-action="${action}" data-value="${value}">${symbol ? icon(symbol):''}${label}</button>`;
 const heading = (title,caption='') => `<div class="heading">${tab!=='home'?button('backPage','رجوع','page-back','arrow-right'):''}<div class="heading-copy"><h1>${title}</h1>${caption?'<p>'+caption+'</p>':''}</div></div>`;
 const isInvite = () => invite && !inviteDismissed && (!room || revisited);
-const durationAllowed = (minutes) => minutes<120 || isPaid();
+
 const breakDuration=minutes=>minutes<=25?5:minutes<=50?10:minutes<=90?12:minutes<=120?15:20;
 const dialProgress = (minutes) => minutes<=25 ? Math.max(0,minutes) : Math.min(100,25+(minutes-25)*75/155);
 // The selectable 5–180 minute range is one clockwise revolution.
@@ -181,18 +179,11 @@ function decorationIcon() {
   const key = profile?.equipped?.decoration;
   return key ? '<span class="decoration-art" aria-hidden="true">'+icon(items[key][3])+'</span>' : '';
 }
-function membershipMark(tier){
-  if(tier==='pro')return `<span class="member-mark pro-mark" title="عضو برو موثّق" aria-label="عضو برو موثّق"><svg viewBox="0 0 36 36" aria-hidden="true"><path class="badge-shell" d="M18 1.8l4 3.1 5-.2 1.5 4.7 4.2 2.8-1.7 4.7 1.7 4.7-4.2 2.8-1.5 4.7-5-.2-4 3.1-4-3.1-5 .2-1.5-4.7-4.2-2.8L5 16.9 3.3 12.2l4.2-2.8L9 4.7l5 .2z"/><path class="badge-core" d="M18 6.3l8.3 4.8v9.7L18 25.7l-8.3-4.9v-9.7z"/><path class="member-stroke" d="M12.7 17.2l3.3 3.1 7-7.2"/></svg></span>`;
-  if(tier==='special')return `<span class="member-mark special-mark" title="عضو سبيشل حصري" aria-label="عضو سبيشل حصري"><svg viewBox="0 0 36 36" aria-hidden="true"><path class="badge-shell" d="M18 1.5l4.1 5.1 6.4.9.9 6.4 5.1 4.1-5.1 4.1-.9 6.4-6.4.9-4.1 5.1-4.1-5.1-6.4-.9-.9-6.4L1.5 18l5.1-4.1.9-6.4 6.4-.9z"/><path class="badge-core" d="M9.3 14.2L18 7.9l8.7 6.3L18 28.1z"/><path class="badge-facet" d="M9.3 14.2h17.4M13.8 14.2L18 28.1l4.2-13.9M13.8 14.2L18 7.9l4.2 6.3"/></svg></span>`;
-  return '';
-}
 function studentProfile() {
   const equipped = profile?.equipped;
-  const tier=profile?.plan?.tier;
-  const badge=membershipMark(tier);
   return `<section class="panel student-profile" ${decorationStyle()}>
     ${decorationIcon()}
-    ${avatar({...user,equipped,tier})}<div class="student-copy"><strong class="student-name">${esc(user?.name || 'ضيف ميثاق')} ${badge}</strong>
+    ${avatar({...user,equipped})}<div class="student-copy"><strong class="student-name">${esc(user?.name || 'ضيف ميثاق')}</strong>
     <small>${items[equipped?.title]?.[1] || 'رفيق تركيز'}</small>
     </div></section>`;
 }
@@ -247,7 +238,7 @@ function home() {
       ${dial(chosen+':00','',durationDialProgress(chosen),true)}
       <p class="preview-note">${icon('users')} يبدأ المؤقت بعد موافقة الطرفين</p>
     </section>
-    <section class="duration-picker" aria-label="اختيار سريع للمدة"><div class="duration-picker-head"><span>${icon('clock-3')} اختيار سريع</span><small>بالدقائق</small></div><div class="durations" role="group" aria-label="مدة الجلسة">${durations.map(m=>`<button type="button" class="duration ${m===chosen?'on':''}" data-action="duration" data-value="${m}" aria-pressed="${m===chosen}"><strong>${num(m)}</strong><span>دقيقة</span>${!durationAllowed(m)?icon('lock-keyhole'):''}</button>`).join('')}</div></section>
+    <section class="duration-picker" aria-label="اختيار سريع للمدة"><div class="duration-picker-head"><span>${icon('clock-3')} اختيار سريع</span><small>بالدقائق</small></div><div class="durations" role="group" aria-label="مدة الجلسة">${durations.map(m=>`<button type="button" class="duration ${m===chosen?'on':''}" data-action="duration" data-value="${m}" aria-pressed="${m===chosen}"><strong>${num(m)}</strong><span>دقيقة</span></button>`).join('')}</div></section>
     <form class="panel form-main create-room-form" id="create-session-form"><button class="create-room-heading" aria-label="إنشاء غرفة جديدة"><span class="tile-icon">${icon('plus')}</span><span><strong>إنشاء غرفة</strong><small>اضغط هنا بعد اختيار المدة</small></span></button>
     <label class="field">هدف الجلسة <small class="optional">اختياري</small><input maxlength="160" name="goal" placeholder="ماذا ستنجز في هذه الجلسة؟" value="${esc(goal)}"></label></form></div>`;
 }
@@ -261,7 +252,7 @@ function person(p, active=false) {
   if (!p) return `<button type="button" class="panel person waiting-person" data-action="invite">${avatar()}<div><h3>شريك التركيز</h3><p>اضغط لإرسال رابط الدعوة</p><span class="tag">${icon('send')} دعوة عبر تليجرام</span></div></button>`;
   const status = active ? '<span class="dot pulse"></span> يركز الآن'
     : p.ready ? 'وافق على الميثاق' : 'بانتظار الموافقة';
-  return `<article class="panel person">${avatar(p)}<div><h3 class="student-name">${esc(p.name)} ${membershipMark(p.tier)} ${p.id===user?.id?' <small class="muted">(أنت)</small>':''}</h3>
+  return `<article class="panel person">${avatar(p)}<div><h3 class="student-name">${esc(p.name)} ${p.id===user?.id?' <small class="muted">(أنت)</small>':''}</h3>
   ${p.equipped?.title?'<small class="gold">'+items[p.equipped.title][1]+'</small>':''}<p>${esc(p.goal)}</p><span class="tag">${status}</span></div></article>`;
 }
 const pair = (active) => '<div class="pair">'+person(room.members.find(p=>p.id===user?.id),active)+person(room.members.find(p=>p.id!==user?.id),active)+'</div>';
@@ -282,7 +273,7 @@ function active() {
   <section class="panel preview active-dial" ${decorationStyle()}>${decorationIcon()}${dial('00:00','الوقت المتبقي')}</section>${pair(true)}
   ${request ? '<section class="panel actions">'+(request.id===user.id?'بانتظار موافقة شريكك على الاستراحة.':'شريكك يطلب استراحة لمدة 3 دقائق. '+button('answerPause','أوافق','primary','','yes')+button('answerPause','متابعة الجلسة','secondary','','no'))+'</section>':''}
   <section class="panel focus-tools stack">
-    ${(inventory.zap||inventory.coffee||inventory.pause||(isPaid()&&!room.premiumPauseUsed))?`<div class="tool-section gift-section"><div class="tool-heading">${icon('gift')}<div><h3>تفاعل مع شريكك</h3><p>لفتة صغيرة تصل إليه فورًا</p></div></div><div class="gift-grid">${inventory.zap?button('signal','صعقة التركيز','secondary gift-action','zap','zap'):''}${inventory.coffee?button('signal','إهداء قهوة','secondary gift-action','coffee','coffee'):''}${inventory.pause||(isPaid()&&!room.premiumPauseUsed)?button('requestPause','استراحة محارب','secondary gift-action','timer-reset'):''}</div></div>`:''}
+    ${(inventory.zap||inventory.coffee||inventory.pause||!room.premiumPauseUsed)?`<div class="tool-section gift-section"><div class="tool-heading">${icon('gift')}<div><h3>تفاعل مع شريكك</h3><p>لفتة صغيرة تصل إليه فورًا</p></div></div><div class="gift-grid">${inventory.zap?button('signal','صعقة التركيز','secondary gift-action','zap','zap'):''}${inventory.coffee?button('signal','إهداء قهوة','secondary gift-action','coffee','coffee'):''}${inventory.pause||(true&&!room.premiumPauseUsed)?button('requestPause','استراحة محارب','secondary gift-action','timer-reset'):''}</div></div>`:''}
     <div class="withdraw-section"><div><strong>إنهاء الجلسة</strong><small>سيُسجّل الانسحاب في حسابك</small></div>${button('withdraw','انسحاب','danger withdraw-action','log-out')}</div>
   </section></div></div>`;
 }
@@ -380,33 +371,6 @@ async function shareReferral(copyOnly) {
       '<input class="referral-link-field" value="'+esc(link)+'" dir="ltr" readonly>'+button('close','إغلاق','secondary'));
   }
 }
-function memberships() {
-  const active = profile?.plan?.tier;
-  const until = profile?.plan?.until;
-  const features={
-    pro:['جلسات حتى 180 دقيقة','كل ثيمات التخصصات','ألوان وتدرجات مخصصة','التحكم بشفافية الزجاج','استراحة محارب في كل جلسة','شارة برو وإطار حساب مميز'],
-    special:['كل مزايا برو مدى الحياة','لا تجديد ولا رسوم شهرية','ثيم سبيشل الأبدي الحصري','شارة سبيشل وإطار حساب حصري','كل الثيمات الحالية والمستقبلية','ألوان وتدرجات غير محدودة','أولوية المزايا الجديدة مستقبلًا']
-  };
-  return `<section class="membership-section stack" id="memberships" aria-labelledby="membership-title">
-    <div><h2 id="membership-title">عضويات ميثاق</h2><p class="bodycopy">اختر العضوية المناسبة لك، أو جرّب برو مجانًا لمدة 3 أيام مرة واحدة.</p></div>
-    ${active==='pro' && until ? `<div class="membership-countdown"><span>${profile.plan.trial?'تجربة برو':'برو'} مفعّل حتى ${new Date(until).toLocaleDateString('ar-SA-u-nu-latn')}</span><strong data-membership-until="${until}">${remainingTime(until,serverNow())}</strong></div>` : ''}
-    <div class="store-grid">${Object.entries(plans).map(([key,plan])=>{
-      const price = profile?.prices?.[key];
-      const status = active===key ? 'مفعّل' : active==='special' ? 'مشمول مع سبيشل' : '';
-      const action = price && active!=='special' && !(key==='pro'&&active==='pro') ? button('checkout','اختيار '+plan.title,'primary','star',key) : '';
-      return `<article class="panel plan-card" style="--art:${plan.color}"><span class="art-plain">${icon(plan.icon)}</span>
-        <h3>${plan.title}</h3><p>${plan.duration}</p><ul class="plan-features">${features[key].map(feature=>`<li>${icon('circle-check')} ${feature}</li>`).join('')}</ul>
-        ${status?'<p class="mint">'+status+'</p>':''}
-        ${active!=='special'?'<p class="gold">'+(price?num(price)+' نجمة تليجرام':'الشراء غير متاح حاليًا')+'</p>':''}
-        ${action}${key==='pro'?'<small class="muted">دفعة واحدة لكل 30 يومًا</small>':''}</article>`;
-    }).join('')}</div>
-    ${active==='free'&&profile?.plan?.trialAvailable?button('startTrial','ابدأ تجربة برو المجانية · 3 أيام','secondary','timer'):''}</section>`;
-}
-function redeemCodeCard(){return `<form id="redeem-code-form" class="panel join-code redeem-code">
-    <label class="field"><strong>عندك كود؟ فعّله الآن</strong><small class="code-hint">افتح مزايا عضويتك فورًا</small><input name="code" dir="ltr" maxlength="21" placeholder="MTHQ-…" required></label>
-    <button class="secondary">${icon('ticket-check')} فعّل الكود</button>
-  </form>`;}
-function plansPage(){return `<div class="inner store-page">${heading('الاشتراكات','مزايا أكثر لجلسات تركيز أهدأ وأطول.')}${redeemCodeCard()}${memberships()}</div>`;}
 function pointsWallet(){
   const total=Number(profile?.points||0);
   const temporary=(profile?.pointGrants||[]).reduce((sum,grant)=>sum+Number(grant.amount||0),0);
@@ -585,7 +549,7 @@ async function openNoteViewer(noteId){const selected=notesData?.notes.find(note=
 async function pdfImage(data){const image=new Image();image.src=data;await image.decode();const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0);return {data:canvas.toDataURL('image/jpeg',.86),width:canvas.width,height:canvas.height};}
 async function prepareSubjectPdf(subject){try{await Promise.all((notesData?.notes||[]).filter(note=>note.subject===subject).map(fetchNoteImage));return subjectPdf(subject);}catch{return toast('تعذّر تحميل صور ملف PDF.');}}
 async function subjectPdf(subject){const entries=(notesData?.notes||[]).filter(note=>note.subject===subject).sort((a,b)=>a.created_at-b.created_at);if(!entries.length)return toast('لا توجد صور لهذه المادة.');const PDF=window.jspdf?.jsPDF;if(!PDF)return toast('تعذّر تشغيل عارض PDF.');const preview=window.open('','_blank');try{const pdf=new PDF({unit:'mm',format:'a4',compress:true});for(let index=0;index<entries.length;index++){if(index)pdf.addPage();const image=await pdfImage(entries[index].image_data);const ratio=Math.min(190/image.width,277/image.height);const width=image.width*ratio,height=image.height*ratio;pdf.addImage(image.data,'JPEG',(210-width)/2,(297-height)/2,width,height,undefined,'FAST');}const url=pdf.output('bloburl');if(preview)preview.location.href=url;else pdf.save(subject+'.pdf');setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(error){preview?.close();toast('تعذّر إنشاء ملف PDF.');}}
-function settingsPage(){const cards=Object.entries(specialties).map(([key,[label,symbol,first,second]])=>{const selected=profile?.equipped?.decoration===key;const locked=(key==='eternal'&&profile?.plan?.tier!=='special')||!isPaid();return `<button type="button" class="theme-gallery-card specialty-choice" data-action="${locked?'seePlans':'equip'}" data-value="${key}" aria-pressed="${selected}" style="--theme-a:${first};--theme-b:${second}"><span class="theme-status">${locked?icon('lock-keyhole'):''}</span><span class="theme-mini specialty-mini">${icon(symbol)}</span><strong>${label}</strong>${locked?'<small>مميّز</small>':''}</button>`;}).join('');return `<div class="inner settings-page">${heading('الإعدادات','المظهر وثيمات تخصصك في مكان واحد.')}<section class="panel appearance-overview"><div><h2>المظهر والألوان</h2><p class="bodycopy">${profile?.appearance?.mode==='dark'?'ليلي':'نهاري'} · ${palettes[profile?.appearance?.palette||'emerald'].label}</p></div>${button('appearanceMenu','تخصيص المظهر','secondary','sliders-horizontal')}</section><section class="panel gallery-section"><div class="gallery-title"><h2>ثيمات التخصصات</h2><small>اختر هوية تناسب تخصصك</small></div><div class="theme-gallery-grid specialty-gallery">${cards}</div></section></div>`;}
+function settingsPage(){const cards=Object.entries(specialties).map(([key,[label,symbol,first,second]])=>{const selected=profile?.equipped?.decoration===key;return `<button type="button" class="theme-gallery-card specialty-choice" data-action="equip" data-value="${key}" aria-pressed="${selected}" style="--theme-a:${first};--theme-b:${second}"><span class="theme-status"></span><span class="theme-mini specialty-mini">${icon(symbol)}</span><strong>${label}</strong></button>`;}).join('');return `<div class="inner settings-page">${heading('الإعدادات','المظهر وثيمات تخصصك في مكان واحد.')}<section class="panel appearance-overview"><div><h2>المظهر والألوان</h2><p class="bodycopy">${profile?.appearance?.mode==='dark'?'ليلي':'نهاري'} · ${palettes[profile?.appearance?.palette||'emerald'].label}</p></div>${button('appearanceMenu','تخصيص المظهر','secondary','sliders-horizontal')}</section><section class="panel gallery-section"><div class="gallery-title"><h2>ثيمات التخصصات</h2><small>اختر هوية تناسب تخصصك</small></div><div class="theme-gallery-grid specialty-gallery">${cards}</div></section></div>`;}
 function shopItems(groupIndex) {
   const p = profile;
   return `<p class="bodycopy section-rule">${icon('layers')} ${[1,2,4,5].includes(groupIndex)?'في هذا القسم يُفعّل منتج واحد فقط.':'في هذا القسم يُستخدم منتج واحد في كل مرة.'}</p>
@@ -593,18 +557,15 @@ function shopItems(groupIndex) {
     const count = p?.inventory[key] || 0;
     const expires = p?.cosmetics?.[key];
     const collectible = [1,2,4,5].includes(group);
-    const specialLocked=specialOnly.has(key)&&profile?.plan?.tier!=='special';
-    const membershipLocked=premiumOnly.has(key)&&!isPaid();
-    const locked=specialLocked||membershipLocked;
-    const included=[1,2,4].includes(group)&&isPaid();
-    const available = !locked&&collectible && (included || (group===2 ? expires : count));
+    const included=[1,2,4].includes(group);
+    const available = collectible && (included || (group===2 ? expires : count));
     const equipped = Object.values(p?.equipped || {}).includes(key);
-    const detail = specialLocked?'حصري لعضوية سبيشل':membershipLocked?'متاح مع برو وسبيشل':included ? 'مشمول في العضوية' : group===2 && expires
+    const detail = included ? 'مجاني' : group===2 && expires
       ? 'متاح حتى '+new Date(expires).toLocaleDateString('ar-u-nu-latn') : num(cost)+' نقطة'+(group===2?' · صالح 3 أيام':count?' · في المخزون '+num(count):'');
-    return `<article class="panel store-item ${locked?'premium-locked':''}">${locked?'<span class="premium-lock">'+icon('lock-keyhole')+(specialLocked?' سبيشل':' برو وسبيشل')+'</span>':''}
+    return `<article class="panel store-item">
       <div class="store-art art-${key}" style="--art:${storeArt[key]}"><span class="product-icon-3d">${icon(symbol)}${icon(symbol)}</span></div>
       <h3>${label}</h3><p class="bodycopy">${desc}</p><span class="gold">${detail}</span>
-      <div class="store-controls">${locked?button('seePlans',specialLocked?'فتح مع سبيشل':'فتح مع العضوية','secondary','lock-keyhole'):available?button('equip',equipped?'إلغاء التفعيل':'تفعيل',equipped?'primary':'secondary','',key):`
+      <div class="store-controls">${available?button('equip',equipped?'إلغاء التفعيل':'تفعيل',equipped?'primary':'secondary','',key):`
         <form class="buy-form" data-item="${key}">
           ${!collectible?`<label>الكمية <span class="quantity-stepper">${button('quantityMinus','−','plain','','')}<input name="quantity" type="number" min="1" step="1" value="1" required inputmode="numeric">${button('quantityPlus','+','plain','','')}</span></label>`:''}
           <button class="secondary" aria-label="شراء ${label}">${icon('shopping-cart')} شراء</button>
@@ -654,30 +615,23 @@ dialog.addEventListener('submit',event=>{
 
 function adminPage() {
   if (!profile?.admin) return '';
-  const {students=[],codes=[]} = adminData || {};
-  return `<div class="inner admin-page">${heading('لوحة الإدارة','إدارة حسابات الطلاب وأكواد العضوية')}
+  const {students=[]} = adminData || {};
+  return `<div class="inner admin-page">${heading('لوحة الإدارة','إدارة حسابات الطلاب')}
     <div class="stack"><section class="panel stack"><h2>الطلاب</h2>
       <form id="admin-search-form" class="join-code"><label class="field">ابحث عن طالب<input name="search" value="${esc(adminSearch)}" placeholder="الاسم أو @username أو معرّف تليجرام"></label>
       <button class="secondary">${icon('search')} بحث</button></form>
       ${students.map(student=>{
-        const plan = plans[student.plan.tier];
-        const status = student.banned ? 'محظور' : plan?.title || 'مجاني';
+        const status = student.banned ? 'محظور' : 'نشط';
         return `<details class="admin-student"><summary><span><strong>${esc(student.name)}</strong><small>${esc(student.handle?'@'+student.handle+' · ':'')}${esc(student.id)}</small></span><span class="admin-student-status">${status} · ${num(student.points)} نقطة ${icon('chevron-down')}</span></summary>
         <div class="admin-student-details">${student.temporaryPoints?`<p class="bodycopy">${icon('clock-3')} ${num(student.temporaryPoints)} نقطة مؤقتة · أقرب انتهاء ${new Date(student.temporaryUntil).toLocaleDateString('ar-SA-u-nu-latn')}</p>`:''}
         <form class="actions admin-student-form" data-student="${esc(student.id)}">
-          ${!student.banned && student.plan.tier!=='special'?`<select name="plan" aria-label="الباقة"><option value="pro">برو</option><option value="special">سبيشل</option></select><button class="secondary" value="grant">${icon('circle-check')} فعّل</button>`:''}
-          ${plan?button('confirmAdminRevoke','إزالة العضوية','danger','user-round-minus',student.id):''}
           ${!student.banned?`<input name="points" type="number" min="1" step="1" inputmode="numeric" placeholder="عدد النقاط" aria-label="عدد النقاط">
           <select name="validDays" aria-label="صلاحية النقاط"><option value="0">دائمة</option><option value="1">يوم واحد</option><option value="3">3 أيام</option><option value="7">أسبوع</option><option value="14">أسبوعان</option><option value="30">شهر</option></select>
           <button class="secondary" value="points">${icon('sparkles')} إضافة</button><button class="danger" value="removePoints">${icon('circle-minus')} إزالة</button>`:''}
           ${!student.admin?`<button class="${student.banned?'secondary':'danger'}" value="${student.banned?'unban':'ban'}">${student.banned?'رفع الحظر':'حظر'}</button>`:''}
         </form></div></details>`;
       }).join('') || '<p class="bodycopy">'+(adminData?'لم تظهر حسابات مطابقة.':'جارٍ تحميل الحسابات…')+'</p>'}</section>
-    <section class="panel stack"><h2>أكواد العضوية</h2><p class="bodycopy">كل كود يفعّل العضوية لحساب واحد.</p>
-      <form id="admin-code-form" class="actions"><label>الباقة <select name="plan"><option value="pro">برو</option><option value="special">سبيشل</option></select></label>
-      <button class="primary">${icon('ticket-plus')} أنشئ كودًا</button></form>
-      ${codes.map(entry=>`<div class="admin-row admin-code-row"><div><code dir="ltr">${esc(entry.code)}</code><p class="bodycopy">${plans[entry.plan]?.title} · <span class="${entry.redeemed_by?'code-expired':'code-active'}">${entry.redeemed_by?'منتهي':'متاح لاستخدام واحد'}</span></p></div>
-      <div class="actions">${!entry.redeemed_by?button('adminCopy','نسخ الكود','secondary','copy',entry.code):''}${button('confirmAdminDeleteCode','حذف','danger','trash-2',entry.code)}</div></div>`).join('')}</section></div></div>`;
+    </div></div>`;
 }
 
 let appearanceSnapFrame;
@@ -730,17 +684,6 @@ async function adminRequest(event,payload={}) {
   } finally {
     adminBusy = false;
   }
-}
-
-function premiumDuration(minutes) {
-  if (tg?.initData) tg.HapticFeedback?.selectionChanged();
-  dialog.innerHTML = `<div class="stack upgrade-dialog">
-    <span class="art-plain" style="--art:#f2bc57">${icon('crown')}</span>
-    <h2>جلسة ${num(minutes)} دقيقة للمشتركين</h2>
-    <p class="bodycopy">افتح جلسات التركيز الطويلة مع برو أو سبيشل.</p>
-    <div class="actions">${button('seePlans','عرض الاشتراكات','primary','sparkles')}${button('close','رجوع','plain')}</div>
-  </div>`;
-  if (!dialog.open) dialog.showModal();
 }
 
 function adminAccessDetails() {
@@ -828,20 +771,19 @@ function openAppearance() {
     <section class="appearance-card gallery-section"><h3>وضع العرض</h3><div class="theme-gallery-grid">${Object.entries(modes).map(([mode,[label,symbol,base,layer]])=>
       `<button type="button" class="theme-gallery-card mode-choice" data-action="mode" data-value="${mode}" aria-pressed="${mode===appearance.mode}" style="--theme-a:${base};--theme-b:${layer}"><span class="theme-status"></span><span class="theme-mini">${icon(symbol)}</span><strong>${label}</strong></button>`).join('')}</div></section>
     <section class="appearance-card gallery-section"><h3>ألوان المنصة</h3><div class="theme-gallery-grid">${Object.entries(palettes).filter(([key])=>key!=='custom' || profile?.appearance?.custom).map(([key,palette])=>{
-      const locked = palette.premium && !isPaid();
+
       const selected=appearance.palette===key;
       const fill=key==='custom'?customFill(appearance.custom):palette.swatch;
-      return `<button type="button" class="theme-gallery-card palette-choice" data-action="palette" data-value="${key}" aria-pressed="${selected}" style="--theme-fill:${fill}"><span class="theme-status">${locked?icon('lock-keyhole'):''}</span><span class="theme-mini palette-mini"></span><strong>${palette.label}</strong>${locked?'<small>مميّز</small>':''}</button>`;
-    }).join('')}</div>${!isPaid()?'<p class="gallery-note">الزمردي والأزرق متاحان للجميع، وبقية المظاهر للمشتركين.</p>':''}</section>
-    ${isPaid()?customPaletteForm(appearance.custom):''}
+      return `<button type="button" class="theme-gallery-card palette-choice" data-action="palette" data-value="${key}" aria-pressed="${selected}" style="--theme-fill:${fill}"><span class="theme-status"></span><span class="theme-mini palette-mini"></span><strong>${palette.label}</strong></button>`;
+    }).join('')}</div></section>
+    ${customPaletteForm(appearance.custom)}
     <section class="appearance-card glass-settings">
-      <label for="glass-range">${icon(isPaid()?'droplets':'lock-keyhole')} شفافية الزجاج <output id="glass-value" for="glass-range">${num(appearance.transparency)}٪</output></label>
-      <input id="glass-range" type="range" min="${glassRange.min}" max="${glassRange.max}" value="${appearance.transparency}" ${isPaid()?'':'disabled aria-describedby="glass-lock"'}>
-      ${isPaid()?'':'<p class="bodycopy" id="glass-lock">تحكّم بالشفافية مع برو وسبيشل.</p>'}
+      <label for="glass-range">${icon('droplets')} شفافية الزجاج <output id="glass-value" for="glass-range">${num(appearance.transparency)}٪</output></label>
+      <input id="glass-range" type="range" min="${glassRange.min}" max="${glassRange.max}" value="${appearance.transparency}" >
+
     </section>
     ${button('resetAppearance','استعادة المظهر الافتراضي','secondary','rotate-ccw')}
     ${button('startTour','إعادة الجولة التعريفية','plain','map')}
-    ${!isPaid() && room?.phase!=='active' ? button('seePlans','عرض العضويات','secondary','crown') : ''}
     ${adminAccessDetails()}</div>`;
   if (!dialog.open) dialog.showModal();
 }
@@ -851,13 +793,13 @@ function applyGlass() {
   document.documentElement.style.setProperty('--glass-transparency',transparency+'%');
 }
 dialog.addEventListener('input',event=>{
-  if (event.target.id!=='glass-range' || !isPaid()) return;
+  if (event.target.id!=='glass-range') return;
   glassPreview = event.target.valueAsNumber;
   dialog.querySelector('#glass-value').value = num(glassPreview)+'٪';
   applyGlass();
 });
 dialog.addEventListener('change',async event=>{
-  if (event.target.id!=='glass-range' || !isPaid()) return;
+  if (event.target.id!=='glass-range') return;
   const range = event.target;
   const {mode,palette} = profile.appearance;
   const request = ++glassRequest;
@@ -911,28 +853,6 @@ function applyAppearance() {
   }
 }
 
-async function checkout(plan, control) {
-  if (checkoutOpen || !profile?.prices?.[plan]) return;
-  if (!tg?.openInvoice || !socket?.connected) return toast('افتح التطبيق داخل تليجرام لإتمام الاشتراك.');
-  checkoutOpen = true;
-  control.disabled = true;
-  try {
-    const {url,error} = await socket.timeout(10000).emitWithAck('membershipInvoice',{plan});
-    if (!url) throw new Error(error || 'تعذّر إنشاء فاتورة العضوية.');
-    tg.openInvoice(url,status=>{
-      checkoutOpen = false;
-      control.disabled = false;
-      if (status==='paid' || status==='pending') {
-        emit('refreshProfile');
-        toast(status==='paid'?'تم الدفع. سيظهر تفعيل العضوية بعد تأكيد تليجرام.':'عملية الدفع قيد التأكيد.');
-      } else if (status==='failed') toast('تعذّر إتمام الدفع.');
-    });
-  } catch (error) {
-    checkoutOpen = false;
-    control.disabled = false;
-    toast(error.message || 'تعذّر فتح فاتورة تليجرام.');
-  }
-}
 const serverNow = () => Date.now()+clockOffset;
 function render(force=false) {
   account();
@@ -945,7 +865,7 @@ function render(force=false) {
   const phase = !revisited && room?.phase;
   const key = [tab,phase,room?.id,isInvite()].join('|');
   if (force || key!==viewKey || ['active','lobby','outcome'].includes(phase)) {
-    const content = blocked ? '<div class="inner">'+heading('الحساب محظور','تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='admin'?adminPage():tab==='rooms'?roomsPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='settings'?settingsPage():tab==='plans'?plansPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
+    const content = blocked ? '<div class="inner">'+heading('الحساب محظور','تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='admin'?adminPage():tab==='rooms'?roomsPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
     if (page.dataset.content !== content) {
       const previous = document.activeElement;
       const selector = previous?.dataset.action && '[data-action="'+previous.dataset.action+'"][data-value="'+previous.dataset.value+'"]';
@@ -1095,7 +1015,6 @@ document.addEventListener('click',event=>{
   else if(action==='startTour')startTour();
   else if(action==='absenceCalculator')openAbsenceCalculator();
   else if (action==='duration') {
-    if (!durationAllowed(+value)) return premiumDuration(+value);
     chosen=+value; render(true);
   } else if (action==='toggleMode') {
     if (!profile?.appearance || !socket?.connected) return toast('انتظر اتصال ميثاق ثم جرّب مرة أخرى.');
@@ -1103,7 +1022,6 @@ document.addEventListener('click',event=>{
   } else if (action==='appearanceMenu') openAppearance();
   else if (action==='mode') changeAppearance({mode:value});
   else if (action==='palette') {
-    if (palettes[value]?.premium && !isPaid()) return toast('هذا اللون متاح مع برو وسبيشل.');
     changeAppearance({palette:value});
   }
   else if(action==='equip')toggleEquip(value);
@@ -1115,25 +1033,13 @@ document.addEventListener('click',event=>{
   else if(action==='quantityMinus'||action==='quantityPlus'){
     const input=b.closest('.buy-form')?.querySelector('[name="quantity"]');if(input)input.value=Math.max(1,Number(input.value||1)+(action==='quantityPlus'?1:-1));
   }
-  else if (action==='seePlans') {
-    if (room?.phase==='active') return toast('الترقية متاحة بعد انتهاء جلسة التركيز.');
-    if (dialog.open) dialog.close();
-    tab='plans'; render();
-    document.querySelector('#memberships')?.scrollIntoView({block:'start'});
-  }
-  else if(action==='seeMembership'){tab='plans';render();window.scrollTo({top:0,behavior:'instant'});}
   else if(action==='backPage'){tab='home';render();window.scrollTo({top:0,behavior:'instant'});}
-  else if(action==='startTrial')emit('startTrial');
   else if (action==='openAdmin') {
     if (!profile?.admin || room?.phase==='active') return;
     if (dialog.open) dialog.close();
     tab='admin'; render(); window.scrollTo({top:0,behavior:'instant'});
     adminRequest('adminList',{search:adminSearch});
   }
-  else if (action==='confirmAdminRevoke') modal('إزالة العضوية','سيعود الحساب إلى الباقة المجانية.',button('adminRevoke','إزالة العضوية','danger','user-round-minus',value)+button('close','رجوع','secondary'));
-  else if (action==='adminRevoke') { dialog.close(); adminRequest('adminRevoke',{student:value}); }
-  else if(action==='confirmAdminDeleteCode')modal('حذف الكود','سيُحذف الكود نهائيًا من لوحة الإدارة.',button('adminDeleteCode','حذف الكود','danger','trash-2',value)+button('close','رجوع','secondary'));
-  else if(action==='adminDeleteCode'){dialog.close();adminRequest('adminDeleteCode',{code:value});}
   else if(action==='calendarMove'){let month=calendarCursor.month+Number(value),year=calendarCursor.year;if(month<1){month=12;year--;}if(month>12){month=1;year++;}calendarCursor={year,month};calendarSelected=`${year}-${String(month).padStart(2,'0')}-01`;render(true);}
   else if(action==='calendarToday'){const today=appointmentDayKey(Date.now()),[year,month]=today.split('-').map(Number);calendarCursor={year,month};calendarSelected=today;render(true);}
   else if(action==='calendarSelect'){calendarSelected=value;render(true);tg?.HapticFeedback?.selectionChanged();}
@@ -1148,7 +1054,6 @@ document.addEventListener('click',event=>{
   else if (action==='activityDay') { activityDay=value; render(true); }
   else if (action==='copyReferralCode') copyInvite('#my-referral-code','نُسخ كود دعوتك.',b);
   else if (action==='copyReferralLink' || action==='shareReferral') shareReferral(action==='copyReferralLink');
-  else if (action==='checkout') checkout(value,b);
   else if (action==='ignore') { inviteDismissed=true; render(true); }
   else if (action==='invite') shareInvite(b);
   else if (action==='copyInvite') copyInvite('#invite-url','نُسخ رابط الدعوة.',b);
@@ -1199,7 +1104,6 @@ page.addEventListener('pointerdown',event=>{
   const move=pointer=>select(pointer);
   const end=()=>{
     window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);
-    if(candidate>=120&&!isPaid()){render(true);return premiumDuration(candidate);}
     chosen=candidate;render(true);tg?.HapticFeedback?.selectionChanged();
   };
   window.addEventListener('pointermove',move);window.addEventListener('pointerup',end,{once:true});
@@ -1221,24 +1125,17 @@ page.addEventListener('submit',event=>{
     purchasePrompt(formElement.dataset.item,Number(new FormData(formElement).get('quantity') || 1));
     return;
   }
-  if (formElement.id==='redeem-code-form') {
-    event.preventDefault();
-    emit('redeemCode',{code:new FormData(formElement).get('code')});
-    return;
-  }
-  if (formElement.id==='admin-search-form' || formElement.id==='admin-code-form' || formElement.classList.contains('admin-student-form')) {
+  if (formElement.id==='admin-search-form' || formElement.classList.contains('admin-student-form')) {
     event.preventDefault();
     const form = new FormData(formElement);
     if (formElement.id==='admin-search-form') {
       adminSearch=form.get('search');
       adminRequest('adminList',{search:adminSearch});
-    } else if (formElement.id==='admin-code-form') adminRequest('adminCode',{plan:form.get('plan')});
-    else {
+    } else {
       const student = formElement.dataset.student;
       const operation = event.submitter?.value;
       if (operation==='points') adminRequest('adminPoints',{student,points:Number(form.get('points')),validDays:Number(form.get('validDays'))});
       else if(operation==='removePoints') adminRequest('adminRemovePoints',{student,points:Number(form.get('points'))});
-      else if (operation==='grant') adminRequest('adminGrant',{student,plan:form.get('plan')});
       else if (operation==='ban' || operation==='unban') adminRequest('adminBan',{student,banned:operation==='ban'});
     }
     return;

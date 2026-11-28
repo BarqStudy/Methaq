@@ -62,15 +62,6 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   const students = await command(host,'adminList',{search:'@student_102'});
   assert.equal(students.students[0].id,'102');
   assert.ok((await command(recipient,'adminPoints',{student:'102',points:99})).error);
-  assert.ok((await command(recipient,'customPalette',{fill:'solid',first:'#221155',second:'#221155'})).error);
-  const proProfile = once(recipient,'profile');
-  assert.deepEqual(await command(host,'adminGrant',{plan:'pro',student:'102'}),{ok:true});
-  assert.equal((await proProfile)[0].plan.tier,'pro');
-  const {code:promo} = await command(host,'adminCode',{plan:'special'});
-  const specialProfile = once(recipient,'profile');
-  assert.deepEqual(await command(recipient,'redeemCode',{code:promo.toLowerCase()}),{ok:true});
-  assert.equal((await specialProfile)[0].plan.tier,'special');
-  assert.ok((await command(host,'redeemCode',{code:promo})).error);
   const custom = once(recipient,'profile');
   const colors = {fill:'gradient',first:'#4a60af',second:'#da83a0'};
   assert.deepEqual(await command(recipient,'customPalette',colors),{ok:true});
@@ -85,12 +76,6 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   const removedPoints = once(recipient,'profile');
   assert.deepEqual(await command(host,'adminRemovePoints',{student:'102',points:100}),{ok:true,removed:100});
   assert.equal((await removedPoints)[0].points,150);
-  const revoked = once(recipient,'profile');
-  assert.deepEqual(await command(host,'adminRevoke',{student:'102'}),{ok:true});
-  const [free] = await revoked;
-  assert.equal(free.plan.tier,'free');
-  assert.equal(free.appearance.palette,'emerald');
-  assert.equal(free.equipped.decoration,undefined);
   const seedPoints=once(host,'profile');
   assert.deepEqual(await command(host,'adminPoints',{student:'101',points:15}),{ok:true});
   assert.equal((await seedPoints)[0].points,115);

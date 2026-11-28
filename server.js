@@ -3,8 +3,8 @@ import { createServer } from 'node:http';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Server } from 'socket.io';
 import { Telegraf, Markup } from 'telegraf';
-import { items,glassRange,defaultAppearance,palettes,plans,rewards,successReward,referralPoints,specialOnly,premiumOnly } from './public/catalog.js';
-import { createMembership,paidPrices } from './membership.js';
+import { items,glassRange,defaultAppearance,palettes,rewards,successReward,referralPoints } from './public/catalog.js';
+import { createMembership } from './membership.js';
 import { roomInviteUrl } from './public/invite.js';
 import { createDatabase } from './database.js';
 
@@ -73,7 +73,6 @@ const validDuration=value=>Number.isInteger(value)&&value>=5&&value<=180&&value%
 const sessionBreak=value=>value<=25?5:value<=50?10:value<=90?12:value<=120?15:20;
 export const clock = { now: Date.now };
 const membership = await createMembership(db,() => clock.now());
-const billingEnabled = Boolean(bot && Object.values(paidPrices).some(Boolean));
 const fail = (message) => { throw new Error(message); };
 const query=(sql,...args)=>db.query(sql,...args);
 const run=(sql,...args)=>db.run(sql,...args);
@@ -176,20 +175,13 @@ async function profile(id, includeAnalytics=true) {
   const today = new Date(clock.now()).toISOString().slice(0,10);
   const yesterday = new Date(clock.now()-86400000).toISOString().slice(0,10);
   const streak = [today,yesterday].includes(player.last_day) ? player.streak : 0;
-  if (plan.tier!=='free') appearance.custom = await membership.customPalette(id);
+   appearance.custom = await membership.customPalette(id);
   const inventory = JSON.parse(player.inventory);
   const equipped = JSON.parse(player.equipped);
   for(const slot of ['theme','decoration','celebration','title','frame'])if(equipped[slot]&&!items[equipped[slot]])delete equipped[slot];
-  if (plan.tier === 'free') {
-    for (const slot of ['title','frame']) if (!cosmetics[equipped[slot]]) delete equipped[slot];
-    if (!items[equipped.theme] || !inventory[equipped.theme]) delete equipped.theme;
-    if (!inventory[equipped.decoration]) delete equipped.decoration;
-    if (palettes[appearance.palette]?.premium) appearance.palette = 'emerald';
-    appearance.transparency = glassRange.defaultValue;
-  }
   if (equipped.title && equipped.frame) delete equipped.frame;
   return { ...player, tourSeen:Boolean(player.tour_seen), streak, inventory, equipped, plan, cosmetics, appearance, now:clock.now(),
-    admin:admins.has(id), adminAccess:adminAccess(id), prices:billingEnabled && !id.startsWith('guest:') ? paidPrices : {},
+    admin:admins.has(id), adminAccess:adminAccess(id),
     referralBonus:Number(referral.referrals)*referralPoints,
     ...(analysis||{}), pointGrants:pointExpiry.map(row=>({amount:Number(row.remaining),expiresAt:Number(row.expires_at)})),pointExpiry:pointExpiry[0]?.expires_at?Number(pointExpiry[0].expires_at):null,completed:Number(stats.completed),minutes:Number(stats.minutes),left:Number(stats.left),
     reliability: Number(stats.completed)+Number(stats.left) ? Math.round(100*Number(stats.completed)/(Number(stats.completed)+Number(stats.left))) : 100, history };
@@ -348,7 +340,6 @@ io.on('connection', async(socket) => {
     }
   }
   const syncProfile=async()=>io.to(playerRoom).emit('profile',await profile(id));
-  const isPaid=async player=>(await membership.planStatus(player)).tier!=='free';
   const initialProfile=await profile(id,false);
   socket.emit('hello',{user,profile:initialProfile,bot:BOT_USERNAME,shortName:APP_SHORT_NAME});
   const pendingInvite=await query('SELECT * FROM pending_direct_invites WHERE recipient=?',id);
@@ -389,20 +380,6 @@ io.on('connection', async(socket) => {
     if (telegramIdPattern.test(phrase) && !rows.some(row=>row.id===phrase)) rows.unshift({id:phrase,name:'حساب جديد'});
     return {students:await Promise.all(rows.map(adminStudent)),codes:await membership.codes()};
   });
-  adminAction('adminGrant', async({student,plan}) => {
-    if (typeof student!=='string' || !telegramIdPattern.test(student) || !Object.hasOwn(plans,plan)) fail('اختر حسابًا وباقة صالحة.');
-    if (await isBanned(student)) fail('ارفع الحظر قبل تفعيل العضوية.');
-    if ((await membership.planStatus(student)).tier==='special') fail('سبيشل مفعّلة لهذا الحساب مدى الحياة.');
-    await membership.grant(student,plan);
-    await updatePlayer(student);
-    return {ok:true};
-  });
-  adminAction('adminRevoke', async({student}) => {
-    if (typeof student!=='string' || !telegramIdPattern.test(student)) fail('اختر حسابًا صالحًا.');
-    await membership.revoke(student);
-    await updatePlayer(student);
-    return {ok:true};
-  });
   adminAction('adminPoints', async({student,points,validDays=0}) => {
     if (typeof student!=='string' || !telegramIdPattern.test(student) || !Number.isSafeInteger(points) || points<=0 || !Number.isSafeInteger(validDays) || validDays<0 || validDays>365) {
       fail('اكتب عدد نقاط صحيحًا أكبر من صفر.');
@@ -433,28 +410,6 @@ io.on('connection', async(socket) => {
       await leaveWaitingRoom(rooms.get(memberships.get(student)),student);
     } else await run('DELETE FROM banned_students WHERE id=?',student);
     return {ok:true};
-  });
-  adminAction('adminCode', async({plan}) => {
-    if (!Object.hasOwn(plans,plan)) fail('اختر باقة صالحة.');
-    return {code:await membership.createCode(id,plan)};
-  });
-  adminAction('adminDeleteCode',async({code})=>{
-    const normalized=typeof code==='string'?code.trim().toUpperCase():'';
-    if(!/^MTHQ-[A-F0-9]{16}$/.test(normalized))fail('الكود غير صالح.');
-    if(!await membership.deleteCode(normalized))fail('الكود محذوف أو غير موجود.');
-    return {ok:true};
-  });
-  action('redeemCode', async({code}) => {
-    if (!telegramIdPattern.test(id)) fail('افتح التطبيق من تليجرام لتفعيل الكود.');
-    const normalized = typeof code==='string' ? code.trim().toUpperCase() : '';
-    if (!/^MTHQ-[A-F0-9]{16}$/.test(normalized)) fail('الكود غير صالح.');
-    if (!await membership.redeemCode(id,normalized)) fail('الكود مستخدم أو حسابك مفعّل بسبيشل.');
-    await updatePlayer(id);
-  });
-  action('startTrial',async()=>{
-    if(!telegramIdPattern.test(id))fail('التجربة المجانية متاحة لحسابات تليجرام فقط.');
-    if(!await membership.startTrial(id))fail('استخدمت التجربة المجانية سابقًا أو لديك عضوية فعّالة.');
-    await updatePlayer(id);
   });
   let nextInviteAt = 0;
   socket.on('prepareInvite', async (_payload, ack) => {
@@ -514,9 +469,7 @@ io.on('connection', async(socket) => {
   action('completeTour',async()=>{await run('UPDATE players SET tour_seen=1 WHERE id=?',id);});
   action('appearance', async({mode,palette,transparency}) => {
     if (!['dark','light'].includes(mode) || !Object.hasOwn(palettes,palette)) fail('المظهر غير متاح.');
-    if (palettes[palette].premium && !await isPaid(id)) fail('هذا اللون متاح مع برو وسبيشل.');
     if (transparency !== undefined) {
-      if (!await isPaid(id)) fail('التحكم بالشفافية متاح مع برو وسبيشل.');
       if (!Number.isInteger(transparency) || transparency < glassRange.min || transparency > glassRange.max) {
         fail('درجة الشفافية غير متاحة.');
       }
@@ -538,7 +491,6 @@ io.on('connection', async(socket) => {
   });
 
   action('customPalette', async({fill,first,second}) => {
-    if (!await isPaid(id)) fail('الألوان المخصصة متاحة مع برو وسبيشل.');
     const isHex = value=>typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value);
     if (!['solid','gradient'].includes(fill) || !isHex(first) || !isHex(second)) fail('اختر ألوانًا صالحة.');
     await transaction(async() => {
@@ -546,31 +498,6 @@ io.on('connection', async(socket) => {
       await membership.setAppearance(id,(await membership.appearance(id)).mode,'custom');
     });
     await syncProfile();
-  });
-  let nextInvoiceAt = 0;
-  socket.on('membershipInvoice', async (payload, ack) => {
-    if (typeof ack !== 'function') return;
-    const plan = payload?.plan;
-    if (!billingEnabled || !Object.hasOwn(plans,plan) || !paidPrices[plan] || id.startsWith('guest:')) {
-      return ack({error:'شراء هذه العضوية غير متاح الآن.'});
-    }
-    const currentPlan=await membership.planStatus(id);
-    if (currentPlan.tier === 'special') return ack({error:'عضوية سبيشل مفعّلة مدى الحياة.'});
-    if (plan==='pro'&&currentPlan.tier==='pro') return ack({error:'يمكنك الاشتراك في برو مجددًا بعد انتهاء المدة الحالية.'});
-    if (clock.now() < nextInvoiceAt) return ack({error:'انتظر قليلًا ثم حاول مجددًا.'});
-    nextInvoiceAt = clock.now()+10000;
-    const title = 'ميثاق التركيز · '+plans[plan].title;
-    try {
-      const url = await bot.telegram.callApi('createInvoiceLink',{
-        title, description:'تفعيل مزايا العضوية لمدة '+plans[plan].duration+'.',
-        payload:await membership.newInvoice(id,plan), currency:'XTR', provider_token:'',
-        prices:[{label:title,amount:paidPrices[plan]}]
-      },{signal:AbortSignal.timeout(8000)});
-      nextInvoiceAt = 0;
-      ack({url});
-    } catch {
-      ack({error:'تعذّر فتح فاتورة نجوم تليجرام.'});
-    }
   });
   async function enter(room, goal) {
     const old = current();
@@ -589,7 +516,6 @@ io.on('connection', async(socket) => {
   };
   action('create', async({ minutes, goal, pact }) => {
     if (!validDuration(minutes)) fail('اختر مدة بين 5 و180 دقيقة بمضاعفات 5.');
-    if (minutes >= 120 && !await isPaid(id)) fail('جلسات 120 و180 دقيقة للمشتركين فقط.');
     const roomId=randomUUID().replaceAll('-','');
     const room = { id:roomId, code:newRoomCode(), phase:'lobby', created:clock.now(),
       minutes, pact:String(pact || '').trim().slice(0,160), members:[] };
@@ -645,7 +571,6 @@ io.on('connection', async(socket) => {
     if (starting && room.members.some(member => !io.sockets.adapter.rooms.get('player:'+member.id)?.size)) {
       fail('بانتظار عودة شريكك للاتصال.');
     }
-    if (starting && room.minutes >= 120 && !await isPaid(room.members[0].id)) fail('تحتاج إلى عضوية فعّالة لبدء هذه الجلسة.');
     p.ready = true;
     if (starting) {
       room.phase = 'active';
@@ -667,7 +592,6 @@ io.on('connection', async(socket) => {
   action('withdraw', async() => { const [room] = await active(); await finish(room,id); });
   action('signal', async({item}) => {
     const room = current();
-    if(premiumOnly.has(item)&&!await isPaid(id))fail('هذا التفاعل متاح مع برو وسبيشل.');
     if (item === 'horn' && (room?.phase !== 'outcome' || !(await profile(id)).history.some(r=>r.room===room.id && r.status==='success'))) fail('بوق الفوز متاح بعد إتمام الجلسة.');
     const [,p,partner] = item === 'horn' ? [room, room.members.find(m=>m.id===id),room.members.find(m=>m.id!==id)] : await active();
     if (clock.now()-(p.lastSignal || 0)<10000) fail('انتظر قليلًا قبل إرسال تنبيه آخر.');
@@ -680,7 +604,7 @@ io.on('connection', async(socket) => {
   });
   action('requestPause', async() => {
     const [room] = await active();
-    if (clock.now() < room.startsAt || ((!await isPaid(id) || room.premiumPauseUsed) && !(await profile(id)).inventory.pause) || room.pauseUntil > clock.now() || room.pauseRequest?.until > clock.now()) fail('الاستراحة غير متاحة الآن.');
+    if (clock.now() < room.startsAt || (room.premiumPauseUsed && !(await profile(id)).inventory.pause) || room.pauseUntil > clock.now() || room.pauseRequest?.until > clock.now()) fail('الاستراحة غير متاحة الآن.');
     room.pauseRequest = { id, until:clock.now()+30000 };
     await send(room);
   });
@@ -689,7 +613,7 @@ io.on('connection', async(socket) => {
     const request = room.pauseRequest;
     if (!request || request.id === id || request.until < clock.now()) fail('انتهت صلاحية طلب الاستراحة.');
     if (accept === true) {
-      if (await isPaid(request.id) && !room.premiumPauseUsed) room.premiumPauseUsed = true;
+      if (!room.premiumPauseUsed) room.premiumPauseUsed = true;
       else await use(request.id,'pause');
       room.pauseUntil = clock.now()+3*minute;
       room.endAt += 3*minute;
@@ -702,10 +626,7 @@ io.on('connection', async(socket) => {
     if (!Object.hasOwn(items,item) || item==='marathon') fail('العنصر غير موجود.');
     const [category,,cost] = items[item];
     const { points,inventory,cosmetics } = await profile(id);
-    if(specialOnly.has(item)&&(await membership.planStatus(id)).tier!=='special')fail('هذا الثيم حصري لعضوية سبيشل.');
-    if(premiumOnly.has(item)&&!await isPaid(id))fail('هذا المنتج متاح مع برو وسبيشل.');
-    if(category===4&&!await isPaid(id))fail('ثيمات التخصصات متاحة مع برو وسبيشل.');
-    if ([1,2,4].includes(category) && await isPaid(id)) fail('العنصر متاح لك ضمن العضوية.');
+    if ([1,2,4].includes(category)) fail('العنصر متاح مجانًا.');
     const total = cost*quantity;
     const stackable = category===0 || category===3;
     if (!Number.isSafeInteger(quantity) || quantity<1 || (!stackable && quantity!==1) || !Number.isSafeInteger(total)) fail('الكمية غير صالحة.');
@@ -724,11 +645,8 @@ io.on('connection', async(socket) => {
   action('equip', async({item}) => {
     if (!Object.hasOwn(items,item) || ![1,2,4,5].includes(items[item][0])) fail('العنصر غير متاح.');
     const { inventory,cosmetics } = await profile(id);
-    if(specialOnly.has(item)&&(await membership.planStatus(id)).tier!=='special')fail('هذا الثيم حصري لعضوية سبيشل.');
-    if(premiumOnly.has(item)&&!await isPaid(id))fail('هذا المنتج متاح مع برو وسبيشل.');
     const category = items[item][0];
-    if(category===4&&!await isPaid(id))fail('ثيمات التخصصات متاحة مع برو وسبيشل.');
-    if (!([1,2,4].includes(category)&&await isPaid(id)) && !(category === 2 ? cosmetics[item] : inventory[item])) fail('العنصر غير متاح.');
+    if (!([1,2,4].includes(category)) && !(category === 2 ? cosmetics[item] : inventory[item])) fail('العنصر غير متاح.');
     const equipped = JSON.parse((await query('SELECT equipped FROM players WHERE id=?',id)).equipped);
     const slot = category === 5 ? 'celebration' : category === 4 ? 'decoration' : category === 1 ? 'theme' : item === 'frame' ? 'frame' : 'title';
     if (equipped[slot]===item) equipped[slot]=null;
@@ -749,7 +667,6 @@ io.on('connection', async(socket) => {
   });
   action('protect', async({item}) => {
     if (!['shield','eraser'].includes(item)) fail('عنصر غير صالح.');
-    if(premiumOnly.has(item)&&!await isPaid(id))fail('هذا المنتج متاح مع برو وسبيشل.');
     const last = (await profile(id)).history[0];
     if (last?.status !== 'left' || (item === 'eraser' && last.forgiven)) fail('لا يوجد انسحاب حديث لمعالجته.');
     await transaction(async() => {
@@ -772,31 +689,13 @@ app.use('/fonts',express.static('node_modules/@fontsource/ibm-plex-sans-arabic/f
 app.use('/fonts',express.static('node_modules/@fontsource/ibm-plex-sans-arabic'));
 app.use(express.static('public'));
 http.listen(Number(process.env.PORT || 3000),'0.0.0.0',() => console.log('Methaq listening'));
-if (bot && (billingEnabled || (PUBLIC_URL && process.env.RUN_BOT === '1'))) {
+if (bot && PUBLIC_URL && process.env.RUN_BOT === '1') {
   if (PUBLIC_URL && process.env.RUN_BOT === '1') {
     bot.start(ctx => ctx.reply('ابدأ جلسة تركيز ثنائية مع ميثاق التركيز.', Markup.inlineKeyboard([Markup.button.webApp('افتح ميثاق التركيز',PUBLIC_URL)])));
     bot.help(ctx => ctx.reply('افتح التطبيق عبر /start وأنشئ غرفة وشارك الدعوة مع شريكك.'));
   }
-  if (billingEnabled) {
-    bot.command('paysupport', ctx => ctx.reply(process.env.PAYMENT_SUPPORT || 'للمساعدة بخصوص عضويتك، تواصل مع مشرف ميثاق التركيز وأرسل معرّف عملية الشراء الظاهر في تليجرام.'));
-    bot.on('pre_checkout_query', async ctx => {
-      const checkout = ctx.update.pre_checkout_query;
-      const valid = !await isBanned(String(checkout.from.id)) && await membership.validateCheckout(checkout.invoice_payload,{
-        user:checkout.from.id, amount:checkout.total_amount, currency:checkout.currency
-      });
-      await ctx.telegram.answerPreCheckoutQuery(checkout.id,valid,valid ? undefined : 'هذه الفاتورة غير متاحة. افتح التطبيق وابدأ من جديد.');
-    });
-    bot.on('successful_payment', async ctx => {
-      const payment = ctx.message.successful_payment;
-      const player = await membership.fulfill(payment.invoice_payload,{
-        user:ctx.from.id, amount:payment.total_amount, currency:payment.currency,
-        charge:payment.telegram_payment_charge_id
-      });
-      if (player) await updatePlayer(player);
-    });
-  }
   bot.catch(error => { console.error('تعذّر معالجة تحديث تليجرام.',error.name); throw error; });
-  bot.launch({allowedUpdates:billingEnabled ? ['message','pre_checkout_query'] : ['message']}).catch(() => console.error('تعذّر تشغيل بوت تليجرام. تحقّق من الاتصال وإعدادات البوت.'));
+  bot.launch({allowedUpdates:['message']}).catch(() => console.error('تعذّر تشغيل بوت تليجرام. تحقّق من الاتصال وإعدادات البوت.'));
   for (const signal of ['SIGINT','SIGTERM']) process.once(signal,async() => {
     try { bot.stop(signal); } catch { /* Polling has not started. */ }
     http.close();

@@ -37,20 +37,16 @@ test('two-person pact synchronizes and settles rewards, purchases, and withdrawa
   const tourProfile=waitFor(a,'profile',profile=>profile.tourSeen===true);
   assert.deepEqual(await command(a,'refreshProfile'),{ok:true});
   assert.equal((await tourProfile).tourSeen,true);
-  assert.ok((await command(a,'appearance',{mode:'dark',palette:'aurora'})).error);
-  assert.ok((await command(a,'appearance',{mode:'light',palette:'blue',transparency:40})).error);
   const appearance = waitFor(a,'profile',r=>r.appearance.palette==='blue');
   assert.deepEqual(await command(a,'appearance',{mode:'light',palette:'blue'}),{ok:true});
   assert.equal((await appearance).appearance.mode,'light');
-  assert.ok((await command(a,'create',{minutes:120,goal:'مشروع'})).error);
-  assert.ok((await command(a,'create',{minutes:180,goal:'مشروع'})).error);
   const b = await guest('ريم');
   const c = await guest('نور');
   assert.ok((await command(a,'create',{minutes:6,goal:'مدة غير صالحة'})).error);
-  const shortRoom = waitFor(a,'room',r=>r.phase==='lobby'&&r.minutes===5);
-  assert.deepEqual(await command(a,'create',{minutes:5,goal:'مراجعة سريعة'}),{ok:true});
+  const shortRoom = waitFor(a,'room',r=>r.phase==='lobby'&&r.minutes===180);
+  assert.deepEqual(await command(a,'create',{minutes:180,goal:'مراجعة سريعة'}),{ok:true});
   const shortState=await shortRoom;
-  assert.equal(shortState.minutes,5);
+  assert.equal(shortState.minutes,180);
   assert.deepEqual(await command(a,'join',{code:shortState.code}),{ok:true,own:true});
   assert.deepEqual(await command(a,'leaveLobby'),{ok:true});
   async function begin() {
