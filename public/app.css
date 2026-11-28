@@ -1288,3 +1288,5 @@ body{font-size:17px}
 @media(prefers-reduced-motion:reduce){
   .dock-connected .dock-links button,.dock-connected .dock-links button span{transition:none}
 }
+.study-session-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.study-session-actions>button{min-height:48px;margin:0;padding-inline:6px}
