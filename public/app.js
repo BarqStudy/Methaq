@@ -527,6 +527,13 @@ const hijriMonths=['محرّم','صفر','ربيع الأول','ربيع الآ�
 function hijriDateToTimestamp(year,month,day,time){const formatter=new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura-nu-latn',{year:'numeric',month:'numeric',day:'numeric',timeZone:'Asia/Riyadh'}),start=Date.UTC(year+578,0,1),end=Date.UTC(year+581,0,1);for(let value=start;value<end;value+=86400000){const parts=Object.fromEntries(formatter.formatToParts(value).filter(part=>['year','month','day'].includes(part.type)).map(part=>[part.type,Number(part.value)]));if(parts.year===year&&parts.month===month&&parts.day===day){const gregorian=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Riyadh'}).format(value);return new Date(gregorian+'T'+time+':00+03:00').getTime();}}return NaN;}
 function appointmentForm(){const now=new Date(),tomorrow=new Date(now.getTime()+86400000),hijri=hijriParts(tomorrow),gregorian=[tomorrow.getFullYear(),String(tomorrow.getMonth()+1).padStart(2,'0'),String(tomorrow.getDate()).padStart(2,'0')].join('-');return `<form id="appointment-dialog-form" class="appointment-form appointment-dialog-form"><div class="calendar-choice" role="radiogroup" aria-label="نوع التاريخ"><label><input type="radio" name="calendar" value="gregorian" checked><span>${icon('calendar-days')} ميلادي</span></label><label><input type="radio" name="calendar" value="hijri"><span>${icon('moon')} هجري</span></label></div><label class="field appointment-full">اسم الموعد<input name="title" maxlength="80" placeholder="مثال: اختبار الأحياء" required></label><label class="field gregorian-date">اليوم<input name="gregorianDate" type="date" value="${gregorian}" required></label><div class="hijri-date" hidden><label class="field">اليوم<input name="hijriDay" type="number" inputmode="numeric" min="1" max="30" value="${hijri.day}"></label><label class="field">الشهر<select name="hijriMonth">${hijriMonths.map((month,index)=>`<option value="${index+1}" ${index+1===hijri.month?'selected':''}>${month}</option>`).join('')}</select></label><label class="field">السنة<input name="hijriYear" type="number" inputmode="numeric" min="1400" max="1600" value="${hijri.year}"></label></div><label class="field">الوقت<input name="time" type="time" value="09:00" required></label><label class="field appointment-details appointment-full">تفاصيل اختيارية<textarea name="details" maxlength="240" placeholder="المكان أو المطلوب تحضيره"></textarea></label><div class="actions appointment-full"><button class="primary">${icon('calendar-plus')} حفظ الموعد</button>${button('close','إلغاء','secondary')}</div></form>`;}
 let appointmentsLoadFailed = false;
+let appointmentsSynced = false;
+const appointmentsCacheKey = id => 'methaq.appointments.v1.'+id;
+function saveAppointmentsCache() {
+  if (!user?.id || !appointmentsData || !appointmentsSynced) return;
+  try { localStorage.setItem(appointmentsCacheKey(user.id),JSON.stringify(appointmentsData)); }
+  catch { /* Storage can be unavailable in Telegram. */ }
+}
 async function loadAppointments() {
   if (appointmentsBusy || !socket?.connected) return;
   appointmentsBusy = true;
@@ -536,6 +543,8 @@ async function loadAppointments() {
     const result = await socket.timeout(8000).emitWithAck('appointmentsList',{});
     if (result.error) throw new Error(result.error);
     appointmentsData = result.appointments || [];
+    appointmentsSynced = true;
+    saveAppointmentsCache();
   } catch {
     appointmentsLoadFailed = true;
   } finally {
@@ -758,7 +767,7 @@ dialog.addEventListener('submit',async event=>{
 });
 dialog.addEventListener('change',event=>{if(event.target.name!=='calendar')return;const form=event.target.closest('#appointment-dialog-form'),hijri=event.target.value==='hijri';form.querySelector('.gregorian-date').hidden=hijri;form.querySelector('.gregorian-date input').required=!hijri;form.querySelector('.hijri-date').hidden=!hijri;form.querySelectorAll('.hijri-date input,.hijri-date select').forEach(input=>input.required=hijri);});
 dialog.addEventListener('submit',async event=>{
-  if(event.target.id!=='appointment-dialog-form')return;event.preventDefault();if(appointmentsBusy)return;const formElement=event.target,data=new FormData(formElement),calendar=data.get('calendar'),time=data.get('time'),dueAt=calendar==='hijri'?hijriDateToTimestamp(Number(data.get('hijriYear')),Number(data.get('hijriMonth')),Number(data.get('hijriDay')),time):new Date(data.get('gregorianDate')+'T'+time+':00+03:00').getTime();if(!Number.isFinite(dueAt))return toast('تحقق من اليوم والتاريخ المختار.');appointmentsBusy=true;const submit=event.submitter;submit.disabled=true;try{const result=await socket.timeout(8000).emitWithAck('appointmentAdd',{title:data.get('title'),details:data.get('details'),dueAt});if(result.error)throw new Error(result.error);appointmentsData=[...(appointmentsData||[]),result.appointment].sort((a,b)=>a.completed-b.completed||a.due_at-b.due_at);calendarSelected=appointmentDayKey(dueAt);const [year,month]=calendarSelected.split('-').map(Number);calendarCursor={year,month};dialog.close();render(true);toast('تمت إضافة الموعد.');}catch(error){toast(error.message||'تعذّرت إضافة الموعد.');submit.disabled=false;}finally{appointmentsBusy=false;}
+  if(event.target.id!=='appointment-dialog-form')return;event.preventDefault();if(appointmentsBusy)return;const formElement=event.target,data=new FormData(formElement),calendar=data.get('calendar'),time=data.get('time'),dueAt=calendar==='hijri'?hijriDateToTimestamp(Number(data.get('hijriYear')),Number(data.get('hijriMonth')),Number(data.get('hijriDay')),time):new Date(data.get('gregorianDate')+'T'+time+':00+03:00').getTime();if(!Number.isFinite(dueAt))return toast('تحقق من اليوم والتاريخ المختار.');appointmentsBusy=true;const submit=event.submitter;submit.disabled=true;try{const result=await socket.timeout(8000).emitWithAck('appointmentAdd',{title:data.get('title'),details:data.get('details'),dueAt});if(result.error)throw new Error(result.error);appointmentsData=[...(appointmentsData||[]),result.appointment].sort((a,b)=>a.completed-b.completed||a.due_at-b.due_at);saveAppointmentsCache();calendarSelected=appointmentDayKey(dueAt);const [year,month]=calendarSelected.split('-').map(Number);calendarCursor={year,month};dialog.close();render(true);toast('تمت إضافة الموعد.');}catch(error){toast(error.message||'تعذّرت إضافة الموعد.');submit.disabled=false;}finally{appointmentsBusy=false;}
 });
 
 async function toggleEquip(item) {
@@ -929,7 +938,7 @@ function updateClock() {
 }
 setInterval(updateClock,100);
 function showAppointmentReminder() {
-  if (blocked || dialog.open || !socket?.connected) return;
+  if (blocked || dialog.open || !socket?.connected || !appointmentsSynced) return;
   const now = serverNow();
   const item = appointmentsData?.find(entry => {
     const due = Number(entry.snoozed_until ?? entry.due_at);
@@ -959,6 +968,7 @@ async function answerAppointmentReminder(id, choice, control) {
     if (error) throw new Error(error);
     const item = appointmentsData?.find(entry => entry.id===id);
     if (item) Object.assign(item,{snoozed_until,started_at});
+    saveAppointmentsCache();
     if (card.isConnected && dialog.open) dialog.close();
     if (tab==='appointments') render(true);
     toast(choice==='snooze'?'بنذكّرك بعد 10 دقائق.':'تم تسجيل بدء الموعد.');
@@ -1105,9 +1115,9 @@ document.addEventListener('click',event=>{
   else if(action==='calendarToday'){const today=appointmentDayKey(Date.now()),[year,month]=today.split('-').map(Number);calendarCursor={year,month};calendarSelected=today;render(true);}
   else if(action==='calendarSelect'){calendarSelected=value;render(true);tg?.HapticFeedback?.selectionChanged();}
   else if(action==='newAppointment'){dialog.innerHTML=`<div class="appointment-dialog-head"><span class="tile-icon">${icon('calendar-plus')}</span><div><h2>إضافة موعد</h2><p class="bodycopy">اختر التقويم واليوم والوقت.</p></div></div>${appointmentForm()}`;if(!dialog.open)dialog.showModal();}
-  else if(action==='toggleAppointment'){socket.timeout(6000).emitWithAck('appointmentToggle',{appointment:value}).then(result=>{if(result.error)throw new Error(result.error);const item=appointmentsData?.find(entry=>entry.id===value);if(item)item.completed=result.completed;appointmentsData?.sort((a,b)=>a.completed-b.completed||a.due_at-b.due_at);render(true);toast(result.completed?'تم إنجاز الموعد.':'أُعيد الموعد إلى القائمة.');}).catch(error=>toast(error.message||'تعذّر تحديث الموعد.'));}
+  else if(action==='toggleAppointment'){socket.timeout(6000).emitWithAck('appointmentToggle',{appointment:value}).then(result=>{if(result.error)throw new Error(result.error);const item=appointmentsData?.find(entry=>entry.id===value);if(item)item.completed=result.completed;appointmentsData?.sort((a,b)=>a.completed-b.completed||a.due_at-b.due_at);saveAppointmentsCache();render(true);toast(result.completed?'تم إنجاز الموعد.':'أُعيد الموعد إلى القائمة.');}).catch(error=>toast(error.message||'تعذّر تحديث الموعد.'));}
   else if(action==='confirmDeleteAppointment')modal('حذف الموعد','سيُحذف هذا الموعد نهائيًا.',button('deleteAppointment','حذف الموعد','danger','trash-2',value)+button('close','رجوع','secondary'));
-  else if(action==='deleteAppointment'){dialog.close();socket.timeout(6000).emitWithAck('appointmentDelete',{appointment:value}).then(result=>{if(result.error)throw new Error(result.error);appointmentsData=appointmentsData.filter(item=>item.id!==value);render(true);toast('تم حذف الموعد.');}).catch(error=>toast(error.message||'تعذّر حذف الموعد.'));}
+  else if(action==='deleteAppointment'){dialog.close();socket.timeout(6000).emitWithAck('appointmentDelete',{appointment:value}).then(result=>{if(result.error)throw new Error(result.error);appointmentsData=appointmentsData.filter(item=>item.id!==value);saveAppointmentsCache();render(true);toast('تم حذف الموعد.');}).catch(error=>toast(error.message||'تعذّر حذف الموعد.'));}
   else if (action==='adminCopy') {
     navigator.clipboard?.writeText(value).then(()=>toast('نُسخ الكود.'),()=>toast('حدد الكود وانسخه يدويًا.'));
   }
@@ -1222,6 +1232,10 @@ const telegramUser=tg?.initDataUnsafe?.user;
 if(telegramUser){
   user={id:String(telegramUser.id),name:[telegramUser.first_name,telegramUser.last_name].filter(Boolean).join(' '),photo:telegramUser.photo_url,handle:telegramUser.username?.toLowerCase()};
   try{profile=JSON.parse(localStorage.getItem('methaq.profile.'+user.id)||'null');}catch{/* Ignore an invalid local snapshot. */}
+  try {
+    const cached = JSON.parse(localStorage.getItem(appointmentsCacheKey(user.id)) || 'null');
+    if (Array.isArray(cached)) appointmentsData = cached;
+  } catch { /* Fetch from the server if the snapshot is unavailable. */ }
 }
 render();
 socket = window.io({auth:{initData:tg?.initData,guest:guestId,name}});
@@ -1267,8 +1281,10 @@ function updateProfile(data) {
   }
 }
 socket.on('hello', data=>{
+  if (user?.id !== data.user.id) appointmentsData = null;
   ({user,bot,shortName}=data);
-  if (appointmentsData===null) loadAppointments();
+  appointmentsSynced = false;
+  loadAppointments();
   updateProfile(data.profile);
   maybeStartTour();
 });
