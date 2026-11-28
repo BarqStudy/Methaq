@@ -1210,6 +1210,33 @@ body{font-size:17px}
 }
 .dashboard-shortcuts button span{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#0b29276b;border:1px solid #ffffff38}
 .dashboard-shortcuts button i{width:24px;height:24px}
+.top .top-inner{
+  border-radius:26px;
+  background:color-mix(in srgb,var(--panel) 76%,transparent);
+  -webkit-backdrop-filter:blur(24px) saturate(155%);
+  backdrop-filter:blur(24px) saturate(155%);
+}
+.dashboard-hero{
+  border-radius:30px;
+  background:radial-gradient(ellipse at 15% 0%,#419383,transparent 72%),linear-gradient(155deg,#235f54,#103b34);
+  border:1px solid #ffffff38;
+}
+.dashboard-shortcuts button{
+  border-radius:22px;
+  background:linear-gradient(145deg,#ffffff1c,#ffffff08);
+  box-shadow:inset 0 1px 0 #ffffff25;
+}
+.dashboard-shortcuts button span{background:#f0fff024;color:#e6fff6}
+.dock-connected .dock-links{
+  background:color-mix(in srgb,var(--dock-ink) 91%,transparent);
+  -webkit-backdrop-filter:blur(20px) saturate(145%);
+  backdrop-filter:blur(20px) saturate(145%);
+}
+@media(prefers-reduced-motion:no-preference){
+  .dashboard-shortcuts button,.top .appearance-toggle{transition:transform .28s cubic-bezier(.2,.75,.2,1.18),box-shadow .2s}
+  .dashboard-shortcuts button:active,.top .appearance-toggle:active{transform:scale(.96)}
+  .dock-connected .dock-links button:active{transform:scale(.95)}
+}
 .dashboard-shortcuts button:hover span,.dashboard-shortcuts button:focus-visible span{background:#ffffff28}
 :root .dock.dock-connected{
   --dock-ink:#142a27;
