@@ -915,6 +915,15 @@ body.viewer-open{overflow:hidden}.note-card img{cursor:zoom-in}.note-viewer{posi
 .appointment-card>div>strong{overflow-wrap:anywhere}
 @media(max-width:360px){.appointment-card .countdown-chip{min-width:0}.appointment-card .countdown-chip strong{white-space:normal}}
 .university-term .university-date.is-ended{filter:grayscale(1)}
+dialog:has(.appointment-reminder){padding:0;overflow:auto;border-radius:24px}
+.appointment-reminder{padding:22px;gap:18px;text-align:center}
+.reminder-art{display:grid;place-items:center;min-height:126px;border-radius:18px;background:radial-gradient(ellipse at center,var(--accent-soft),var(--surface));color:var(--accent)}
+.reminder-art>i{width:66px;height:66px;transform:rotate(-12deg);filter:drop-shadow(0 8px 10px var(--accent-line))}
+.appointment-reminder h2{font-size:23px;margin-bottom:5px}
+.appointment-reminder p{overflow-wrap:anywhere}
+.reminder-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.reminder-actions button{min-height:48px;padding-inline:6px;font-size:12px}
+.reminder-error{color:var(--danger);font-size:12px}
 .student-profile[data-decoration]{background:linear-gradient(115deg,color-mix(in srgb,var(--decoration) 16%,var(--panel)),var(--panel) 72%)}
 .student-profile[data-decoration]::after{content:none}
 .student-profile[data-decoration]>.decoration-art{display:grid;position:static;z-index:auto;order:3;place-items:center;flex:0 0 42px;height:42px;border-radius:14px;background:color-mix(in srgb,var(--decoration) 16%,var(--panel));transform:none;opacity:1}

@@ -62,6 +62,10 @@ await db.exec(`
 try{await db.exec('ALTER TABLE players ADD COLUMN tour_seen INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE referrals ADD COLUMN created_at BIGINT NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE appointments ADD COLUMN notified INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
+for (const column of ['snoozed_until','started_at']) {
+  try { await db.exec('ALTER TABLE appointments ADD COLUMN '+column+' BIGINT'); }
+  catch(error) { if(!/duplicate|already exists/i.test(error.message)) throw error; }
+}
 const app = express();
 export const http = createServer(app);
 const io = new Server(http, { pingInterval:4000, pingTimeout:4000, maxHttpBufferSize:1500000 });
@@ -107,7 +111,7 @@ async function consumeTemporaryPoints(player,amount){
 await expirePointGrants();
 setInterval(async()=>{try{for(const id of await expirePointGrants())await updatePlayer(id);}catch(error){console.error('تعذّر إنهاء النقاط المؤقتة.',error.message);}},60000).unref();
 let appointmentNotifierBusy=false;
-export async function notifyDueAppointments(){if(!bot||appointmentNotifierBusy)return;appointmentNotifierBusy=true;try{const due=await db.all('SELECT id,player,title,details FROM appointments WHERE completed=0 AND notified=0 AND due_at<=? ORDER BY due_at LIMIT 50',clock.now());for(const appointment of due){if(!telegramIdPattern.test(appointment.player)){await run('UPDATE appointments SET notified=2 WHERE id=?',appointment.id);continue;}const claimed=await run('UPDATE appointments SET notified=1 WHERE id=? AND notified=0',appointment.id);if(!claimed.changes)continue;try{await bot.telegram.sendMessage(appointment.player,`⏰ حان موعدك الآن\n\n${appointment.title}${appointment.details?'\n'+appointment.details:''}`,{disable_notification:false});}catch(error){const permanent=[400,403].includes(error?.response?.error_code);await run('UPDATE appointments SET notified=? WHERE id=?',permanent?2:0,appointment.id);console.error('تعذّر إرسال تنبيه الموعد.',error.message);}}}finally{appointmentNotifierBusy=false;}}
+export async function notifyDueAppointments(){if(!bot||appointmentNotifierBusy)return;appointmentNotifierBusy=true;try{const due=await db.all('SELECT id,player,title,details FROM appointments WHERE completed=0 AND notified=0 AND started_at IS NULL AND coalesce(snoozed_until,due_at)<=? ORDER BY due_at LIMIT 50',clock.now());for(const appointment of due){if(!telegramIdPattern.test(appointment.player)){await run('UPDATE appointments SET notified=2 WHERE id=?',appointment.id);continue;}const claimed=await run('UPDATE appointments SET notified=1 WHERE id=? AND notified=0 AND completed=0 AND started_at IS NULL AND coalesce(snoozed_until,due_at)<=?',appointment.id,clock.now());if(!claimed.changes)continue;try{await bot.telegram.sendMessage(appointment.player,`⏰ حان موعدك الآن\n\n${appointment.title}${appointment.details?'\n'+appointment.details:''}`,{disable_notification:false});}catch(error){const permanent=[400,403].includes(error?.response?.error_code);await run('UPDATE appointments SET notified=? WHERE id=?',permanent?2:0,appointment.id);console.error('تعذّر إرسال تنبيه الموعد.',error.message);}}}finally{appointmentNotifierBusy=false;}}
 setInterval(()=>notifyDueAppointments().catch(error=>console.error('تعذّر فحص المواعيد.',error.message)),15000).unref();
 async function updatePlayer(id) {
   if (!await query('SELECT 1 FROM players WHERE id=?',id)) return;
@@ -358,7 +362,16 @@ io.on('connection', async(socket) => {
       try { const result=await fn(payload??{}); ack(result&&typeof result==='object'?{ok:true,...result}:{ok:true}); } catch (error) { console.error(event,error);ack({ error:error.message }); }
     });
   }
-  action('appointmentsList',async()=>({appointments:await db.all('SELECT id,title,details,due_at,completed,created_at FROM appointments WHERE player=? ORDER BY completed,due_at',id)}));
+  action('appointmentsList',async()=>({appointments:await db.all('SELECT id,title,details,due_at,completed,created_at,snoozed_until,started_at FROM appointments WHERE player=? ORDER BY completed,due_at',id)}));
+  action('appointmentReminder',async({appointment,choice})=>{
+    if(typeof appointment!=='string'||!['snooze','start'].includes(choice)) fail('الإجراء غير صالح.');
+    const now=clock.now();
+    const snoozed_until=choice==='snooze'?now+600000:null;
+    const started_at=choice==='start'?now:null;
+    const result=await run('UPDATE appointments SET snoozed_until=?,started_at=?,notified=0 WHERE id=? AND player=? AND completed=0 AND started_at IS NULL AND coalesce(snoozed_until,due_at)<=?',snoozed_until,started_at,appointment,id,now);
+    if(!result.changes) fail('التنبيه لم يعد متاحًا.');
+    return {snoozed_until,started_at};
+  });
   action('appointmentAdd',async({title,details,dueAt})=>{title=typeof title==='string'?title.trim().slice(0,80):'';details=typeof details==='string'?details.trim().slice(0,240):'';dueAt=Number(dueAt);if(!title)fail('اكتب اسم الموعد.');if(!Number.isFinite(dueAt))fail('اختر تاريخ الموعد ووقته.');const appointment={id:randomUUID(),title,details,due_at:Math.round(dueAt),completed:0,created_at:clock.now()};await run('INSERT INTO appointments(id,player,title,details,due_at,completed,created_at) VALUES(?,?,?,?,?,?,?)',appointment.id,id,title,details,appointment.due_at,0,appointment.created_at);return {appointment};});
   action('appointmentToggle',async({appointment})=>{const target=typeof appointment==='string'&&await query('SELECT completed FROM appointments WHERE id=? AND player=?',appointment,id);if(!target)fail('الموعد غير موجود.');const completed=target.completed?0:1;await run('UPDATE appointments SET completed=? WHERE id=? AND player=?',completed,appointment,id);return {completed};});
   action('appointmentDelete',async({appointment})=>{if(typeof appointment!=='string'||!(await run('DELETE FROM appointments WHERE id=? AND player=?',appointment,id)).changes)fail('الموعد غير موجود.');return {};});

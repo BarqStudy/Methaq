@@ -928,6 +928,49 @@ function updateClock() {
   digits.closest('.dial').style.setProperty('--progress',dialProgress(focusRemaining/60000));
 }
 setInterval(updateClock,100);
+function showAppointmentReminder() {
+  if (blocked || dialog.open || !socket?.connected) return;
+  const now = serverNow();
+  const item = appointmentsData?.find(entry => {
+    const due = Number(entry.snoozed_until ?? entry.due_at);
+    return !entry.completed && !entry.started_at && due <= now && due > now - 86400000;
+  });
+  if (!item) return;
+  dialog.innerHTML = `<section class="appointment-reminder stack" aria-labelledby="reminder-title">
+    <div class="reminder-art" aria-hidden="true">${icon('bell-ring')}</div>
+    <div><h2 id="reminder-title">حان موعدك</h2><p>${esc(item.title)}</p>
+    ${item.details ? `<p class="bodycopy">${esc(item.details)}</p>` : ''}</div>
+    <div class="reminder-actions">
+      ${button('reminderSnooze','غفوة 10 دقائق','secondary','alarm-clock',item.id)}
+      ${button('reminderStart','بدأت الموعد','primary','check',item.id)}
+    </div></section>`;
+  dialog.showModal();
+}
+setInterval(showAppointmentReminder,1000);
+dialog.addEventListener('cancel',event=>{
+  if (dialog.querySelector('.appointment-reminder')) event.preventDefault();
+});
+async function answerAppointmentReminder(id, choice, control) {
+  const card = control.closest('.appointment-reminder');
+  const controls = [...card.querySelectorAll('button')];
+  controls.forEach(button => button.disabled = true);
+  try {
+    const {error,snoozed_until,started_at} = await socket.timeout(6000).emitWithAck('appointmentReminder',{appointment:id,choice});
+    if (error) throw new Error(error);
+    const item = appointmentsData?.find(entry => entry.id===id);
+    if (item) Object.assign(item,{snoozed_until,started_at});
+    if (card.isConnected && dialog.open) dialog.close();
+    if (tab==='appointments') render(true);
+    toast(choice==='snooze'?'بنذكّرك بعد 10 دقائق.':'تم تسجيل بدء الموعد.');
+  } catch (error) {
+    controls.forEach(button => button.disabled = false);
+    const message = card.querySelector('.reminder-error') || document.createElement('p');
+    message.className = 'reminder-error';
+    message.setAttribute('role','alert');
+    message.textContent = error.message || 'تعذّر تحديث الموعد.';
+    card.append(message);
+  }
+}
 function modal(title,text,buttons) {
   dialog.innerHTML = `<div class="stack"><h2>${title}</h2><p class="bodycopy">${text}</p><div class="actions">${buttons}</div></div>`;
   if (!dialog.open) dialog.showModal();
@@ -1028,6 +1071,7 @@ document.addEventListener('click',event=>{
     if(tourIndex>=tourSteps.length-1)endTour(true);else{tourIndex++;showTourStep();}
   } else if(action==='tourPrevious'){tourIndex=Math.max(0,tourIndex-1);showTourStep();}
   else if(action==='tourSkip')endTour(true);
+  else if(action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
   else if(action==='startTour')startTour();
   else if(action==='absenceCalculator')openAbsenceCalculator();
