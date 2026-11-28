@@ -491,6 +491,8 @@ const universityEventTypes = [
 let selectedUniversityTerm;
 let showPastUniversityEvents = false;
 const universityMonth = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'});
+const universityShortDate = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'short',timeZone:'UTC'});
+const formatUniversityDate = date => universityShortDate.format(new Date(date+'T12:00:00Z'));
 function universityPage() {
   const today = appointmentDayKey(Date.now());
   const upcomingTerm = universityTerms.findIndex(([,events])=>events.some(([,start,end])=>(end || start)>=today));
@@ -510,7 +512,7 @@ function universityPage() {
     return `<li class="academic-event ${expired?'is-ended':''}" data-event-type="${type}">
       <time class="academic-day" datetime="${start}">${Number(start.slice(-2))}</time>
       <div class="academic-event-copy"><small>${icon(symbol)} ${category}</small><strong>${esc(title)}</strong>
-      <small dir="ltr">${start}${end?' — '+end:''}</small></div>${status}</li>`;
+      <small><time datetime="${start}">${formatUniversityDate(start)}</time>${end?` – <time datetime="${end}">${formatUniversityDate(end)}</time>`:''}</small></div>${status}</li>`;
   }
   function timeline(list,expired=false) {
     const months = new Map();
@@ -526,8 +528,14 @@ function universityPage() {
     <nav class="academic-terms" aria-label="الفصول الدراسية">
       ${universityTerms.map(([label],index)=>`<button type="button" data-action="universityTerm" data-value="${index}" aria-pressed="${index===selected}">${label}</button>`).join('')}
     </nav>
-    ${next?`<section class="academic-highlight"><span>${icon('calendar-clock')} ${next[1]<today?'جارٍ الآن':'أقرب موعد'}</span>
-      <ol>${eventRow(next)}</ol></section>`:''}
+    ${next?`<section class="academic-highlight">
+      <span>${icon('calendar-clock')} ${next[1]<today?'جارٍ الآن':'أقرب موعد'}</span>
+      <h2>${esc(next[0])}</h2>
+      <div class="academic-highlight-footer">
+        <time datetime="${next[1]}">${formatUniversityDate(next[1])}${next[2]?' – '+formatUniversityDate(next[2]):''}</time>
+        ${!next[2]&&next[1]===today?'<span class="countdown-chip">اليوم</span>':countdown(Date.parse(next[1]<=today&&next[2]?next[2]+'T23:59:59+03:00':next[1]+'T00:00:00+03:00'),next[1]<=today?'حتى نهاية الفترة':'الوقت المتبقي')}
+      </div>
+    </section>`:''}
     <h2 class="academic-title">أحداث ${name}</h2>
     ${timeline(remaining.filter(entry=>entry!==next))}
     ${!remaining.length?'<p class="panel bodycopy">انتهت مواعيد هذا الفصل.</p>':''}

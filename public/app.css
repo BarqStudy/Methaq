@@ -1136,3 +1136,27 @@ body{font-size:17px}
 .academic-event .countdown-chip{min-width:0;max-width:90px;padding:5px;font-size:11px}
 .academic-event .countdown-chip strong{white-space:normal}
 .academic-event.is-ended{filter:grayscale(1)}
+.academic-calendar .academic-terms{
+  background:var(--surface);padding:4px;gap:4px;
+  border-color:var(--line);
+}
+.academic-calendar .academic-highlight{
+  color:#f6fffc;background:radial-gradient(ellipse at 0 0,#307466,transparent 65%),#133e38;
+  border-color:#397568;padding:20px;margin-block:16px 24px;
+}
+.academic-highlight>span{display:flex;align-items:center;gap:7px;color:#b6e5d8}
+.academic-highlight h2{font-size:clamp(20px,6vw,28px);line-height:1.4;margin:9px 0 15px}
+.academic-highlight-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #ffffff30;padding-top:12px}
+.academic-highlight-footer time{font-size:13px;color:#e1f4ee}
+.academic-highlight .countdown-chip{background:#ffffff14;border-color:#ffffff35;color:#fff;min-width:0}
+.academic-highlight .countdown-chip small{color:#b6e5d8}
+.academic-calendar .academic-month ol{
+  border:1px solid var(--line);border-radius:18px;background:var(--surface);
+  padding-inline:12px;
+}
+.academic-calendar .academic-month h3{padding:0 4px 7px}
+.academic-calendar .academic-event{padding-block:12px;align-items:center}
+.academic-calendar .academic-event+.academic-event{border-top:1px solid var(--line)}
+.academic-calendar .academic-event-copy strong{font-size:15px}
+.academic-calendar .academic-event-copy small{font-size:12px}
+.academic-calendar .academic-event .countdown-chip{max-width:76px}
