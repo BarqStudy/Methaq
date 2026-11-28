@@ -488,23 +488,52 @@ const universityEventTypes = [
   ['registration','إجراءات أكاديمية','file-text',/تسجيل|إضافة|طلبات|تحويل|قيد|معادلة/],
   ['study','الدراسة','book-open',/.*/]
 ];
+let selectedUniversityTerm;
+let showPastUniversityEvents = false;
+const universityMonth = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'});
 function universityPage() {
   const today = appointmentDayKey(Date.now());
-  const terms = universityTerms.map(([name, events]) => `
-    <details class="university-term">
-      <summary>${name} <small>· ${num(events.length)} موعد</small>${icon('chevron-down')}</summary>
-      ${events.map(([title, start, end]) => {
-        const [type, category, symbol] = universityEventTypes.find(([, , , pattern]) => pattern.test(title));
-        const active = end && start <= today && today <= end;
-        const ended = (end || start) < today;
-        const target = Date.parse((active ? end : start) + (active ? 'T23:59:59+03:00' : 'T00:00:00+03:00'));
-        const label = ended ? '<span class="countdown-chip">انتهى</span>' : !end && start === today ? '<span class="countdown-chip">اليوم</span>' : countdown(target, active ? 'حتى نهاية الفترة' : 'حتى الموعد');
-        return `<article class="university-date${ended?' is-ended':''}" data-event-type="${type}"><div><span class="university-category">${icon(symbol)}${category}</span><strong>${esc(title)}</strong>
-          <time datetime="${start}" dir="ltr">${start}</time>${end ? ` إلى <time datetime="${end}" dir="ltr">${end}</time>` : ''}
-          </div>${label}</article>`;
-      }).join('')}
-    </details>`).join('');
-  return `<div class="inner appointments-page">${heading('تقويم جامعة نجران','العام الجامعي 1448–1449 هـ')}<section class="panel stack university-calendar">${terms}</section></div>`;
+  const upcomingTerm = universityTerms.findIndex(([,events])=>events.some(([,start,end])=>(end || start)>=today));
+  const selected = selectedUniversityTerm ?? Math.max(0,upcomingTerm);
+  const [name,events] = universityTerms[selected];
+  const sorted = [...events].sort((a,b)=>a[1].localeCompare(b[1]));
+  const remaining = sorted.filter(([,start,end])=>(end || start)>=today);
+  const past = sorted.filter(([,start,end])=>(end || start)<today);
+  const next = remaining.find(([,start])=>start>=today) ?? remaining[0];
+  function eventRow([title,start,end], expired=false) {
+    const [type,category,symbol] = universityEventTypes.find(([, , ,pattern])=>pattern.test(title));
+    const ongoing = end && start <= today;
+    const target = Date.parse(ongoing ? end+'T23:59:59+03:00' : start+'T00:00:00+03:00');
+    const status = expired ? '<span class="countdown-chip">انتهى</span>'
+      : !end && start===today ? '<span class="countdown-chip">اليوم</span>'
+      : countdown(target,ongoing?'حتى نهاية الفترة':'حتى الموعد');
+    return `<li class="academic-event ${expired?'is-ended':''}" data-event-type="${type}">
+      <time class="academic-day" datetime="${start}">${Number(start.slice(-2))}</time>
+      <div class="academic-event-copy"><small>${icon(symbol)} ${category}</small><strong>${esc(title)}</strong>
+      <small dir="ltr">${start}${end?' — '+end:''}</small></div>${status}</li>`;
+  }
+  function timeline(list,expired=false) {
+    const months = new Map();
+    for (const entry of list) {
+      const month=entry[1].slice(0,7);
+      if (!months.has(month)) months.set(month,[]);
+      months.get(month).push(entry);
+    }
+    return [...months].map(([month,entries])=>`<section class="academic-month"><h3>${universityMonth.format(new Date(month+'-01T12:00:00Z'))}</h3><ol>${entries.map(entry=>eventRow(entry,expired)).join('')}</ol></section>`).join('');
+  }
+  return `<div class="inner appointments-page academic-calendar">
+    ${heading('تقويم جامعة نجران','العام الجامعي 1448–1449 هـ')}
+    <nav class="academic-terms" aria-label="الفصول الدراسية">
+      ${universityTerms.map(([label],index)=>`<button type="button" data-action="universityTerm" data-value="${index}" aria-pressed="${index===selected}">${label}</button>`).join('')}
+    </nav>
+    ${next?`<section class="academic-highlight"><span>${icon('calendar-clock')} ${next[1]<today?'جارٍ الآن':'أقرب موعد'}</span>
+      <ol>${eventRow(next)}</ol></section>`:''}
+    <h2 class="academic-title">أحداث ${name}</h2>
+    ${timeline(remaining.filter(entry=>entry!==next))}
+    ${!remaining.length?'<p class="panel bodycopy">انتهت مواعيد هذا الفصل.</p>':''}
+    ${past.length?`<button type="button" class="secondary wide" data-action="universityPast" aria-expanded="${showPastUniversityEvents}">${showPastUniversityEvents?'إخفاء':'عرض'} المواعيد المنتهية (${num(past.length)})</button>
+    ${showPastUniversityEvents?timeline(past,true):''}`:''}
+  </div>`;
 }
 const absenceRules = {75:{rate:192,limit:13},100:{rate:256,limit:10}};
 function openAbsenceCalculator() {
@@ -1158,6 +1187,15 @@ document.addEventListener('click',event=>{
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='previewReminder')openAppointmentReminder();
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
+  else if(action==='universityTerm'){
+    selectedUniversityTerm=Number(value);
+    showPastUniversityEvents=false;
+    render(true);
+  }
+  else if(action==='universityPast'){
+    showPastUniversityEvents=!showPastUniversityEvents;
+    render(true);
+  }
   else if(action==='startSolo'){
     if (soloSession || (room && room.phase!=='outcome')) return;
     soloSession={endsAt:Date.now()+chosen*60000,goal:goal.trim()};
