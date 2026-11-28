@@ -913,6 +913,11 @@ body.viewer-open{overflow:hidden}.note-card img{cursor:zoom-in}.note-viewer{posi
 .appointment-card>div>strong{overflow-wrap:anywhere}
 @media(max-width:360px){.appointment-card .countdown-chip{min-width:0}.appointment-card .countdown-chip strong{white-space:normal}}
 .university-term .university-date.is-ended{filter:grayscale(1)}
+.student-profile[data-decoration]{background:linear-gradient(115deg,color-mix(in srgb,var(--decoration) 16%,var(--panel)),var(--panel) 72%)}
+.student-profile[data-decoration]::after{content:none}
+.student-profile[data-decoration]>.decoration-art{display:grid;position:static;z-index:auto;order:3;place-items:center;flex:0 0 42px;height:42px;border-radius:14px;background:color-mix(in srgb,var(--decoration) 16%,var(--panel));transform:none;opacity:1}
+.student-profile[data-decoration]>.decoration-art i{width:22px;height:22px}
+.student-profile .student-name{flex-wrap:wrap}
 @media(max-width:360px){.university-date .countdown-chip strong{white-space:normal}}
 .university-term{border:1px solid var(--line);border-radius:16px;padding:0 12px;background:var(--surface)}
 .university-term summary{cursor:pointer;padding-block:12px;font-weight:700}

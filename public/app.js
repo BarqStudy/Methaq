@@ -707,7 +707,7 @@ function changeAppearance(next) {
       if(response.error)throw new Error(response.error);
       if(request===appearanceRequest)visualUpdatePending=false;
     }catch(error){
-      if(request===appearanceRequest){visualUpdatePending=false;snapAppearance();profile.appearance=previous;applyAppearance();openAppearance();}
+      if(request===appearanceRequest){visualUpdatePending=false;snapAppearance();profile.appearance=previous;applyAppearance();if(appearanceOpen&&dialog.open)openAppearance();}
       toast(error.message||'تعذّر حفظ المظهر.');
     }
   },120);
@@ -898,7 +898,7 @@ function applyAppearance() {
   }
   const control = document.querySelector('#appearance-toggle');
   const label = mode==='dark'?'الوضع النهاري':'الوضع الليلي';
-  if (control.getAttribute('aria-label') !== label) {
+  if (control.getAttribute('aria-label') !== label || !control.firstElementChild) {
     control.setAttribute('aria-label',label);
     control.title = label;
     control.innerHTML = icon(mode==='dark'?'sun':'moon');
@@ -1097,6 +1097,9 @@ document.addEventListener('click',event=>{
   else if (action==='duration') {
     if (!durationAllowed(+value)) return premiumDuration(+value);
     chosen=+value; render(true);
+  } else if (action==='toggleMode') {
+    if (!profile?.appearance || !socket?.connected) return toast('انتظر اتصال ميثاق ثم جرّب مرة أخرى.');
+    changeAppearance({mode:profile.appearance.mode==='dark'?'light':'dark'});
   } else if (action==='appearanceMenu') openAppearance();
   else if (action==='mode') changeAppearance({mode:value});
   else if (action==='palette') {
