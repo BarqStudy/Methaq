@@ -1,8 +1,7 @@
 import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties } from './catalog.js';
 import { readRoomInvite,readReferralInvite,telegramInviteUrl } from './invite.js';
-import {colleges,faculty,groups} from './university-directory.js';
-let directoryCollege=null, directoryMajor=null;
-const directorySearch={groups:'',faculty:''};
+import {colleges,groups} from './university-directory.js';
+let directorySearch='';
 
 const telegramLaunch = /(?:^#|[&?])tgWebApp/.test(location.hash) || new URLSearchParams(location.search).has('tgWebAppStartParam')
   || sessionStorage.getItem('__telegram__initParams');
@@ -223,7 +222,6 @@ function dashboard() {
     </section>
     <nav class="directory-entries" aria-label="أدلة الجامعة">
       ${directoryRow('users','قروبات الجامعة','','data-tab="groups"')}
-      ${directoryRow('mail','إيميلات الدكاترة','','data-tab="faculty"')}
     </nav>
   </div>`;
 }
@@ -1085,7 +1083,7 @@ function render(force=false) {
   const phase = !revisited && room?.phase;
   const key = [tab,phase,room?.id,isInvite()].join('|');
   if (force || key!==viewKey || ['active','lobby','outcome'].includes(phase)) {
-    const content = blocked ? '<div class="inner">'+heading('الحساب محظور','تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='admin'?adminPage():tab==='rooms'?roomsPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():['groups','faculty'].includes(tab)?directoryPage():tab==='notes'?textNotesPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
+    const content = blocked ? '<div class="inner">'+heading('الحساب محظور','تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='admin'?adminPage():tab==='rooms'?roomsPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='groups'?directoryPage():tab==='notes'?textNotesPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
     if (page.dataset.content !== content) {
       const previous = document.activeElement;
       const selector = previous?.dataset.action && '[data-action="'+previous.dataset.action+'"][data-value="'+previous.dataset.value+'"]';
@@ -1484,20 +1482,9 @@ document.addEventListener('click',event=>{
     chosen=+value; render(true);
   } else if(action==='headerBack'){
     if(room?.phase==='active')return;
-    if(tab==='faculty'&&directoryStepBack())return;
     tab='dashboard';
     render();
     window.scrollTo({top:0,behavior:'instant'});
-  } else if(action==='directoryCollege'||action==='directoryMajor'){
-    if(action==='directoryCollege')directoryCollege=Number(value);
-    else directoryMajor=Number(value);
-    render(true);
-  } else if(action==='facultyDetails'){
-    const doctor=faculty.find(entry=>entry.id===value);
-    if(doctor)showFacultyDetails(doctor);
-  } else if(action==='copyFacultyEmail'){
-    try { navigator.clipboard.writeText(value).then(()=>toast('تم نسخ الإيميل.'),()=>toast('انسخ الإيميل من البطاقة.')); }
-    catch { toast('انسخ الإيميل من البطاقة.'); }
   } else if(action==='dockQuick'){
     if(dialog.open)return;
     modal('إضافة سريعة','',`<div class="stack">
@@ -1818,10 +1805,10 @@ function normalizeDirectoryText(value) {
   return String(value).normalize('NFKD').replace(/\p{M}|ـ/gu,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').toLowerCase();
 }
 function directoryResults() {
-  const query=normalizeDirectoryText(directorySearch[tab]).trim();
+  const query=normalizeDirectoryText(directorySearch).trim();
   const matches=(...fields)=>query.split(/\s+/).every(word=>normalizeDirectoryText(fields.join(' ')).includes(word));
   const empty='<p class="panel bodycopy">لا توجد نتائج.</p>';
-  if(tab==='groups') return colleges.map((college,index)=>{
+  return colleges.map((college,index)=>{
     const rows=groups.filter(group=>group.college===index&&matches(group.title,college.name,group.subtitle));
     if(!rows.length)return '';
     return `<section class="panel directory-list"><h2>${college.name}</h2>${rows.map(group=>{
@@ -1830,37 +1817,15 @@ function directoryResults() {
         ${link?`<a class="secondary directory-join" href="${esc(group.url)}" target="_blank" rel="noopener noreferrer">انضمام</a>`:'<small class="muted">لا يوجد رابط</small>'}</div>`;
     }).join('')}</section>`;
   }).join('')||empty;
-  if(!query&&directoryCollege===null) return `<section class="panel directory-list">${colleges.map((college,index)=>directoryRow(college.icon,college.name,`${college.majors.length} تخصص`,`data-action="directoryCollege" data-value="${index}"`)).join('')}</section>`;
-  if(!query&&directoryMajor===null) return `<section class="panel directory-list"><h2>${colleges[directoryCollege].name}</h2>${colleges[directoryCollege].majors.map((major,index)=>directoryRow('book-open',major,'',`data-action="directoryMajor" data-value="${index}"`)).join('')}</section>`;
-  const rows=faculty.filter(person=>query?matches(person.name,person.rank,colleges[person.college].name,colleges[person.college].majors[person.major]):person.college===directoryCollege&&person.major===directoryMajor);
-  return rows.length?`<section class="panel directory-list">${rows.map(person=>directoryRow('user-round',person.name,`${person.rank}${person.sample?' · بيانات تجريبية':''}`,`data-action="facultyDetails" data-value="${esc(person.id)}"`)).join('')}</section>`:empty;
+
 }
 function directoryPage() {
-  return `<div class="inner directory-page">${heading(tab==='groups'?'قروبات الجامعة':'إيميلات الدكاترة')}
-    <label class="liquid-glass directory-search">${icon('search')}<input type="search" id="directory-search" aria-label="بحث الدليل" placeholder="${tab==='groups'?'بحث عن كلية أو تخصص…':'بحث باسم الدكتور، الكلية أو التخصص…'}" value="${esc(directorySearch[tab])}"></label>
+  return `<div class="inner directory-page">${heading('قروبات الجامعة')}
+    <label class="liquid-glass directory-search">${icon('search')}<input type="search" id="directory-search" aria-label="بحث الدليل" placeholder="بحث عن كلية أو تخصص…" value="${esc(directorySearch)}"></label>
     <div id="directory-results" aria-live="polite">${directoryResults()}</div></div>`;
-}
-function directoryStepBack() {
-  if(directorySearch.faculty)directorySearch.faculty='';
-  else if(directoryMajor!==null)directoryMajor=null;
-  else if(directoryCollege!==null)directoryCollege=null;
-  else return false;
-  render(true);
-  return true;
-}
-function showFacultyDetails(person) {
-  const college=colleges[person.college];
-  const info=[['المنصب الإداري',person.position],['الرتبة العلمية',person.rank],['الكلية والقسم',college.name+' · '+college.majors[person.major]]];
-  if(person.sample)info.push(['بريد تجريبي',person.email]);
-  else info.push(['البريد الجامعي',person.email]);
-  modal(esc(person.name),person.sample?'بيانات تجريبية للمعاينة':person.rank,`<div class="stack">
-    <dl class="panel faculty-info">${info.map(([label,value])=>`<div><dt>${label}</dt><dd><bdi>${esc(value)}</bdi></dd></div>`).join('')}</dl>
-    ${button('copyFacultyEmail','نسخ الإيميل','secondary','copy',esc(person.email))}
-    ${!person.sample&&/^[\w.+-]+@[\w.-]+$/.test(person.email)?`<a class="primary" href="mailto:${esc(person.email)}">إرسال بريد</a>`:''}
-    ${button('close','إغلاق','plain')}</div>`);
 }
 page.addEventListener('input',event=>{
   if(event.target.id!=='directory-search')return;
-  directorySearch[tab]=event.target.value;
+  directorySearch=event.target.value;
   page.querySelector('#directory-results').innerHTML=directoryResults();
 });

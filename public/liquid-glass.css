@@ -299,9 +299,4 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   z-index:3;display:flex;align-items:center;gap:8px;padding-inline:10px;border:1px solid var(--liquid-edge);border-radius:14px;color:var(--accent);
 }
 .directory-search input{min-width:0;width:100%;min-height:44px;background:none;border:0;color:var(--text);font-size:14px}
-.faculty-info{padding:8px 12px}
-.faculty-info div{padding-block:8px;overflow-wrap:anywhere}
-.faculty-info div+div{border-block-start:.5px solid var(--line)}
-.faculty-info dt{color:var(--muted);font-size:12px}
-.faculty-info dd{margin:0}
 @media(prefers-reduced-motion:reduce){.directory-row:active,.directory-join:active{scale:none}}
