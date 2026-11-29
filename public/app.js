@@ -79,7 +79,7 @@ const resumeNotice=()=>{if(!notice.classList.contains('is-held')||!notice.textCo
 notice.addEventListener('pointerup',resumeNotice);notice.addEventListener('pointercancel',resumeNotice);
 notice.addEventListener('click',event=>{if(event.target.closest('.notice-close'))clearNotice();});
 const tourSteps=[
-  {selector:'.student-profile',title:'حسابك في ميثاق',text:'هنا تظهر هويتك، لقبك، وشارة عضويتك النشطة.'},
+  {selector:'.student-profile',title:'حسابك في ميثاق',text:'هنا يظهر اسمك وصورتك.'},
   {selector:'.home-timer',title:'حدّد وقت التركيز',text:'حرّك مقبض الدائرة مع عقارب الساعة، أو اختر مدة سريعة أسفلها.'},
   {selector:'#create-session-form',title:'أنشئ غرفة تركيز',text:'الهدف اختياري. أنشئ الغرفة ثم أرسل رمزها أو دعوتها لشريكك.'},
   {selector:'[data-tab="rooms"]',title:'انضم إلى شريكك',text:'استخدم صفحة الغرف لإدخال الرمز أو قبول دعوة مباشرة.'},
@@ -156,8 +156,8 @@ function avatar(person) {
 }
 function account() {
   const accountElement = document.querySelector('#account');
-  const content = '';
-  accountElement.hidden=true;
+  const equipped = profile?.equipped;
+  const content = `${avatar({...user,equipped})}<strong class="student-name">${esc(user?.name || 'ضيف ميثاق')}</strong>`;
   if (accountElement.dataset.content !== content) {
     accountElement.innerHTML = content;
     accountElement.dataset.content = content;
@@ -178,14 +178,6 @@ function decorationStyle() {
 function decorationIcon() {
   const key = profile?.equipped?.decoration;
   return key ? '<span class="decoration-art" aria-hidden="true">'+icon(items[key][3])+'</span>' : '';
-}
-function studentProfile() {
-  const equipped = profile?.equipped;
-  return `<section class="panel student-profile" ${decorationStyle()}>
-    ${decorationIcon()}
-    ${avatar({...user,equipped})}<div class="student-copy"><strong class="student-name">${esc(user?.name || 'ضيف ميثاق')}</strong>
-    <small>${items[equipped?.title]?.[1] || 'رفيق تركيز'}</small>
-    </div></section>`;
 }
 function pendingInvite() {
   if (!incomingInvite || isInvite()) return '';
@@ -218,7 +210,6 @@ function dashboard() {
   return `<div class="inner focus-home student-dashboard">
     <section class="dashboard-hero" ${decorationStyle()} aria-label="خدمات طلاب جامعة نجران">
       ${decorationIcon()}
-      ${studentProfile()}
       <div class="dashboard-intro"><h1>مساحتك الدراسية</h1><p>جامعة نجران</p></div>
       <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
         ${service('home','timer','المذاكرة')}
@@ -254,7 +245,6 @@ function home() {
   </div>`;
   return `<div class="inner focus-home">
     ${studyTabs()}
-    ${studentProfile()}
     <section class="panel preview home-timer" ${decorationStyle()} aria-labelledby="focus-timer-title">
       <div class="preview-top"><span class="tag"><span class="dot"></span> جلسة ثنائية</span></div>
       ${decorationIcon()}

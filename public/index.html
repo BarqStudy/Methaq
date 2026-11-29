@@ -9,17 +9,16 @@
   <link rel="stylesheet" href="/utilities.css?v=20261120-5">
   <link rel="stylesheet" href="/app.css?v=20261129-16">
   <link rel="stylesheet" href="/share-morph.css">
-  <link rel="stylesheet" href="/liquid-glass.css?v=1">
+  <link rel="stylesheet" href="/liquid-glass.css?v=2">
   <script src="/socket.io/socket.io.js" defer></script>
-  <script type="module" src="/app.js?v=20261129-15"></script>
+  <script type="module" src="/app.js?v=20261129-16"></script>
 </head>
 <body>
-  <header class="top"><div class="shell top-inner">
-    <div class="brand"><span class="logo methaq-mark"><svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="11" cy="20" r="5"/><circle cx="29" cy="20" r="5"/><path d="M16 20h8"/></svg></span><span>مِيثاق</span></div>
+  <header class="shell profile-bar liquid-glass">
+    <div id="account" class="student-profile"></div>
     <button type="button" class="appearance-toggle" id="appearance-toggle" data-action="toggleMode" aria-label="الوضع الليلي"></button>
     <button type="button" class="appearance-toggle settings-top" id="settings-top" data-tab="settings" aria-label="الإعدادات"><i data-icon="settings" aria-hidden="true"></i></button>
-    <div class="metrics top-metrics" id="account" role="group" aria-label="ملخص حسابك"></div>
-  </div></header>
+  </header>
   <main class="shell" id="page"></main>
   <nav class="dock dock-connected" aria-label="التنقل الرئيسي">
     <div class="dock-links">
