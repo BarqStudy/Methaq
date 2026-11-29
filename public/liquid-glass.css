@@ -1,0 +1,61 @@
+/* Shared glass materials. Opaque fallback keeps text readable without backdrop filters. */
+:root[data-mode] {
+  --liquid-spring: cubic-bezier(.22,1,.36,1);
+  --liquid-base: #f3f7f6;
+  --liquid-material: #fafffde0;
+  --liquid-edge: #ffffffdb;
+  --liquid-rim: #ffffffdf;
+  --liquid-shadow: 0 20px 40px -15px #17332938;
+  --liquid-frost: blur(28px) saturate(190%);
+}
+:root[data-mode="dark"] {
+  --liquid-base: #10161a;
+  --liquid-material: #1b252ce0;
+  --liquid-edge: #ffffff33;
+  --liquid-rim: #ffffff28;
+  --liquid-shadow: 0 20px 40px -15px #0009;
+}
+:root[data-mode] body {
+  background: radial-gradient(ellipse at 92% 2%,color-mix(in srgb,var(--theme-primary) 25%,transparent),transparent 48%),
+    radial-gradient(ellipse at 2% 62%,color-mix(in srgb,var(--theme-secondary) 23%,transparent),transparent 45%),
+    var(--liquid-base);
+  background-attachment: fixed;
+}
+:root[data-mode] :is(.liquid-glass,.panel,.top .top-inner,.student-dashboard .dashboard-hero,.dock.dock-connected .dock-links) {
+  background-color:var(--liquid-material);
+  border-color:var(--liquid-edge);
+  box-shadow:inset 0 1px 1px var(--liquid-rim),var(--liquid-shadow);
+  -webkit-backdrop-filter:var(--liquid-frost);
+  backdrop-filter:var(--liquid-frost);
+}
+:root[data-mode] :is(.top .top-inner,.student-dashboard .dashboard-hero,.dock.dock-connected .dock-links,dialog:not(:has(.appointment-reminder))) {
+  background:linear-gradient(145deg,#ffffff24,transparent 58%),var(--liquid-material);
+  border:1px solid var(--liquid-edge);
+}
+:root[data-mode] dialog {
+  box-shadow:inset 0 1px 1px var(--liquid-rim),0 30px 70px -16px #0008;
+}
+dialog::backdrop{backdrop-filter:blur(7px)}
+.digits,.countdown-chip,time,.academic-day{font-variant-numeric:tabular-nums}
+:root[data-mode] .dock.dock-connected{width:min(382px,calc(100% - 24px))}
+.dock-connected .dock-links{position:relative;isolation:isolate}
+.liquid-dock-indicator{
+  position:absolute;inset:4px auto 4px 0;width:var(--liquid-tab-width,0);
+  transform:translateX(var(--liquid-tab-x,0));z-index:-1;pointer-events:none;
+  border-radius:999px;background:var(--accent-soft);
+  border:1px solid var(--accent-line);box-shadow:inset 0 1px 1px var(--liquid-rim);
+  transition:transform .44s var(--liquid-spring),width .44s var(--liquid-spring),opacity .2s;
+  opacity:0;
+}
+.dock-links:has([aria-current=page]) .liquid-dock-indicator{opacity:1}
+:root[data-mode] .dock.dock-connected .dock-links button[aria-current=page]{background:transparent;border-color:transparent}
+@media(prefers-reduced-motion:no-preference){
+  :is(.dashboard-shortcuts,.academic-terms,.completion-gallery,.study-tabs,.top-inner,.dock-links) button{
+    transition:scale .32s var(--liquid-spring),background-color .24s var(--liquid-spring);
+  }
+  :is(.dashboard-shortcuts,.academic-terms,.completion-gallery,.study-tabs,.top-inner,.dock-links) button:active{scale:.96}
+}
+@media(hover:hover){
+  :is(.dashboard-shortcuts,.completion-gallery,.academic-terms) button:hover{box-shadow:inset 0 1px 1px var(--liquid-rim)}
+}
+@media(prefers-reduced-motion:reduce){.liquid-dock-indicator{transition:none}}

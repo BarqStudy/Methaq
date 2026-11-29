@@ -9,8 +9,9 @@
   <link rel="stylesheet" href="/utilities.css?v=20261120-5">
   <link rel="stylesheet" href="/app.css?v=20261129-16">
   <link rel="stylesheet" href="/share-morph.css">
+  <link rel="stylesheet" href="/liquid-glass.css?v=1">
   <script src="/socket.io/socket.io.js" defer></script>
-  <script type="module" src="/app.js?v=20261129-14"></script>
+  <script type="module" src="/app.js?v=20261129-15"></script>
 </head>
 <body>
   <header class="top"><div class="shell top-inner">
@@ -22,6 +23,7 @@
   <main class="shell" id="page"></main>
   <nav class="dock dock-connected" aria-label="التنقل الرئيسي">
     <div class="dock-links">
+    <span class="liquid-dock-indicator" aria-hidden="true"></span>
     <button type="button" data-tab="dashboard"><i data-icon="house" aria-hidden="true"></i><span>الرئيسية</span></button>
     <button type="button" data-tab="home" aria-current="page"><i data-icon="timer" aria-hidden="true"></i><span>المذاكرة</span></button>
     <button type="button" data-tab="university"><i data-icon="calendar-days" aria-hidden="true"></i><span>تقويم الجامعة</span></button>
