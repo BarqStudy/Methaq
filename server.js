@@ -6,6 +6,7 @@ import { Telegraf, Markup } from 'telegraf';
 import { items,glassRange,defaultAppearance,palettes,rewards,successReward,referralPoints } from './public/catalog.js';
 import { createMembership } from './membership.js';
 import { roomInviteUrl } from './public/invite.js';
+import { UNIVERSITY_GROUP_IDS, normalizeGroupLink } from './public/university-directory.js';
 import { createDatabase } from './database.js';
 
 const { BOT_TOKEN, BOT_USERNAME, APP_SHORT_NAME, PUBLIC_URL } = process.env;
@@ -20,9 +21,9 @@ const admins = new Set(adminIds.filter(id=>telegramIdPattern.test(id)));
 if (adminIds.some(id=>!telegramIdPattern.test(id))) {
   console.warn('ADMIN_TELEGRAM_IDS: تجاهل الخادم قيمة غير صالحة. أدخل معرّف تليجرام الرقمي.');
 }
-function adminAccess(id) {
+function adminAccess(id,role) {
   if (!telegramIdPattern.test(id)) return 'telegram-required';
-  if (admins.has(id)) return 'enabled';
+  if (role) return 'enabled';
   if (!adminIds.length) return 'missing';
   return admins.size ? 'different-account' : 'invalid';
 }
@@ -37,6 +38,8 @@ await db.exec(`
   CREATE INDEX IF NOT EXISTS referrals_inviter ON referrals(inviter);
   CREATE TABLE IF NOT EXISTS referral_codes(player TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE);
   CREATE TABLE IF NOT EXISTS telegram_students(id TEXT PRIMARY KEY,name TEXT NOT NULL,handle TEXT);
+  CREATE TABLE IF NOT EXISTS university_group_links(id TEXT PRIMARY KEY, url TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS delegated_admins(id TEXT PRIMARY KEY);
   CREATE TABLE IF NOT EXISTS banned_students(id TEXT PRIMARY KEY, banned_by TEXT NOT NULL, banned_at BIGINT NOT NULL);
   CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, points INTEGER DEFAULT 0, streak INTEGER DEFAULT 0,
     last_day TEXT, inventory TEXT DEFAULT '{}', equipped TEXT DEFAULT '{}');
@@ -61,6 +64,8 @@ await db.exec(`
   CREATE TABLE IF NOT EXISTS appointments(id TEXT PRIMARY KEY,player TEXT NOT NULL,title TEXT NOT NULL,details TEXT NOT NULL DEFAULT '',due_at BIGINT NOT NULL,completed INTEGER NOT NULL DEFAULT 0,notified INTEGER NOT NULL DEFAULT 0,created_at BIGINT NOT NULL);
   CREATE INDEX IF NOT EXISTS appointments_player_due ON appointments(player,completed,due_at);
 `);
+try { await db.exec('ALTER TABLE banned_students ADD COLUMN removed INTEGER NOT NULL DEFAULT 0'); }
+catch (error) { if (!/duplicate|already exists/i.test(error.message)) throw error; }
 try{await db.exec('ALTER TABLE players ADD COLUMN tour_seen INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE referrals ADD COLUMN created_at BIGINT NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE appointments ADD COLUMN notified INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
@@ -91,10 +96,17 @@ for(const player of await db.all('SELECT id,inventory FROM players')) {
   if(inventory.marathon>0){await run('UPDATE players SET points=points+?,inventory=? WHERE id=?',inventory.marathon*items.marathon[2],JSON.stringify({...inventory,marathon:undefined}),player.id);}
 }
 
-const isBanned=async id=>Boolean(await query('SELECT 1 FROM banned_students WHERE id=?',id));
-const findStudents=(phrase)=>db.all(`SELECT id,name,handle FROM telegram_students
-  WHERE ?='' OR id=? OR lower(name) LIKE ? OR coalesce(handle,'') LIKE ? ORDER BY name,id LIMIT 30`,phrase,phrase,'%'+phrase+'%','%'+phrase+'%');
+const accountRestriction=id=>query('SELECT removed FROM banned_students WHERE id=?',id);
+const isBanned=async id=>Boolean(await accountRestriction(id));
+const adminRole=async id=>admins.has(id)?'owner':(await query('SELECT 1 FROM delegated_admins WHERE id=?',id))?'admin':null;
+const findStudents=phrase=>db.all(`SELECT student.id,student.name,student.handle FROM telegram_students student
+  LEFT JOIN banned_students restriction ON restriction.id=student.id
+  WHERE (coalesce(restriction.removed,0)=0 OR student.id=?)
+  AND (?='' OR student.id=? OR lower(student.name) LIKE ? OR coalesce(student.handle,'') LIKE ?)
+  ORDER BY student.name,student.id LIMIT 30`,phrase,phrase,phrase,'%'+phrase+'%','%'+phrase+'%');
 const bannedMessage = 'حُظر هذا الحساب من استخدام ميثاق.';
+const removedMessage = 'أُزيل هذا الحساب من ميثاق.';
+let adminQueue = Promise.resolve();
 async function expirePointGrants(player) {
   const condition=player?' AND player=?':'';
   const args=player?[clock.now(),player]:[clock.now()];
@@ -187,8 +199,9 @@ async function profile(id, includeAnalytics=true) {
   const equipped = JSON.parse(player.equipped);
   for(const slot of ['theme','decoration','celebration','title','frame'])if(equipped[slot]&&!items[equipped[slot]])delete equipped[slot];
   if (equipped.title && equipped.frame) delete equipped.frame;
+  const role = await adminRole(id);
   return { ...player, tourSeen:Boolean(player.tour_seen), streak, inventory, equipped, plan, cosmetics, appearance, now:clock.now(),
-    admin:admins.has(id), adminAccess:adminAccess(id),
+    admin:Boolean(role), adminRole:role, adminAccess:adminAccess(id,role),
     referralBonus:Number(referral.referrals)*referralPoints,
     ...(analysis||{}), pointGrants:pointExpiry.map(row=>({amount:Number(row.remaining),expiresAt:Number(row.expires_at)})),pointExpiry:pointExpiry[0]?.expires_at?Number(pointExpiry[0].expires_at):null,completed:Number(stats.completed),minutes:Number(stats.minutes),left:Number(stats.left),
     reliability: Number(stats.completed)+Number(stats.left) ? Math.round(100*Number(stats.completed)/(Number(stats.completed)+Number(stats.left))) : 100, history };
@@ -319,7 +332,8 @@ for(const row of await db.all('SELECT state FROM live_rooms')){
 io.use(async(socket,next) => {
   try {
     const user = authenticate(socket.handshake.auth);
-    if (await isBanned(user.id)) fail(bannedMessage);
+    const restriction = await accountRestriction(user.id);
+    if (restriction) fail(restriction.removed?removedMessage:bannedMessage);
     socket.data.user = user;
     next();
   } catch (error) { next(error); }
@@ -352,7 +366,13 @@ io.on('connection', async(socket) => {
     telegramIdPattern.test(id)?referralCode(id):Promise.resolve()
   ]);
   const playerRoom = 'player:'+id;
-  socket.join(playerRoom);
+  await socket.join(playerRoom);
+  const restriction = await accountRestriction(id);
+  if (restriction) {
+    socket.emit('banned',restriction.removed?removedMessage:bannedMessage);
+    socket.disconnect(true);
+    return;
+  }
   const current = () => rooms.get(memberships.get(id));
   const previous = current();
   if (previous) {
@@ -397,49 +417,57 @@ io.on('connection', async(socket) => {
   action('appointmentToggle',async({appointment})=>{const target=typeof appointment==='string'&&await query('SELECT completed FROM appointments WHERE id=? AND player=?',appointment,id);if(!target)fail('الموعد غير موجود.');const completed=target.completed?0:1;await run('UPDATE appointments SET completed=? WHERE id=? AND player=?',completed,appointment,id);return {completed};});
   action('appointmentDelete',async({appointment})=>{if(typeof appointment!=='string'||!(await run('DELETE FROM appointments WHERE id=? AND player=?',appointment,id)).changes)fail('الموعد غير موجود.');return {};});
   function adminAction(event, fn) {
-    socket.on(event,async(payload,ack) => {
+    socket.on(event,(payload,ack) => {
       if (typeof ack!=='function') return;
-      if (!admins.has(id)) return ack({error:'هذه الصفحة للمشرفين.'});
-      try { ack(await fn(payload||{})); } catch (error) { console.error(event,error);ack({error:error.message}); }
+      adminQueue = adminQueue.then(async()=>{
+        try {
+          const role = await adminRole(id);
+          if (!role) fail('هذه الصفحة للمشرفين.');
+          ack(await fn(payload||{},role));
+        } catch (error) {
+          ack({error:error.message});
+        }
+      });
     });
-  }
-  async function adminStudent(row) {
-    await expirePointGrants(row.id);
-    const [balance,temporary]=await Promise.all([query('SELECT points FROM players WHERE id=?',row.id),query('SELECT coalesce(sum(remaining),0) AS points,min(expires_at) AS nearest FROM point_grants WHERE player=? AND expires_at>? AND remaining>0',row.id,clock.now())]);
-    return {...row,points:Number(balance?.points||0),temporaryPoints:Number(temporary.points||0),temporaryUntil:temporary.nearest?Number(temporary.nearest):null,plan:await membership.planStatus(row.id),banned:await isBanned(row.id),admin:admins.has(row.id)};
   }
   adminAction('adminList', async({search}) => {
     const phrase = typeof search==='string' ? search.trim().replace(/^@/,'').toLowerCase().slice(0,80) : '';
     const rows = await findStudents(phrase);
     if (telegramIdPattern.test(phrase) && !rows.some(row=>row.id===phrase)) rows.unshift({id:phrase,name:'حساب جديد'});
-    return {students:await Promise.all(rows.map(adminStudent)),codes:await membership.codes()};
+    return {students:await Promise.all(rows.map(async row=>{
+      const [role,restriction] = await Promise.all([adminRole(row.id),accountRestriction(row.id)]);
+      return {...row,role,banned:Boolean(restriction),removed:Boolean(restriction?.removed)};
+    }))};
   });
-  adminAction('adminPoints', async({student,points,validDays=0}) => {
-    if (typeof student!=='string' || !telegramIdPattern.test(student) || !Number.isSafeInteger(points) || points<=0 || !Number.isSafeInteger(validDays) || validDays<0 || validDays>365) {
-      fail('اكتب عدد نقاط صحيحًا أكبر من صفر.');
-    }
-    const balance = Number((await query('SELECT points FROM players WHERE id=?',student))?.points||0);
-    if (!Number.isSafeInteger(balance+points)) fail('الرصيد بعد الإضافة يتجاوز الحد المسموح.');
-    await transaction(async()=>{
-      await run(`INSERT INTO players(id,points) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET points=players.points+excluded.points`,student,points);
-      if(validDays)await run('INSERT INTO point_grants(id,player,amount,remaining,expires_at,created_by,created_at) VALUES(?,?,?,?,?,?,?)',randomUUID(),student,points,points,clock.now()+validDays*86400000,id,clock.now());
-    });
+  adminAction('adminSaveGroupLink', async({group,url}) => {
+    if (!UNIVERSITY_GROUP_IDS.has(group) || typeof url!=='string') fail('اختر قروبًا أو قناة من القائمة.');
+    const link = normalizeGroupLink(url);
+    if (url.trim() && !link) fail('أدخل رابط تليجرام صالحًا يبدأ بـ t.me.');
+    if (link) {
+      await run('INSERT INTO university_group_links(id,url) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET url=excluded.url',group,link);
+    } else await run('DELETE FROM university_group_links WHERE id=?',group);
+    io.emit('universityGroupLinkChanged',{group,url:link});
+    return {ok:true};
+  });
+  adminAction('adminSetRole', async({student,enabled},role) => {
+    if (role!=='owner') fail('تعيين المشرفين وسحب صلاحياتهم متاح لمالك المنصة.');
+    if (typeof student!=='string' || !telegramIdPattern.test(student) || typeof enabled!=='boolean') fail('اختر حسابًا صالحًا.');
+    if (admins.has(student)) fail('صلاحية مالك المنصة ثابتة.');
+    if (enabled) {
+      if (await isBanned(student)) fail('أعد تفعيل الحساب أولًا.');
+      await run('INSERT INTO delegated_admins(id) VALUES(?) ON CONFLICT(id) DO NOTHING',student);
+    } else await run('DELETE FROM delegated_admins WHERE id=?',student);
     await updatePlayer(student);
     return {ok:true};
   });
-  adminAction('adminRemovePoints',async({student,points})=>{
-    if(typeof student!=='string'||!telegramIdPattern.test(student)||!Number.isSafeInteger(points)||points<=0)fail('اكتب عدد نقاط صحيحًا أكبر من صفر.');
-    const balance=Number((await query('SELECT points FROM players WHERE id=?',student))?.points||0);
-    const removed=Math.min(balance,points);
-    await transaction(async()=>{await consumeTemporaryPoints(student,removed);await run('UPDATE players SET points=points-? WHERE id=?',removed,student);});
-    await updatePlayer(student);return {ok:true,removed};
-  });
-  adminAction('adminBan', async({student,banned}) => {
-    if (typeof student!=='string' || !telegramIdPattern.test(student) || typeof banned!=='boolean') fail('اختر حسابًا صالحًا.');
-    if (admins.has(student)) fail('لا يمكن حظر حساب أحد المشرفين.');
+  adminAction('adminBan', async({student,banned,removed=false}) => {
+    if (typeof student!=='string' || !telegramIdPattern.test(student) ||
+        typeof banned!=='boolean' || typeof removed!=='boolean' || (removed && !banned)) fail('اختر حسابًا صالحًا.');
+    if (await adminRole(student)) fail('اسحب صلاحية الإشراف أولًا.');
     if (banned) {
-      await run('INSERT INTO banned_students(id,banned_by,banned_at) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING',student,id,clock.now());
-      io.to('player:'+student).emit('banned',bannedMessage);
+      await run(`INSERT INTO banned_students(id,banned_by,banned_at,removed) VALUES(?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET banned_by=excluded.banned_by,banned_at=excluded.banned_at,removed=excluded.removed`,student,id,clock.now(),Number(removed));
+      io.to('player:'+student).emit('banned',removed?removedMessage:bannedMessage);
       io.in('player:'+student).disconnectSockets(true);
       await leaveWaitingRoom(rooms.get(memberships.get(student)),student);
     } else await run('DELETE FROM banned_students WHERE id=?',student);
@@ -713,6 +741,11 @@ io.on('connection', async(socket) => {
   });
 });
 
+app.get('/api/university-group-links',async(_req,res)=>{
+  res.set('Cache-Control','no-store');
+  const rows = await db.all('SELECT id,url FROM university_group_links');
+  res.json(Object.fromEntries(rows.map(({id,url})=>[id,url])));
+});
 app.get('/health',async(_req,res)=>{try{await query('SELECT 1 AS ok');res.json({ok:true,database:db.kind,guests:dev});}catch{res.status(503).json({ok:false,database:db.kind});}});
 app.use((req,res,next)=>{
   if(/\.(?:css|html|js)$/.test(req.path))res.set('Cache-Control','no-store, max-age=0');

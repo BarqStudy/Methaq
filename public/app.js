@@ -1,8 +1,9 @@
 import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties } from './catalog.js';
 import { readRoomInvite,readReferralInvite,telegramInviteUrl } from './invite.js';
-import {UNIVERSITY_GROUPS_DATA} from './university-directory.js?v=2';
+import {UNIVERSITY_GROUPS_DATA,normalizeGroupLink} from './university-directory.js?v=3';
 let directorySearch='';
 let directoryCategory=null;
+let groupLinks={}, groupLinksRequest=0;
 
 const telegramLaunch = /(?:^#|[&?])tgWebApp/.test(location.hash) || new URLSearchParams(location.search).has('tgWebAppStartParam')
   || sessionStorage.getItem('__telegram__initParams');
@@ -51,7 +52,7 @@ let expiryTimer;
 
 let purchaseBusy = false;
 let activityDay;
-let adminData, adminSearch = '', adminBusy = false, blocked = false;
+let adminData, adminSearch = '', adminBusy = false, blocked = '';
 let appointmentsData=null,appointmentsBusy=false;
 let calendarCursor=null,calendarSelected=null;
 let appearanceRequest = 0, appearanceSaveTimer, visualUpdatePending = false;
@@ -761,22 +762,61 @@ dialog.addEventListener('submit',event=>{
   purchase(form.dataset.item, Number(form.dataset.quantity),skip);
 });
 
+function adminGroupLinkForm() {
+  return `<section class="panel stack"><h2>روابط قروبات الجامعة</h2>
+    <form id="admin-group-link-form" class="stack">
+      <label class="field">القروب أو القناة<select name="group" required>
+        <option value="">اختر من الدليل</option>
+        ${Object.values(UNIVERSITY_GROUPS_DATA).map(category=>`<optgroup label="${esc(category.title)}">
+          ${category.sections.flatMap(section=>section.entries.map(group=>`<option value="${group.id}">${esc(group.title)}</option>`)).join('')}
+        </optgroup>`).join('')}
+      </select></label>
+      <label class="field">رابط تليجرام<input name="url" dir="ltr" inputmode="url" maxlength="250" placeholder="https://t.me/…" autocomplete="off" disabled></label>
+      <p class="bodycopy">اترك الرابط فارغًا واحفظ لإلغاء رابط الانضمام.</p>
+      <button type="submit" class="secondary" disabled>${icon('link')} حفظ الرابط</button>
+    </form></section>`;
+}
+function fillGroupLinkForm(form) {
+  const {group,url} = form.elements;
+  url.value=groupLinks[group.value]||'';
+  url.disabled=!group.value;
+  form.querySelector('button[type="submit"]').disabled=!group.value;
+}
+async function loadGroupLinks() {
+  const request=++groupLinksRequest;
+  try {
+    const response=await fetch('/api/university-group-links',{cache:'no-store'});
+    if (!response.ok) return;
+    const links=await response.json();
+    if (request!==groupLinksRequest) return;
+    const form=page.querySelector('#admin-group-link-form');
+    const url=form?.elements.url;
+    const pristine=url && url.value===(groupLinks[form.elements.group.value]||'');
+    groupLinks=links;
+    if (pristine && !form.querySelector('select').disabled) fillGroupLinkForm(form);
+    if (tab==='groups') {
+      const results=page.querySelector('#directory-results');
+      if(results) results.innerHTML=directoryResults();
+    }
+  } catch { /* The next connection or update retries the directory fetch. */ }
+}
 function adminPage() {
   if (!profile?.admin) return '';
   const {students=[]} = adminData || {};
-  return `<div class="inner admin-page">${heading('لوحة الإدارة','إدارة حسابات الطلاب')}
-    <div class="stack"><section class="panel stack"><h2>الطلاب</h2>
+  return `<div class="inner admin-page">${heading('لوحة الإدارة','إدارة الحسابات وروابط الجامعة')}
+    <div class="stack">${adminGroupLinkForm()}<section class="panel stack"><h2>الطلاب</h2>
       <form id="admin-search-form" class="join-code"><label class="field">ابحث عن طالب<input name="search" value="${esc(adminSearch)}" placeholder="الاسم أو @username أو معرّف تليجرام"></label>
       <button class="secondary">${icon('search')} بحث</button></form>
       ${students.map(student=>{
-        const status = student.banned ? 'محظور' : 'نشط';
-        return `<details class="admin-student"><summary><span><strong>${esc(student.name)}</strong><small>${esc(student.handle?'@'+student.handle+' · ':'')}${esc(student.id)}</small></span><span class="admin-student-status">${status} · ${num(student.points)} نقطة ${icon('chevron-down')}</span></summary>
-        <div class="admin-student-details">${student.temporaryPoints?`<p class="bodycopy">${icon('clock-3')} ${num(student.temporaryPoints)} نقطة مؤقتة · أقرب انتهاء ${new Date(student.temporaryUntil).toLocaleDateString('ar-SA-u-nu-latn')}</p>`:''}
+        const status = student.role==='owner'?'مالك':student.role==='admin'?'مشرف':student.removed?'مُزال':student.banned?'محظور':'نشط';
+        const canManageRole = profile.adminRole==='owner' && student.role!=='owner' && !student.banned;
+        return `<details class="admin-student"><summary><span><strong>${esc(student.name)}</strong><small dir="ltr">${esc(student.handle?'@'+student.handle+' · ':'')}${esc(student.id)}</small></span><span class="admin-student-status">${status} ${icon('chevron-down')}</span></summary>
+        <div class="admin-student-details">
         <form class="actions admin-student-form" data-student="${esc(student.id)}">
-          ${!student.banned?`<input name="points" type="number" min="1" step="1" inputmode="numeric" placeholder="عدد النقاط" aria-label="عدد النقاط">
-          <select name="validDays" aria-label="صلاحية النقاط"><option value="0">دائمة</option><option value="1">يوم واحد</option><option value="3">3 أيام</option><option value="7">أسبوع</option><option value="14">أسبوعان</option><option value="30">شهر</option></select>
-          <button class="secondary" value="points">${icon('sparkles')} إضافة</button><button class="danger" value="removePoints">${icon('circle-minus')} إزالة</button>`:''}
-          ${!student.admin?`<button class="${student.banned?'secondary':'danger'}" value="${student.banned?'unban':'ban'}">${student.banned?'رفع الحظر':'حظر'}</button>`:''}
+          ${canManageRole?`<button class="secondary" value="${student.role==='admin'?'revoke':'grant'}">${icon('shield')} ${student.role==='admin'?'سحب الإشراف':'جعله مشرفًا'}</button>`:''}
+          ${student.role==='owner'||(student.role==='admin'&&!canManageRole)?'<span class="bodycopy">حساب إدارة محمي</span>':''}
+          ${!student.role?`<button class="${student.banned?'secondary':'danger'}" value="${student.banned?'unban':'ban'}">${student.removed?'استعادة الحساب':student.banned?'رفع الحظر':'حظر'}</button>`:''}
+          ${!student.role&&!student.removed?`<button class="danger" value="remove">${icon('circle-minus')} إزالة الحساب</button>`:''}
         </form></div></details>`;
       }).join('') || '<p class="bodycopy">'+(adminData?'لم تظهر حسابات مطابقة.':'جارٍ تحميل الحسابات…')+'</p>'}</section>
     </div></div>`;
@@ -984,7 +1024,7 @@ function render(force=false) {
   const phase = !revisited && room?.phase;
   const key = [tab,phase,room?.id,isInvite()].join('|');
   if (force || key!==viewKey || ['active','lobby','outcome'].includes(phase)) {
-    const content = blocked ? '<div class="inner">'+heading('الحساب محظور','تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='admin'?adminPage():tab==='rooms'?roomsPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='groups'?directoryPage():tab==='notes'?textNotesPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
+    const content = blocked ? '<div class="inner">'+heading(esc(blocked),'تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='admin'?adminPage():tab==='rooms'?roomsPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='groups'?directoryPage():tab==='notes'?textNotesPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
     if (page.dataset.content !== content) {
       const previous = document.activeElement;
       const selector = previous?.dataset.action && '[data-action="'+previous.dataset.action+'"][data-value="'+previous.dataset.value+'"]';
@@ -1471,6 +1511,10 @@ document.addEventListener('click',event=>{
   } else if (action==='dismissInvite') { if(dialog.open)dialog.close();incomingInvite=null;render(true); }
   else if (action==='filter') { category=+value; render(true); }
   else if (action==='withdraw') modal('هل تريد الانسحاب؟','يُسجّل الانسحاب وتُخصم حتى 20 نقطة من رصيدك.',button('confirmWithdraw','تأكيد الانسحاب','danger')+button('close','متابعة التركيز','secondary'));
+  else if (action==='confirmAdminRemoval') {
+    dialog.close();
+    adminRequest('adminBan',{student:value,banned:true,removed:true});
+  }
   else if (action==='close') dialog.close();
   else if (action==='confirmWithdraw') { dialog.close(); emit('withdraw'); }
   else if (action==='reset') { revisited=true;emit('dismissOutcome');room=null;tab='home';render(true); }
@@ -1523,8 +1567,38 @@ page.addEventListener('input',event=>{
   if (event.target.name==='pact') pact=event.target.value;
   if (page.querySelector('#create-session-form')) page.dataset.content=home();
 });
+page.addEventListener('change',event=>{
+  const form=event.target.closest('#admin-group-link-form');
+  if (form && event.target.name==='group') fillGroupLinkForm(form);
+});
+async function saveGroupLink(form) {
+  const {group,url} = form.elements;
+  if (!group.value || group.disabled) return;
+  const groupId=group.value;
+  const link=url.value;
+  if (link.trim() && !normalizeGroupLink(link)) return toast('أدخل رابط تليجرام صالحًا يبدأ بـ t.me.');
+  const submit=form.querySelector('button[type="submit"]');
+  group.disabled=url.disabled=submit.disabled=true;
+  try {
+    const result=await socket.timeout(5000).emitWithAck('adminSaveGroupLink',{group:groupId,url:link});
+    if (result.error) throw new Error(result.error);
+    if (link.trim()) groupLinks[groupId]=normalizeGroupLink(link);
+    else delete groupLinks[groupId];
+    fillGroupLinkForm(form);
+    toast(link.trim()?'تم حفظ الرابط.':'تمت إزالة الرابط.');
+  } catch (error) {
+    toast(error.message||'تعذّر حفظ الرابط.');
+  } finally {
+    group.disabled=url.disabled=submit.disabled=false;
+  }
+}
 page.addEventListener('submit',event=>{
   const formElement = event.target;
+  if (formElement.id==='admin-group-link-form') {
+    event.preventDefault();
+    saveGroupLink(formElement);
+    return;
+  }
   if (formElement.id==='claim-referral-form') {
     event.preventDefault();
     emit('claimReferral',{code:new FormData(formElement).get('code')});
@@ -1544,9 +1618,20 @@ page.addEventListener('submit',event=>{
     } else {
       const student = formElement.dataset.student;
       const operation = event.submitter?.value;
-      if (operation==='points') adminRequest('adminPoints',{student,points:Number(form.get('points')),validDays:Number(form.get('validDays'))});
-      else if(operation==='removePoints') adminRequest('adminRemovePoints',{student,points:Number(form.get('points'))});
-      else if (operation==='ban' || operation==='unban') adminRequest('adminBan',{student,banned:operation==='ban'});
+      if (operation==='grant' || operation==='revoke') {
+        adminRequest('adminSetRole',{student,enabled:operation==='grant'});
+      } else if (operation==='remove') {
+        if (dialog.open) return;
+        const account = adminData?.students.find(entry=>entry.id===student);
+        if (!account) return;
+        dialog.innerHTML=`<div class="stack"><h2>إزالة ${esc(account.name)}؟</h2>
+          <p class="bodycopy">سيتوقف وصول الحساب للمنصة. يمكنك استعادته بالبحث عن معرّف تليجرام.</p>
+          ${button('confirmAdminRemoval','إزالة الحساب','danger wide','circle-minus',esc(student))}
+          ${button('close','إلغاء','secondary wide')}</div>`;
+        openBottomSheet(dialog);
+      } else if (operation==='ban' || operation==='unban') {
+        adminRequest('adminBan',{student,banned:operation==='ban'});
+      }
     }
     return;
   }
@@ -1579,7 +1664,7 @@ if(telegramUser){
 render();
 socket = window.io({auth:{initData:tg?.initData,guest:guestId,name}});
 function showBan(message) {
-  blocked=true;
+  blocked=message;
   room=null;
   if (dialog.open) dialog.close();
   toast(message);
@@ -1587,9 +1672,12 @@ function showBan(message) {
 }
 socket.on('banned',showBan);
 socket.on('connect_error',error=>{
-  if (error.message==='حُظر هذا الحساب من استخدام ميثاق.') showBan(error.message);
+  if (['حُظر هذا الحساب من استخدام ميثاق.','أُزيل هذا الحساب من ميثاق.'].includes(error.message)) showBan(error.message);
 });
+loadGroupLinks();
+socket.on('universityGroupLinkChanged',loadGroupLinks);
 socket.on('connect',()=>{
+  loadGroupLinks();
   if(/timeout|الاتصال|انقطع/i.test(notice.textContent))notice.textContent='';
 });
 function updateProfile(data) {
@@ -1599,6 +1687,7 @@ function updateProfile(data) {
   if(optimistic)data={...data,...optimistic};
   const adminAccessChanged = profile?.admin !== data.admin || profile?.adminAccess !== data.adminAccess;
   profile = data;
+  if (tab==='admin' && !profile.admin) { tab='home'; adminData=null; }
   if(user?.id){
     const cached={points:data.points,pointGrants:data.pointGrants,pointExpiry:data.pointExpiry,streak:data.streak,inventory:data.inventory,equipped:data.equipped,plan:data.plan,cosmetics:data.cosmetics,appearance:data.appearance,reliability:data.reliability,completed:data.completed,minutes:data.minutes,left:data.left,tourSeen:data.tourSeen,now:data.now};
     try{localStorage.setItem('methaq.profile.'+user.id,JSON.stringify(cached));}catch{/* Storage can be unavailable in private mode. */}
@@ -1722,10 +1811,10 @@ function directoryResults() {
       });
       if(!rows.length)return '';
       return `<section class="panel directory-list group-list" data-group-tone="${key}"><h2>${esc(section.title||category.title)}</h2>${rows.map(group=>{
-        const link=group.url&&/^https:\/\/t\.me\/[+\w][\w/-]*$/.test(group.url);
+        const link=normalizeGroupLink(groupLinks[group.id]);
         return `<div class="directory-row"><span class="directory-icon">${icon(section.icon||category.icon)}</span>
           <span class="directory-copy"><strong>${esc(group.title)}</strong><small>${esc(group.subtitle)}</small></span>
-          ${link?`<a class="secondary directory-join" href="${esc(group.url)}" target="_blank" rel="noopener noreferrer">انضمام</a>`:'<button type="button" class="secondary directory-join" disabled aria-label="رابط الانضمام غير متاح">انضمام</button>'}</div>`;
+          ${link?`<a class="secondary directory-join" href="${esc(link)}" target="_blank" rel="noopener noreferrer">انضمام</a>`:'<button type="button" class="secondary directory-join" disabled aria-label="رابط الانضمام غير متاح">انضمام</button>'}</div>`;
       }).join('')}</section>`;
     });
   }).join('');
