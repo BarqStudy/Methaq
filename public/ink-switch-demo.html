@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>معاينة مفتاح الحبر في ميثاق</title>
+<style>
+.ink-switch:is(button,#appearance-toggle){
+  --ink:#258368;
+  position:relative;display:block;isolation:isolate;overflow:hidden;
+  direction:ltr;width:54px;height:44px;min-width:54px;padding:0;
+  border:1px solid #6b879180;border-radius:999px;background:#798d9529;
+  cursor:pointer;touch-action:manipulation;
+}
+.ink-switch::before{
+  content:"";position:absolute;inset:0;z-index:-1;background:var(--ink);
+  clip-path:circle(0 at 16px 50%);
+  transition:clip-path .34s cubic-bezier(.22,.8,.25,1);
+}
+.ink-switch[aria-checked=true]::before{clip-path:circle(68px at 16px 50%)}
+.ink-thumb{
+  position:absolute;left:5px;top:calc(50% - 11px);width:22px;height:22px;
+  border-radius:50%;background:#fff;box-shadow:0 2px 5px #001f2640;
+  transition:transform .34s cubic-bezier(.2,.85,.35,1.35),border-radius .16s;
+}
+.ink-switch[aria-checked=true] .ink-thumb{transform:translateX(20px)}
+.ink-switch:active .ink-thumb{border-radius:40%;scale:1.16 .86}
+.ink-switch:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){
+  .ink-switch::before,.ink-thumb{transition:none}
+  .ink-switch:active .ink-thumb{scale:none}
+}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#e8f4ee;color:#14342a;font:16px system-ui}
+main{box-sizing:border-box;width:min(100% - 24px,360px);padding:20px;border-radius:20px;background:#fff}
+.demo-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-block:12px}
+h1{font-size:22px}
+</style>
+<main>
+  <h1>معاينة مفتاح الحبر</h1>
+  <div class="demo-row"><span id="mode">الوضع الليلي</span><button type="button" class="ink-switch" role="switch" aria-checked="false" aria-labelledby="mode"><span class="ink-thumb"></span></button></div>
+  <div class="demo-row"><span id="done">الموعد منجز</span><button type="button" class="ink-switch" role="switch" aria-checked="false" aria-labelledby="done"><span class="ink-thumb"></span></button></div>
+</main>
+<script>
+for (const control of document.querySelectorAll('[role="switch"]')) {
+  control.addEventListener('click',()=>control.setAttribute('aria-checked',String(control.getAttribute('aria-checked')!=='true')));
+}
+</script>
+</html>

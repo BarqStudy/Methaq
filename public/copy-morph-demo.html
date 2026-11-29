@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>معاينة نسخ رابط ميثاق</title>
+<link rel="stylesheet" href="/share-morph.css">
+<style>
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#e8f4ee;color:#14342a;font:16px system-ui}
+main{box-sizing:border-box;width:min(360px,calc(100% - 24px));padding:24px;background:#fff;border-radius:20px}
+h1{font-size:20px}svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7}
+</style>
+<main>
+  <h1>مشاركة ميثاق</h1>
+  <button class="share-morph" type="button" aria-label="نسخ رابط ميثاق">
+    <span class="share-morph-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5V4H4v12h1"/></svg>
+      <svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>
+    </span>
+    <span class="share-morph-label" aria-hidden="true"><span>نسخ الرابط</span><span>تم النسخ</span></span>
+  </button>
+  <p role="status"></p>
+</main>
+<script>
+const button = document.querySelector('button');
+const status = document.querySelector('[role=status]');
+let reset;
+button.addEventListener('click',async ()=>{
+  try {
+    await navigator.clipboard.writeText('https://t.me/MithaqSA_bot/open');
+    button.classList.add('is-copied');
+    status.textContent='تم النسخ';
+    clearTimeout(reset);
+    reset=setTimeout(()=>{
+      button.classList.remove('is-copied');
+      status.textContent='';
+    },2200);
+  } catch {
+    status.textContent='تعذّر النسخ. الرابط https://t.me/MithaqSA_bot/open';
+  }
+});
+</script>
+</html>

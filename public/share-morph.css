@@ -1,0 +1,22 @@
+.settings-share{gap:8px;flex-wrap:wrap;margin-top:12px}
+.share-morph{
+  display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:7px 11px;
+  border:1px solid var(--accent-line,#b6d9cc);border-radius:999px;
+  background:var(--accent-soft,#e6f4ed);color:var(--accent,#17614d);
+  font:inherit;font-size:12px;cursor:pointer;touch-action:manipulation;
+}
+.share-morph:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.share-morph-icon,.share-morph-label{position:relative;display:grid;overflow:hidden}
+.share-morph-icon{width:18px;height:18px}
+.share-morph-icon>*{grid-area:1/1;width:18px;height:18px;transition:transform .25s,opacity .25s}
+.share-morph-icon>:last-child{opacity:0;transform:scale(.5) rotate(-30deg)}
+.share-morph-label{height:20px;line-height:20px;text-align:center}
+.share-morph-label>span{grid-area:1/1;transition:transform .28s cubic-bezier(.2,.8,.3,1)}
+.share-morph-label>:last-child{transform:translateY(100%)}
+.share-morph.is-copied .share-morph-icon>:first-child{opacity:0;transform:scale(.5) rotate(25deg)}
+.share-morph.is-copied .share-morph-icon>:last-child{opacity:1;transform:none}
+.share-morph.is-copied .share-morph-label>:first-child{transform:translateY(-100%)}
+.share-morph.is-copied .share-morph-label>:last-child{transform:none}
+@media(prefers-reduced-motion:reduce){
+  .share-morph-icon>*,.share-morph-label>span{transition:none}
+}
