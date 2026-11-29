@@ -189,7 +189,7 @@ function showIncomingInvite(data){
   if(dialog.open)dialog.close();
   appearanceOpen=false;
   dialog.innerHTML=`<section class="direct-invite-dialog"><button type="button" class="tour-close" data-action="dismissInvite" aria-label="إغلاق">×</button><div class="invite-avatar">${icon('user-round-plus')}</div><small>دعوة تركيز مباشرة</small><h2>${esc(data.name)} يدعوك</h2><p>جلسة ثنائية لمدة <strong>${num(data.minutes)} دقيقة</strong>. يمكنك الانضمام إلى غرفة الاستعداد الآن.</p><div class="direct-invite-actions"><button type="button" class="primary" data-action="acceptInvite">${icon('log-in')} انضم الآن</button><button type="button" class="plain" data-action="dismissInvite">ليس الآن</button></div></section>`;
-  dialog.showModal();
+  openBottomSheet(dialog);
   vibe();
 }
 const dialHandlePosition=progress=>{const angle=progress*3.6*Math.PI/180;return `left:${50+48*Math.sin(angle)}%;top:${50-48*Math.cos(angle)}%`;};
@@ -733,7 +733,7 @@ function purchasePrompt(item, quantity) {
     <label class="purchase-choice"><input name="skip" type="checkbox"> اشترِ مباشرة لمدة أسبوع دون عرض هذا التنبيه</label>
     <div class="actions"><button class="primary">تأكيد الشراء</button>${button('close','إلغاء','secondary')}</div>
   </form>`;
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) openBottomSheet(dialog);
 }
 async function purchase(item, quantity, skip=false) {
   if (purchaseBusy) return;
@@ -975,7 +975,7 @@ function openAppearance() {
     ${button('startTour','إعادة الجولة التعريفية','plain','map')}
     ${button('previewReminder','معاينة تنبيه الموعد','secondary','bell-ring')}
     ${adminAccessDetails()}</div>`;
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) openBottomSheet(dialog);
 }
 
 function applyGlass() {
@@ -1176,7 +1176,7 @@ function openAppointmentReminder(item = {id:'',title:'موعد تجريبي',det
       ${button('reminderSnooze','غفوة 10 دقائق','secondary','alarm-clock',item.id)}
       ${button('reminderStart','بدأت الموعد','primary','check',item.id)}
     </div></section>`;
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) openBottomSheet(dialog);
 }
 setInterval(showAppointmentReminder,1000);
 dialog.addEventListener('cancel',event=>{
@@ -1272,7 +1272,7 @@ dialog.addEventListener('submit',async event=>{
 });
 function modal(title,text,buttons) {
   dialog.innerHTML = `<div class="stack"><h2>${title}</h2><p class="bodycopy">${text}</p><div class="actions">${buttons}</div></div>`;
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) openBottomSheet(dialog);
 }
 async function submitGoalResult(done){
   if(!socket?.connected)return toast('الاتصال غير متاح حاليًا.');
@@ -1441,7 +1441,7 @@ document.addEventListener('click',event=>{
     <div class="actions"><button type="submit" class="primary">حفظ الملاحظة</button>${button('close','إلغاء')}</div></form>`);
   else if(action==='textNoteDate'){
     const picker=dialog.querySelector('.note-date-picker');
-    picker.showModal();
+    openBottomSheet(picker);
     setupNoteDatePicker(picker,picker.dataset.calendar||'gregorian');
   }
   else if(action==='noteCalendar')setupNoteDatePicker(b.closest('dialog'),value);
@@ -1495,7 +1495,7 @@ document.addEventListener('click',event=>{
   else if(action==='calendarMove'){let month=calendarCursor.month+Number(value),year=calendarCursor.year;if(month<1){month=12;year--;}if(month>12){month=1;year++;}calendarCursor={year,month};calendarSelected=`${year}-${String(month).padStart(2,'0')}-01`;render(true);}
   else if(action==='calendarToday'){const today=appointmentDayKey(Date.now()),[year,month]=today.split('-').map(Number);calendarCursor={year,month};calendarSelected=today;render(true);}
   else if(action==='calendarSelect'){calendarSelected=value;render(true);tg?.HapticFeedback?.selectionChanged();}
-  else if(action==='newAppointment'){dialog.innerHTML=`<div class="appointment-dialog-head"><span class="tile-icon">${icon('calendar-plus')}</span><div><h2>إضافة موعد</h2><p class="bodycopy">اختر التقويم واليوم والوقت.</p></div></div>${appointmentForm()}`;if(!dialog.open)dialog.showModal();initAppointmentWheels(dialog);}
+  else if(action==='newAppointment'){dialog.innerHTML=`<div class="appointment-dialog-head"><span class="tile-icon">${icon('calendar-plus')}</span><div><h2>إضافة موعد</h2><p class="bodycopy">اختر التقويم واليوم والوقت.</p></div></div>${appointmentForm()}`;if(!dialog.open)openBottomSheet(dialog);initAppointmentWheels(dialog);}
   else if (action==='toggleAppointment') {
     if (b.disabled) return;
     b.disabled=true;
@@ -1717,3 +1717,49 @@ socket.on('signal',kind=>{
   if(kind==='nudge')return;
 });
 socket.on('giftMoment',showGiftMoment);
+function openBottomSheet(sheet) {
+  const existing=sheet.querySelector(':scope > .sheet-grabber');
+  if (existing && sheet.open) return;
+  existing?.remove();
+  if(sheet===dialog) document.querySelector('.ios-content').style.setProperty('--sheet-origin',`${window.scrollY+innerHeight*.38}px`);
+  const grabber=document.createElement('div');
+  grabber.className='sheet-grabber';
+  grabber.setAttribute('aria-hidden','true');
+  sheet.prepend(grabber);
+  sheet.classList.add('bottom-sheet');
+  let drag;
+  grabber.addEventListener('pointerdown',event=>{
+    if(event.button!==0)return;
+    grabber.setPointerCapture(event.pointerId);
+    drag={id:event.pointerId,start:event.clientY};
+  });
+  grabber.addEventListener('pointermove',event=>{
+    if(drag?.id===event.pointerId) sheet.style.translate=`0 ${Math.max(0,event.clientY-drag.start)}px`;
+  });
+  const finish=event=>{
+    if(drag?.id!==event.pointerId)return;
+    const dismiss=event.type==='pointerup' && event.clientY-drag.start>65;
+    drag=null;
+    sheet.style.translate='';
+    if(dismiss)closeBottomSheet(sheet);
+  };
+  grabber.addEventListener('pointerup',finish);
+  grabber.addEventListener('pointercancel',finish);
+  function backdropClick(event){
+    if(event.target!==sheet)return;
+    const bounds=sheet.getBoundingClientRect();
+    if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)closeBottomSheet(sheet);
+  }
+  sheet.addEventListener('click',backdropClick);
+  sheet.addEventListener('close',()=>{
+    grabber.remove();
+    sheet.removeEventListener('click',backdropClick);
+    if(!sheet.open)sheet.style.translate='';
+  },{once:true});
+  if (!sheet.open) sheet.showModal();
+}
+function closeBottomSheet(sheet) {
+  const reminder=sheet.querySelector('[data-action="reminderClose"]');
+  if(reminder){if(!reminder.disabled)reminder.click();return;}
+  sheet.close();
+}

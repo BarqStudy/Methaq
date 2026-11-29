@@ -9,17 +9,19 @@
   <link rel="stylesheet" href="/utilities.css?v=20261120-5">
   <link rel="stylesheet" href="/app.css?v=20261129-16">
   <link rel="stylesheet" href="/share-morph.css">
-  <link rel="stylesheet" href="/liquid-glass.css?v=2">
+  <link rel="stylesheet" href="/liquid-glass.css?v=3">
   <script src="/socket.io/socket.io.js" defer></script>
-  <script type="module" src="/app.js?v=20261129-16"></script>
+  <script type="module" src="/app.js?v=20261129-17"></script>
 </head>
 <body>
+  <div class="ios-content">
   <header class="shell profile-bar liquid-glass">
     <div id="account" class="student-profile"></div>
     <button type="button" class="appearance-toggle" id="appearance-toggle" data-action="toggleMode" aria-label="الوضع الليلي"></button>
     <button type="button" class="appearance-toggle settings-top" id="settings-top" data-tab="settings" aria-label="الإعدادات"><i data-icon="settings" aria-hidden="true"></i></button>
   </header>
   <main class="shell" id="page"></main>
+  </div>
   <nav class="dock dock-connected" aria-label="التنقل الرئيسي">
     <div class="dock-links">
     <span class="liquid-dock-indicator" aria-hidden="true"></span>
