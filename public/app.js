@@ -216,17 +216,17 @@ function dashboard() {
     <span>${icon(symbol)}</span>${label}
   </button>`;
   return `<div class="inner focus-home student-dashboard">
+    ${studentProfile()}
     <section class="dashboard-hero" ${decorationStyle()} aria-label="خدمات طلاب جامعة نجران">
       ${decorationIcon()}
-      ${studentProfile()}
       <div class="dashboard-intro"><h1>مساحتك الدراسية</h1><p>جامعة نجران</p></div>
-      <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
         ${service('home','timer','المذاكرة')}
+    </section>
+      <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
         ${service('university','calendar-days','تقويم الجامعة')}
         ${service('appointments','calendar-clock','مواعيدي')}
         ${service('absenceCalculator','calculator','احسب غيابي')}
       </nav>
-    </section>
   </div>`;
 }
 let soloSession;
