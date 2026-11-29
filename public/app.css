@@ -1273,18 +1273,18 @@ body{font-size:17px}
   border-radius:999px;background:var(--dock-ink);box-shadow:0 8px 22px #0003;
 }
 .dock-connected .dock-links button{
-  flex:1 1 0;flex-direction:column;min-width:0;min-height:52px;
-  gap:3px;padding:4px 2px;border-radius:999px;color:#fff;
-  transition:background-color .2s,color .2s;
+  flex:1 1 40px;flex-direction:row;min-width:0;min-height:44px;
+  gap:5px;padding:0 5px;border-radius:999px;color:#fff;
+  transition:flex-grow .26s cubic-bezier(.2,.8,.3,1),background-color .2s,color .2s;
 }
 .dock-connected .dock-links button span{
-  white-space:nowrap;font-size:clamp(9px,2.8vw,12px);line-height:1.3;
+  max-width:0;overflow:hidden;white-space:nowrap;opacity:0;
+  transition:max-width .26s ease,opacity .2s ease;
 }
-.dock-connected .dock-links button i{width:19px;height:19px}
-.dock-connected .dock-links button:focus-visible{outline-offset:-2px}
 .dock-connected .dock-links button[aria-current=page]{
-  background:#a1efd3;color:#103b34;border-color:transparent;
+  flex-grow:2;background:#a1efd3;color:#103b34;border-color:transparent;
 }
+.dock-connected .dock-links button[aria-current=page] span{max-width:90px;opacity:1}
 @media(prefers-reduced-motion:reduce){
   .dock-connected .dock-links button,.dock-connected .dock-links button span{transition:none}
 }
@@ -1327,31 +1327,12 @@ body{font-size:17px}
 }
 :root[data-mode] .dashboard-shortcuts button:is(:hover,:focus-visible) span{background:color-mix(in srgb,var(--theme-primary) 32%,var(--panel))}
 :root[data-mode] .dock.dock-connected .dock-links{
-  background:color-mix(in srgb,var(--themed-panel) 88%,transparent);
+  background:color-mix(in srgb,var(--themed-panel) 94%,transparent);
   border:1px solid var(--themed-edge);
-  border-radius:23px;
-  box-shadow:0 10px 30px #081b2226,inset 0 1px 0 var(--glass-rim);
 }
-:root[data-mode] .dock.dock-connected .dock-links button{
-  position:relative;color:var(--muted);border-radius:17px;min-height:58px;
-  gap:0;background:none;border-color:transparent;
-}
-.dock.dock-connected .dock-links button i{
-  box-sizing:content-box;width:20px;height:20px;padding:5px 12px;
-  border-radius:999px;
-}
+:root[data-mode] .dock.dock-connected .dock-links button{color:var(--text)}
 :root[data-mode] .dock.dock-connected .dock-links button[aria-current=page]{
-  background:none;color:var(--accent);border-color:transparent;
-}
-.dock.dock-connected .dock-links button[aria-current=page] i{
-  background-color:var(--accent);
-  color:var(--accent-ink,var(--panel));
-  mask:none;
-  position:relative;
-}
-.dock.dock-connected .dock-links button[aria-current=page] i::after{
-  content:"";position:absolute;inset:5px 12px;background:currentColor;
-  mask:var(--icon) center/contain no-repeat;
+  background:color-mix(in srgb,var(--theme-primary) 25%,var(--panel));border-color:var(--themed-edge);
 }
 :root[data-mode] .panel:not([data-decoration],.student-profile){
   border-color:var(--themed-edge);
