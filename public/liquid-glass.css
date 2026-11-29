@@ -156,7 +156,7 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   --dock-highlight:rgba(255,255,255,.9);
   --dock-shadow:0 14px 32px #0000001a;
   --dock-inactive:#111113a6;
-  --dock-selected:#111113;
+  --dock-selected:color-mix(in srgb,var(--theme-primary,var(--accent)) 48%,#101412);
   --dock-selected-ink:#fff;
   --dock-spring:cubic-bezier(.32,.72,0,1);
   bottom:max(16px,env(safe-area-inset-bottom),var(--tg-bottom,0px));
@@ -171,7 +171,7 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   --dock-highlight:#ffffff38;
   --dock-shadow:0 16px 36px #0000008c;
   --dock-inactive:#ffffffb3;
-  --dock-selected:#fffffff2;
+  --dock-selected:color-mix(in srgb,var(--theme-primary,var(--accent)) 55%,#fff);
   --dock-selected-ink:#0a0a0c;
 }
 :root[data-mode] .dock.dock-dual :is(.dock-links,.dock-quick){
@@ -206,8 +206,9 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   transition:opacity .2s;
 }
 :root[data-mode] .dock.dock-dual .dock-quick{
+  background:var(--dock-selected);
   display:grid;place-items:center;flex:none;width:56px;height:56px;padding:0;
-  color:var(--dock-inactive);transition:scale .25s var(--dock-spring);
+  color:var(--dock-selected-ink);transition:scale .25s var(--dock-spring);
 }
 .dock-dual .dock-quick i{width:22px;height:22px}
 .dock-dual button:active{scale:.93}
