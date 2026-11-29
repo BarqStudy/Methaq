@@ -274,3 +274,34 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
 #bell-shell stop:last-child,#bell-tongue stop:last-child{stop-color:color-mix(in srgb,var(--theme-primary) 65%,#141019)}
 #bell-cavity stop{stop-color:color-mix(in srgb,var(--theme-secondary) 40%,#17131d)}
 #notice .notice-icon{background:var(--accent);color:var(--accent-ink)}
+.directory-entries{display:grid;gap:10px;margin-block:12px}
+.directory-row{
+  display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;
+  gap:10px;width:100%;padding:11px;min-height:60px;text-align:start;
+  border:0;background:transparent;color:var(--text);
+}
+.directory-entries .directory-row{
+  border:1px solid var(--liquid-edge);border-radius:24px;background:var(--liquid-material);
+  box-shadow:inset 0 1px 1px var(--liquid-rim),var(--liquid-shadow);
+  backdrop-filter:var(--liquid-frost);
+}
+.directory-row:active,.directory-join:active{scale:.96}
+.directory-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:13px;background:var(--accent-soft);color:var(--accent)}
+.directory-copy{display:grid;gap:3px;overflow-wrap:anywhere}
+.directory-copy small,.directory-row>small{font-size:11px;color:var(--muted)}
+.directory-list{padding:4px 8px;border-radius:22px;margin-block:10px}
+.directory-list h2{font-size:15px;padding:10px 11px}
+.directory-list .directory-row+.directory-row{border-block-start:.5px solid var(--line)}
+.directory-list .directory-row:focus-visible{outline-offset:-3px}
+.directory-join{border-radius:999px;padding-inline:12px}
+.directory-search{
+  position:sticky;top:calc(max(8px,env(safe-area-inset-top),var(--tg-top,0px)) + 78px);
+  z-index:3;display:flex;align-items:center;gap:8px;padding-inline:10px;border:1px solid var(--liquid-edge);border-radius:14px;color:var(--accent);
+}
+.directory-search input{min-width:0;width:100%;min-height:44px;background:none;border:0;color:var(--text);font-size:14px}
+.faculty-info{padding:8px 12px}
+.faculty-info div{padding-block:8px;overflow-wrap:anywhere}
+.faculty-info div+div{border-block-start:.5px solid var(--line)}
+.faculty-info dt{color:var(--muted);font-size:12px}
+.faculty-info dd{margin:0}
+@media(prefers-reduced-motion:reduce){.directory-row:active,.directory-join:active{scale:none}}
