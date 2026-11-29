@@ -149,3 +149,73 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   }
   .profile-bar :is(button,.student-profile):active{scale:.92}
 }
+/* The dock shares its material with the detached quick-action button. */
+:root[data-mode] .dock.dock-dual{
+  --dock-material:rgba(255,255,255,.62);
+  --dock-edge:rgba(255,255,255,.75);
+  --dock-highlight:rgba(255,255,255,.9);
+  --dock-shadow:0 14px 32px #0000001a;
+  --dock-inactive:#111113a6;
+  --dock-selected:#111113;
+  --dock-selected-ink:#fff;
+  --dock-spring:cubic-bezier(.32,.72,0,1);
+  bottom:max(16px,env(safe-area-inset-bottom),var(--tg-bottom,0px));
+  z-index:100;
+  gap:10px;
+  justify-content:center;
+  width:min(398px,calc(100% - 24px));
+}
+:root[data-mode="dark"] .dock.dock-dual{
+  --dock-material:rgba(12,12,14,.78);
+  --dock-edge:#ffffff29;
+  --dock-highlight:#ffffff38;
+  --dock-shadow:0 16px 36px #0000008c;
+  --dock-inactive:#ffffffb3;
+  --dock-selected:#fffffff2;
+  --dock-selected-ink:#0a0a0c;
+}
+:root[data-mode] .dock.dock-dual :is(.dock-links,.dock-quick){
+  border:1px solid var(--dock-edge);
+  border-radius:9999px;
+  background:var(--dock-material);
+  box-shadow:inset 0 1px 1px var(--dock-highlight),var(--dock-shadow);
+  -webkit-backdrop-filter:blur(28px) saturate(190%);
+  backdrop-filter:blur(28px) saturate(190%);
+}
+:root[data-mode] .dock.dock-dual .dock-links{flex:0 1 auto;gap:2px;padding:5px}
+:root[data-mode] .dock.dock-dual .dock-links button{
+  flex:0 0 auto;
+  width:44px;height:44px;min-height:44px;
+  padding:0;gap:0;border:0;
+  color:var(--dock-inactive);background:none;
+  transition:width .4s var(--dock-spring),color .24s,scale .25s var(--dock-spring);
+}
+:root[data-mode] .dock.dock-dual .dock-links button[aria-current=page]{
+  width:clamp(58px,calc(100vw - 288px),118px);
+  color:var(--dock-selected-ink);
+}
+:root[data-mode] .dock.dock-dual .dock-links button span{max-width:0;opacity:0}
+:root[data-mode] .dock.dock-dual .dock-links button[aria-current=page] span{
+  max-width:calc(100% - 28px);margin-inline-start:4px;opacity:1;
+  text-overflow:ellipsis;
+}
+.dock-dual .liquid-dock-indicator{
+  inset-block:5px;
+  background:var(--dock-selected);
+  border:0;
+  transition:opacity .2s;
+}
+:root[data-mode] .dock.dock-dual .dock-quick{
+  display:grid;place-items:center;flex:none;width:56px;height:56px;padding:0;
+  color:var(--dock-inactive);transition:scale .25s var(--dock-spring);
+}
+.dock-dual .dock-quick i{width:22px;height:22px}
+.dock-dual button:active{scale:.93}
+@media(max-width:350px){
+  :root[data-mode] .dock.dock-dual{gap:5px;width:calc(100% - 12px)}
+  :root[data-mode] .dock.dock-dual .dock-quick{width:48px;height:48px}
+}
+@media(prefers-reduced-motion:reduce){
+  :root[data-mode] .dock.dock-dual button,.dock-dual .liquid-dock-indicator{transition:none}
+  .dock-dual button:active{scale:none}
+}

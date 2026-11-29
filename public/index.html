@@ -9,9 +9,9 @@
   <link rel="stylesheet" href="/utilities.css?v=20261120-5">
   <link rel="stylesheet" href="/app.css?v=20261129-16">
   <link rel="stylesheet" href="/share-morph.css">
-  <link rel="stylesheet" href="/liquid-glass.css?v=5">
+  <link rel="stylesheet" href="/liquid-glass.css?v=6">
   <script src="/socket.io/socket.io.js" defer></script>
-  <script type="module" src="/app.js?v=20261129-18"></script>
+  <script type="module" src="/app.js?v=20261129-19"></script>
 </head>
 <body>
   <div class="ios-content">
@@ -22,7 +22,7 @@
   </header>
   <main class="shell" id="page"></main>
   </div>
-  <nav class="dock dock-connected" aria-label="التنقل الرئيسي">
+  <nav class="dock dock-connected dock-dual" dir="rtl" aria-label="التنقل الرئيسي">
     <div class="dock-links">
     <span class="liquid-dock-indicator" aria-hidden="true"></span>
     <button type="button" data-tab="dashboard"><i data-icon="house" aria-hidden="true"></i><span>الرئيسية</span></button>
@@ -31,6 +31,7 @@
     <button type="button" data-tab="appointments"><i data-icon="calendar-clock" aria-hidden="true"></i><span>مواعيدي</span></button>
     <button type="button" data-tab="notes" aria-label="الملاحظات"><i data-icon="notebook-tabs" aria-hidden="true"></i><span>الملاحظات</span></button>
     </div>
+    <button type="button" class="dock-quick" data-action="dockQuick" aria-label="إضافة سريعة" aria-haspopup="dialog"><i data-icon="plus" aria-hidden="true"></i></button>
   </nav>
   <div id="notice" role="status" aria-live="polite"></div>
   <dialog id="dialog"></dialog>

@@ -1056,6 +1056,10 @@ function positionDockIndicator() {
   dockLinks.style.setProperty('--liquid-tab-width',active.offsetWidth+'px');
 }
 addEventListener('resize',positionDockIndicator);
+if (typeof ResizeObserver==='function') {
+  const dockObserver=new ResizeObserver(positionDockIndicator);
+  dockLinks.querySelectorAll('button').forEach(control=>dockObserver.observe(control));
+}
 function render(force=false) {
   account();
   applyAppearance();
@@ -1476,6 +1480,13 @@ document.addEventListener('click',event=>{
     tab='dashboard';
     render();
     window.scrollTo({top:0,behavior:'instant'});
+  } else if(action==='dockQuick'){
+    if(dialog.open)return;
+    modal('إضافة سريعة','',`<div class="stack">
+      ${button('newAppointment','أضف موعد','secondary wide','calendar-plus')}
+      ${button('newTextNote','أضف ملاحظة','secondary wide','notebook-tabs')}
+      ${button('close','إغلاق','plain wide','x')}
+    </div>`);
   } else if(action==='settingsSheet'){
     if(dialog.open)return;
     const mode=(profile?.appearance||defaultAppearance).mode;
