@@ -9,16 +9,16 @@
   <link rel="stylesheet" href="/utilities.css?v=20261120-5">
   <link rel="stylesheet" href="/app.css?v=20261129-16">
   <link rel="stylesheet" href="/share-morph.css">
-  <link rel="stylesheet" href="/liquid-glass.css?v=3">
+  <link rel="stylesheet" href="/liquid-glass.css?v=4">
   <script src="/socket.io/socket.io.js" defer></script>
-  <script type="module" src="/app.js?v=20261129-17"></script>
+  <script type="module" src="/app.js?v=20261129-18"></script>
 </head>
 <body>
   <div class="ios-content">
-  <header class="shell profile-bar liquid-glass">
-    <div id="account" class="student-profile"></div>
-    <button type="button" class="appearance-toggle" id="appearance-toggle" data-action="toggleMode" aria-label="الوضع الليلي"></button>
-    <button type="button" class="appearance-toggle settings-top" id="settings-top" data-tab="settings" aria-label="الإعدادات"><i data-icon="settings" aria-hidden="true"></i></button>
+  <header class="shell profile-bar" dir="rtl">
+    <button type="button" id="header-back" class="liquid-glass" data-action="headerBack" aria-label="رجوع إلى الرئيسية" inert><i data-icon="chevron-right" aria-hidden="true"></i></button>
+    <div id="account" class="student-profile liquid-glass"></div>
+    <button type="button" class="appearance-toggle settings-top liquid-glass" id="settings-top" data-action="settingsSheet" aria-haspopup="dialog" aria-label="الإعدادات"><i data-icon="settings" aria-hidden="true"></i></button>
   </header>
   <main class="shell" id="page"></main>
   </div>

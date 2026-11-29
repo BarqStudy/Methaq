@@ -164,7 +164,7 @@ function account() {
   }
 }
 const button = (action,label,type='secondary',symbol='',value='') => `<button type="button" class="${type}" data-action="${action}" data-value="${value}">${symbol ? icon(symbol):''}${label}</button>`;
-const heading = (title,caption='') => `<div class="heading">${tab!=='home'?button('backPage','رجوع','page-back','arrow-right'):''}<div class="heading-copy"><h1>${title}</h1>${caption?'<p>'+caption+'</p>':''}</div></div>`;
+const heading = (title,caption='') => `<div class="heading"><div class="heading-copy"><h1>${title}</h1>${caption?'<p>'+caption+'</p>':''}</div></div>`;
 const isInvite = () => invite && !inviteDismissed && (!room || revisited);
 
 const breakDuration=minutes=>minutes<=25?5:minutes<=50?10:minutes<=90?12:minutes<=120?15:20;
@@ -952,7 +952,7 @@ async function toggleEquip(item) {
 }
 
 function openAppearance() {
-  if (dialog.open && !appearanceOpen) return;
+  if (dialog.open && !appearanceOpen && !dialog.querySelector('.settings-sheet')) return;
   appearanceOpen = true;
   const appearance = profile?.appearance || defaultAppearance;
   const modes={light:['أبيض','sun','#f5f5f2','#ffffff'],dark:['داكن','moon','#111316','#292d33']};
@@ -1033,14 +1033,13 @@ function applyAppearance() {
     document.documentElement.style.setProperty('--custom-color',custom.first);
     document.documentElement.style.setProperty('--custom-fill',customFill(custom));
   }
-  const control = document.querySelector('#appearance-toggle');
-  const label = mode==='dark'?'الوضع النهاري':'الوضع الليلي';
-  if (control.getAttribute('aria-label') !== label || !control.firstElementChild) {
-    control.setAttribute('aria-label',label);
-    control.title = label;
-    control.innerHTML = icon(mode==='dark'?'sun':'moon');
-    const background = mode==='dark' ? '#121417' : '#ffffff';
-    document.querySelector('meta[name="theme-color"]').content = background;
+  dialog.querySelectorAll('.settings-mode [data-action=mode]').forEach(control=>{
+    control.setAttribute('aria-pressed',String(control.dataset.value===mode));
+  });
+  const background = mode==='dark' ? '#121417' : '#ffffff';
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if (meta.content!==background) {
+    meta.content = background;
     if (tg?.initData && tg.isVersionAtLeast?.('6.9')) {
       tg.setHeaderColor?.(background);
       tg.setBackgroundColor?.(background);
@@ -1060,6 +1059,12 @@ addEventListener('resize',positionDockIndicator);
 function render(force=false) {
   account();
   applyAppearance();
+  const back=document.querySelector('#header-back');
+  back.inert=tab==='dashboard'||room?.phase==='active';
+  const settings=dialog.querySelector('.settings-sheet');
+  if(settings) settings.querySelectorAll('.specialty-choice').forEach(control=>{
+    control.setAttribute('aria-pressed',String(profile?.equipped?.decoration===control.dataset.value));
+  });
   document.querySelectorAll('[data-tab]').forEach(b => {
     if (room?.phase==='active' && b.dataset.tab!=='home') b.setAttribute('aria-disabled','true');
     else b.removeAttribute('aria-disabled');
@@ -1466,11 +1471,22 @@ document.addEventListener('click',event=>{
   else if(action==='absenceCalculator')openAbsenceCalculator();
   else if (action==='duration') {
     chosen=+value; render(true);
-  } else if (action==='toggleMode') {
-    if (!profile?.appearance || !socket?.connected) return toast('انتظر اتصال ميثاق ثم جرّب مرة أخرى.');
-    if (!document.documentElement.classList.contains('mode-reveal')) {
-      animateModeChange(profile.appearance.mode==='dark'?'light':'dark',b);
-    }
+  } else if(action==='headerBack'){
+    if(room?.phase==='active')return;
+    tab='dashboard';
+    render();
+    window.scrollTo({top:0,behavior:'instant'});
+  } else if(action==='settingsSheet'){
+    if(dialog.open)return;
+    const mode=(profile?.appearance||defaultAppearance).mode;
+    dialog.innerHTML=`<div class="settings-sheet stack">
+      <div class="settings-mode" role="group" aria-label="وضع العرض">
+        ${[['light','نهاري','sun'],['dark','ليلي','moon']].map(([key,label,symbol])=>`<button type="button" data-action="mode" data-value="${key}" aria-pressed="${key===mode}">${icon(symbol)} ${label}</button>`).join('')}
+      </div>
+      ${settingsPage()}
+      ${button('close','إغلاق','secondary wide','x')}
+    </div>`;
+    openBottomSheet(dialog);
   } else if (action==='appearanceMenu') openAppearance();
   else if (action==='mode' && !document.documentElement.classList.contains('mode-reveal')) animateModeChange(value,b);
   else if (action==='palette') {
