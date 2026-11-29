@@ -797,6 +797,31 @@ function snapAppearance(){
   root.classList.add('appearance-snap');
   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(request===appearanceSnapFrame)root.classList.remove('appearance-snap');}));
 }
+function animateModeChange(mode, control) {
+  const root = document.documentElement;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    changeAppearance({mode});
+    return;
+  }
+  if (!document.startViewTransition) {
+    changeAppearance({mode});
+    control.animate([{scale:'.9'},{scale:'1'}],{duration:220,easing:'ease-out'});
+    return;
+  }
+  const rect = control.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  const radius = Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  root.classList.add('mode-reveal');
+  const transition = document.startViewTransition(()=>changeAppearance({mode}));
+  transition.ready.then(()=>{
+    root.animate(
+      {clipPath:[`circle(0 at ${x}px ${y}px)`,`circle(${radius}px at ${x}px ${y}px)`]},
+      {duration:420,easing:'cubic-bezier(.2,.75,.25,1)',pseudoElement:'::view-transition-new(root)'}
+    );
+  }).catch(()=>{});
+  transition.finished.catch(()=>{}).finally(()=>root.classList.remove('mode-reveal'));
+}
 function changeAppearance(next) {
   if(!profile?.appearance)return;
   const previous={...profile.appearance};
@@ -1333,9 +1358,11 @@ document.addEventListener('click',event=>{
     chosen=+value; render(true);
   } else if (action==='toggleMode') {
     if (!profile?.appearance || !socket?.connected) return toast('انتظر اتصال ميثاق ثم جرّب مرة أخرى.');
-    changeAppearance({mode:profile.appearance.mode==='dark'?'light':'dark'});
+    if (!document.documentElement.classList.contains('mode-reveal')) {
+      animateModeChange(profile.appearance.mode==='dark'?'light':'dark',b);
+    }
   } else if (action==='appearanceMenu') openAppearance();
-  else if (action==='mode') changeAppearance({mode:value});
+  else if (action==='mode' && !document.documentElement.classList.contains('mode-reveal')) animateModeChange(value,b);
   else if (action==='palette') {
     changeAppearance({palette:value});
   }

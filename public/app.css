@@ -1438,3 +1438,6 @@ body{font-size:17px}
 :root[data-mode] .dock-connected .dock-links button[aria-current=page]{
   flex-grow:1;background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);
 }
+html.mode-reveal::view-transition-old(root),
+html.mode-reveal::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html.mode-reveal::view-transition-new(root){z-index:1}
