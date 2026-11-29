@@ -1221,12 +1221,23 @@ async function loadTextNotes() {
   } catch { textNotesError=true; }
   finally { if(tab==='notes')render(true); }
 }
+function setupNoteDatePicker(picker,calendar) {
+  picker.dataset.calendar=calendar;
+  picker.querySelectorAll('[data-action=noteCalendar]').forEach(control=>{
+    control.setAttribute('aria-pressed',String(control.dataset.value===calendar));
+  });
+  picker.querySelector('[role=alert]').textContent='';
+  const date=dialog.querySelector('[name=noteDate]').value||appointmentDayKey(Date.now());
+  picker.querySelector('[data-note-wheels]').innerHTML=appointmentDateWheels(date,calendar==='hijri');
+  initAppointmentWheels(picker);
+}
 function textNotesPage() {
   const cards=(textNotes||[]).map(note=>`<article class="panel text-note"><p>${esc(note.body)}</p>${note.note_date?`<time datetime="${esc(note.note_date)}">${icon('calendar-days')} <bdi>${esc(note.note_date)}</bdi></time>`:''}</article>`).join('');
-  return `<div class="inner stack">${heading('الملاحظات')}
+  return `<div class="inner stack text-notes-page" dir="rtl">${heading('الملاحظات')}
     ${button('newTextNote','أضف ملاحظة','primary wide','plus')}
     ${textNotesError?button('reloadTextNotes','تعذّر التحميل · إعادة المحاولة'):''}
-    ${cards||(!textNotesError?`<p class="panel bodycopy">${textNotes?'ما عندك ملاحظات بعد.':'جارٍ تحميل الملاحظات…'}</p>`:'')}</div>`;
+    <section class="panel notes-collection"><h2>ملاحظاتي</h2>
+    ${cards||(!textNotesError?`<p class="bodycopy">${textNotes?'ما عندك ملاحظات بعد.':'جارٍ تحميل الملاحظات…'}</p>`:'')}</section></div>`;
 }
 dialog.addEventListener('submit',async event=>{
   const form=event.target;
@@ -1392,15 +1403,39 @@ document.addEventListener('click',event=>{
   else if(action==='reloadTextNotes')loadTextNotes();
   else if(action==='newTextNote')modal('إضافة ملاحظة','',`<form id="text-note-form" class="stack">
     <label class="field">الملاحظة<textarea name="body" rows="5" maxlength="4000" placeholder="اكتب اللي في بالك…" required></textarea></label>
-    ${button('textNoteDate','إضافة تاريخ اختياري','secondary','calendar-days')}
-    <input name="noteDate" type="date" aria-label="تاريخ الملاحظة" hidden>
+    <div class="note-date-row"><span>أضف تاريخ</span><output id="note-date-label">اختياري</output><button type="button" class="secondary" data-action="textNoteDate" aria-label="اختيار تاريخ الملاحظة" aria-haspopup="dialog">${icon('calendar-days')}</button></div>
+    <input name="noteDate" type="hidden">
+    <dialog class="note-date-picker" dir="rtl" aria-labelledby="note-date-title">
+      <div class="stack"><h2 id="note-date-title">تحديد التاريخ</h2>
+      <div class="actions">${button('noteCalendar','ميلادي','secondary','calendar-days','gregorian')}${button('noteCalendar','هجري','secondary','moon','hijri')}</div>
+      <div class="appointment-wheels" data-note-wheels></div>
+      <p class="bodycopy" role="alert"></p>
+      <div class="actions">${button('applyNoteDate','تأكيد','primary','check')}${button('clearNoteDate','بدون تاريخ','secondary')}${button('closeNoteDate','إلغاء','plain')}</div></div>
+    </dialog>
     <p role="status" class="bodycopy"></p>
     <div class="actions"><button type="submit" class="primary">حفظ الملاحظة</button>${button('close','إلغاء')}</div></form>`);
   else if(action==='textNoteDate'){
+    const picker=dialog.querySelector('.note-date-picker');
+    picker.showModal();
+    setupNoteDatePicker(picker,picker.dataset.calendar||'gregorian');
+  }
+  else if(action==='noteCalendar')setupNoteDatePicker(b.closest('dialog'),value);
+  else if(['applyNoteDate','clearNoteDate','closeNoteDate'].includes(action)){
+    const picker=b.closest('dialog');
+    if(action==='closeNoteDate') return picker.close();
     const input=dialog.querySelector('[name=noteDate]');
-    input.hidden=false;
-    input.focus();
-    try{input.showPicker?.();}catch{/* The date field remains available. */}
+    if(action==='applyNoteDate'){
+      const year=wheelValue(picker,'year'),month=wheelValue(picker,'month'),day=wheelValue(picker,'day');
+      const date=year+'-'+padWheel(month)+'-'+padWheel(day);
+      const timestamp=picker.dataset.calendar==='hijri'?hijriDateToTimestamp(year,month,day,'12:00'):Date.parse(date+'T12:00:00+03:00');
+      if(!Number.isFinite(timestamp)||(picker.dataset.calendar!=='hijri'&&appointmentDayKey(timestamp)!==date)){
+        picker.querySelector('[role=alert]').textContent='اليوم غير موجود في هذا الشهر.';
+        return;
+      }
+      input.value=appointmentDayKey(timestamp);
+    } else input.value='';
+    dialog.querySelector('#note-date-label').textContent=input.value||'اختياري';
+    picker.close();
   }
   else if(action==='startTour')startTour();
   else if(action==='absenceCalculator')openAbsenceCalculator();
