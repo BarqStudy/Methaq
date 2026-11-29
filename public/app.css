@@ -1327,12 +1327,31 @@ body{font-size:17px}
 }
 :root[data-mode] .dashboard-shortcuts button:is(:hover,:focus-visible) span{background:color-mix(in srgb,var(--theme-primary) 32%,var(--panel))}
 :root[data-mode] .dock.dock-connected .dock-links{
-  background:color-mix(in srgb,var(--themed-panel) 94%,transparent);
+  background:color-mix(in srgb,var(--themed-panel) 88%,transparent);
   border:1px solid var(--themed-edge);
+  border-radius:23px;
+  box-shadow:0 10px 30px #081b2226,inset 0 1px 0 var(--glass-rim);
 }
-:root[data-mode] .dock.dock-connected .dock-links button{color:var(--text)}
+:root[data-mode] .dock.dock-connected .dock-links button{
+  position:relative;color:var(--muted);border-radius:17px;min-height:58px;
+  gap:0;background:none;border-color:transparent;
+}
+.dock.dock-connected .dock-links button i{
+  box-sizing:content-box;width:20px;height:20px;padding:5px 12px;
+  border-radius:999px;
+}
 :root[data-mode] .dock.dock-connected .dock-links button[aria-current=page]{
-  background:color-mix(in srgb,var(--theme-primary) 25%,var(--panel));border-color:var(--themed-edge);
+  background:none;color:var(--accent);border-color:transparent;
+}
+.dock.dock-connected .dock-links button[aria-current=page] i{
+  background-color:var(--accent);
+  color:var(--accent-ink,var(--panel));
+  mask:none;
+  position:relative;
+}
+.dock.dock-connected .dock-links button[aria-current=page] i::after{
+  content:"";position:absolute;inset:5px 12px;background:currentColor;
+  mask:var(--icon) center/contain no-repeat;
 }
 :root[data-mode] .panel:not([data-decoration],.student-profile){
   border-color:var(--themed-edge);
