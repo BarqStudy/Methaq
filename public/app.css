@@ -1273,18 +1273,18 @@ body{font-size:17px}
   border-radius:999px;background:var(--dock-ink);box-shadow:0 8px 22px #0003;
 }
 .dock-connected .dock-links button{
-  flex:1 1 40px;flex-direction:row;min-width:0;min-height:44px;
-  gap:5px;padding:0 5px;border-radius:999px;color:#fff;
-  transition:flex-grow .26s cubic-bezier(.2,.8,.3,1),background-color .2s,color .2s;
+  flex:1 1 0;flex-direction:column;min-width:0;min-height:52px;
+  gap:3px;padding:4px 2px;border-radius:999px;color:#fff;
+  transition:background-color .2s,color .2s;
 }
 .dock-connected .dock-links button span{
-  max-width:0;overflow:hidden;white-space:nowrap;opacity:0;
-  transition:max-width .26s ease,opacity .2s ease;
+  white-space:nowrap;font-size:clamp(9px,2.8vw,12px);line-height:1.3;
 }
+.dock-connected .dock-links button i{width:19px;height:19px}
+.dock-connected .dock-links button:focus-visible{outline-offset:-2px}
 .dock-connected .dock-links button[aria-current=page]{
-  flex-grow:2;background:#a1efd3;color:#103b34;border-color:transparent;
+  background:#a1efd3;color:#103b34;border-color:transparent;
 }
-.dock-connected .dock-links button[aria-current=page] span{max-width:90px;opacity:1}
 @media(prefers-reduced-motion:reduce){
   .dock-connected .dock-links button,.dock-connected .dock-links button span{transition:none}
 }
