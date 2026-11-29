@@ -220,3 +220,57 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   :root[data-mode] .dock.dock-dual button,.dock-dual .liquid-dock-indicator{transition:none}
   .dock-dual button:active{scale:none}
 }
+
+/* Theme hues feed the entire material system; text retains its mode contrast. */
+:root[data-mode][data-specialty]{
+  --accent:color-mix(in srgb,var(--specialty-first) 62%,#101715);
+  --accent-ink:#fff;
+  --action-fill:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--specialty-second) 55%,#101715));
+}
+:root[data-mode="dark"][data-specialty]{
+  --accent:color-mix(in srgb,var(--specialty-first) 62%,#fff);
+  --accent-ink:#111719;
+  --action-fill:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--specialty-second) 55%,#fff));
+}
+:root[data-mode]{
+  --liquid-base:color-mix(in srgb,var(--theme-primary) 7%,#f3f7f6);
+  --liquid-material:color-mix(in srgb,var(--theme-primary) 9%,#fafffdea);
+  --liquid-edge:color-mix(in srgb,var(--theme-secondary) 25%,#ffffffdb);
+  --glass-ambient:var(--theme-secondary);
+  --surface:color-mix(in srgb,var(--theme-primary) 7%,#fafffd);
+  --panel:color-mix(in srgb,var(--theme-secondary) 6%,#fff);
+}
+:root[data-mode="dark"]{
+  --liquid-base:color-mix(in srgb,var(--theme-primary) 8%,#10161a);
+  --liquid-material:color-mix(in srgb,var(--theme-primary) 12%,#1b252ce0);
+  --liquid-edge:color-mix(in srgb,var(--theme-secondary) 26%,#ffffff33);
+  --surface:color-mix(in srgb,var(--theme-primary) 8%,#131617);
+  --panel:color-mix(in srgb,var(--theme-secondary) 8%,#171a1b);
+}
+:root[data-mode] .dock.dock-dual{
+  --dock-material:color-mix(in srgb,var(--theme-primary) 13%,var(--liquid-material));
+  --dock-edge:var(--liquid-edge);
+}
+:root[data-mode] .appointments-list .appointment-card{--card-tone:var(--theme-primary)}
+:root[data-mode] .appointments-list .appointment-card:is([data-tone="1"],[data-tone="3"]){--card-tone:var(--theme-secondary)}
+:root[data-mode] .academic-event[data-event-type]{--event-color:var(--accent)}
+:root[data-mode] .academic-calendar .academic-highlight{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--theme-primary) 48%,#101517),color-mix(in srgb,var(--theme-secondary) 32%,#101517));
+}
+.academic-highlight>span,.academic-highlight-footer time,.academic-highlight .countdown-chip small{color:#eef5f3}
+:root[data-mode] dialog:has(.appointment-reminder){
+  --reminder-base:color-mix(in srgb,var(--theme-secondary) 15%,#131218);
+  background:var(--reminder-base);
+  border-color:var(--liquid-edge);
+}
+.reminder-art{
+  background:radial-gradient(ellipse at 50% 44%,color-mix(in srgb,var(--theme-secondary) 45%,transparent),transparent 58%),
+    linear-gradient(color-mix(in srgb,var(--theme-primary) 65%,#252332),var(--reminder-base,#131218));
+}
+.reminder-actions .primary{background:var(--action-fill);color:var(--accent-ink)}
+.reminder-bell-art{filter:hue-rotate(0deg) drop-shadow(0 16px 17px #16132380)}
+#bell-shell stop:first-child,#bell-tongue stop:first-child{stop-color:color-mix(in srgb,var(--theme-primary) 30%,white)}
+#bell-shell stop:nth-child(2){stop-color:color-mix(in srgb,var(--theme-primary) 75%,white)}
+#bell-shell stop:last-child,#bell-tongue stop:last-child{stop-color:color-mix(in srgb,var(--theme-primary) 65%,#141019)}
+#bell-cavity stop{stop-color:color-mix(in srgb,var(--theme-secondary) 40%,#17131d)}
+#notice .notice-icon{background:var(--accent);color:var(--accent-ink)}
