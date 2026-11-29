@@ -660,7 +660,7 @@ async function loadAppointments() {
   }
 }
 function liquidCalendar(entries){const today=appointmentDayKey(Date.now());if(!calendarCursor){const [year,month]=today.split('-').map(Number);calendarCursor={year,month};calendarSelected=today;}const {year,month}=calendarCursor,firstDay=new Date(Date.UTC(year,month-1,1)).getUTCDay(),days=new Date(Date.UTC(year,month,0)).getUTCDate(),monthDate=new Date(Date.UTC(year,month-1,15)),title=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),hijriTitle=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),events=new Map();for(const item of entries){const key=appointmentDayKey(item.due_at);if(!events.has(key))events.set(key,[]);events.get(key).push(item);}const selectedEvents=events.get(calendarSelected)||[],selectedLabel=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(calendarSelected+'T12:00:00Z'));return `<section class="liquid-calendar"><div class="calendar-glow one"></div><div class="calendar-glow two"></div><header class="calendar-head"><div><small>${hijriTitle}</small><h2>${title}</h2></div><nav aria-label="التنقل بين الأشهر"><button type="button" data-action="calendarMove" data-value="-1" aria-label="الشهر السابق">${icon('chevron-right')}</button><button type="button" data-action="calendarToday">اليوم</button><button type="button" data-action="calendarMove" data-value="1" aria-label="الشهر التالي">${icon('chevron-left')}</button></nav></header><div class="calendar-weekdays">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map(day=>`<span>${day.slice(0,2)}</span>`).join('')}</div><div class="calendar-grid">${'<i></i>'.repeat(firstDay)}${Array.from({length:days},(_,index)=>{const day=index+1,key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,count=events.get(key)?.length||0;return `<button type="button" data-action="calendarSelect" data-value="${key}" class="${key===today?'is-today ':''}${key===calendarSelected?'is-selected ':''}${count?'has-events':''}" aria-label="${day}${count?'، '+count+' مواعيد':''}"><span>${day}</span>${count?`<b>${count>3?'3+':count}</b>`:''}</button>`;}).join('')}</div><div class="calendar-agenda"><div class="agenda-head"><div><small>اليوم المحدد</small><strong>${selectedLabel}</strong></div><span>${num(selectedEvents.length)} موعد</span></div>${selectedEvents.length?`<div class="agenda-chips">${selectedEvents.map(item=>`<button type="button" data-action="confirmDeleteAppointment" data-value="${item.id}"><time>${new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Riyadh'}).format(new Date(Number(item.due_at)))}</time><strong>${esc(item.title)}</strong></button>`).join('')}</div>`:'<p class="agenda-empty">يوم هادئ — لا توجد مواعيد.</p>'}</div></section>`;}
-const completionStyles = {check:'صح',ring:'حلقة',fill:'تعبئة',switch:'مفتاح',classic:'كلاسيكي',star:'نجمة',flag:'راية'};
+const completionStyles = {check:'صح',ring:'حلقة',fill:'تعبئة',switch:'مفتاح',classic:'كلاسيكي',star:'نجمة'};
 const completionStyleKey = () => 'methaq.completion-style.'+(user?.id ?? guestId);
 function completionStyle() {
   try {
@@ -671,7 +671,7 @@ function completionStyle() {
 }
 let completionStyleOverride;
 function completionMark(style,done) {
-  const symbol = style==='star' ? 'star' : style==='flag' ? 'flag' : style==='check' && done ? 'check' : '';
+  const symbol = style==='star' ? 'star' : style==='check' && done ? 'check' : '';
   return `<span aria-hidden="true" class="completion-mark" data-style="${style}" data-done="${Boolean(done)}">${symbol?icon(symbol):''}</span>`;
 }
 function completionGallery() {
@@ -679,7 +679,8 @@ function completionGallery() {
   return `<section class="panel completion-settings"><h2>رمز إنجاز الموعد</h2>
     <div class="completion-gallery" role="group" aria-label="شكل رمز الإنجاز">
       ${Object.entries(completionStyles).map(([key,label])=>`<button type="button" data-action="completionStyle" data-value="${key}" aria-pressed="${key===selected}">
-        <strong>${label}</strong><span class="completion-preview"><span>${completionMark(key,false)} انتظار</span><span>${completionMark(key,true)} إنجاز</span></span>
+        <span class="completion-option-head"><strong>${label}</strong><span class="completion-selected" aria-hidden="true">${icon('check')}</span></span>
+        <span class="completion-preview"><span>${completionMark(key,false)} انتظار</span><span>${completionMark(key,true)} إنجاز</span></span>
       </button>`).join('')}
     </div></section>`;
 }
