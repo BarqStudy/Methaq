@@ -1,7 +1,8 @@
 import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties } from './catalog.js';
 import { readRoomInvite,readReferralInvite,telegramInviteUrl } from './invite.js';
-import {colleges,groups} from './university-directory.js';
+import {UNIVERSITY_GROUPS_DATA} from './university-directory.js?v=2';
 let directorySearch='';
+let directoryCategory=null;
 
 const telegramLaunch = /(?:^#|[&?])tgWebApp/.test(location.hash) || new URLSearchParams(location.search).has('tgWebAppStartParam')
   || sessionStorage.getItem('__telegram__initParams');
@@ -1482,9 +1483,22 @@ document.addEventListener('click',event=>{
     chosen=+value; render(true);
   } else if(action==='headerBack'){
     if(room?.phase==='active')return;
+    if(tab==='groups'&&(directorySearch||directoryCategory)){
+      if(directorySearch)directorySearch='';
+      else directoryCategory=null;
+      render(true);
+      return;
+    }
     tab='dashboard';
     render();
     window.scrollTo({top:0,behavior:'instant'});
+  } else if(action==='groupCategory'){
+    if(!Object.hasOwn(UNIVERSITY_GROUPS_DATA,value))return;
+    directoryCategory=value;
+    render(true);
+    window.scrollTo({top:0,behavior:'instant'});
+  } else if(action==='groupGuide'){
+    modal('دليلك للمجموعات','اختر فئة أو ابحث باسم القروب. زر الانضمام يتفعّل عند توفر رابط القروب.',button('close','إغلاق','secondary'));
   } else if(action==='dockQuick'){
     if(dialog.open)return;
     modal('إضافة سريعة','',`<div class="stack">
@@ -1806,23 +1820,36 @@ function normalizeDirectoryText(value) {
 }
 function directoryResults() {
   const query=normalizeDirectoryText(directorySearch).trim();
-  const matches=(...fields)=>query.split(/\s+/).every(word=>normalizeDirectoryText(fields.join(' ')).includes(word));
-  const empty='<p class="panel bodycopy">لا توجد نتائج.</p>';
-  return colleges.map((college,index)=>{
-    const rows=groups.filter(group=>group.college===index&&matches(group.title,college.name,group.subtitle));
-    if(!rows.length)return '';
-    return `<section class="panel directory-list"><h2>${college.name}</h2>${rows.map(group=>{
-      const link=group.url&&/^https:\/\/t\.me\/[+\w][\w/-]*$/.test(group.url);
-      return `<div class="directory-row"><span class="directory-icon">${icon(group.icon)}</span><span class="directory-copy"><strong>${esc(group.title)}</strong><small>${esc(group.subtitle)}</small></span>
-        ${link?`<a class="secondary directory-join" href="${esc(group.url)}" target="_blank" rel="noopener noreferrer">انضمام</a>`:'<small class="muted">لا يوجد رابط</small>'}</div>`;
-    }).join('')}</section>`;
-  }).join('')||empty;
-
+  const categories=Object.entries(UNIVERSITY_GROUPS_DATA);
+  if(!query&&!directoryCategory) return `<div class="group-hub">${categories.map(([key,category])=>{
+    const count=category.sections.reduce((total,section)=>total+section.entries.length,0);
+    return directoryRow(category.icon,category.title,`${count} مجموعة وقناة${category.subtitle?' · '+category.subtitle:''}`,`data-action="groupCategory" data-value="${key}" data-group-tone="${key}"`);
+  }).join('')}</div>`;
+  const words=query.split(/\s+/);
+  const lists=categories.flatMap(([key,category])=>{
+    if(!query&&key!==directoryCategory)return [];
+    return category.sections.map(section=>{
+      const rows=section.entries.filter(group=>{
+        const searchable=normalizeDirectoryText([category.title,category.subtitle,section.title,group.title,group.subtitle].join(' '));
+        return words.every(word=>searchable.includes(word));
+      });
+      if(!rows.length)return '';
+      return `<section class="panel directory-list group-list" data-group-tone="${key}"><h2>${esc(section.title||category.title)}</h2>${rows.map(group=>{
+        const link=group.url&&/^https:\/\/t\.me\/[+\w][\w/-]*$/.test(group.url);
+        return `<div class="directory-row"><span class="directory-icon">${icon(section.icon||category.icon)}</span>
+          <span class="directory-copy"><strong>${esc(group.title)}</strong><small>${esc(group.subtitle)}</small></span>
+          ${link?`<a class="secondary directory-join" href="${esc(group.url)}" target="_blank" rel="noopener noreferrer">انضمام</a>`:'<button type="button" class="secondary directory-join" disabled aria-label="رابط الانضمام غير متاح">انضمام</button>'}</div>`;
+      }).join('')}</section>`;
+    });
+  }).join('');
+  return lists||'<p class="panel bodycopy">لا توجد نتائج.</p>';
 }
 function directoryPage() {
-  return `<div class="inner directory-page">${heading('قروبات الجامعة')}
-    <label class="liquid-glass directory-search">${icon('search')}<input type="search" id="directory-search" aria-label="بحث الدليل" placeholder="بحث عن كلية أو تخصص…" value="${esc(directorySearch)}"></label>
-    <div id="directory-results" aria-live="polite">${directoryResults()}</div></div>`;
+  const title=UNIVERSITY_GROUPS_DATA[directoryCategory]?.title||'قروبات الجامعة';
+  return `<div class="inner directory-page" dir="rtl">${heading(title)}
+    <label class="liquid-glass directory-search">${icon('search')}<input type="search" id="directory-search" aria-label="بحث في جميع القروبات" placeholder="بحث عن قروب، كلية، أو مسار…" value="${esc(directorySearch)}"></label>
+    <div id="directory-results" aria-live="polite">${directoryResults()}</div>
+    ${button('groupGuide','دليلك للمجموعات 🏔️','secondary wide group-guide','info')}</div>`;
 }
 page.addEventListener('input',event=>{
   if(event.target.id!=='directory-search')return;

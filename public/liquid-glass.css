@@ -300,3 +300,21 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
 }
 .directory-search input{min-width:0;width:100%;min-height:44px;background:none;border:0;color:var(--text);font-size:14px}
 @media(prefers-reduced-motion:reduce){.directory-row:active,.directory-join:active{scale:none}}
+.group-hub{display:grid;gap:10px;margin-block:14px}
+[data-group-tone=subgroups]{--group-tone:#d18b63}
+[data-group-tone=colleges]{--group-tone:#579fbd}
+[data-group-tone=tracks]{--group-tone:#40aa81}
+.group-hub .directory-row{
+  min-height:76px;border-radius:24px;border:1px solid var(--liquid-edge);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--group-tone) 18%,transparent),transparent 78%),var(--liquid-material);
+  box-shadow:inset 0 1px 1px var(--liquid-rim),var(--liquid-shadow);
+  backdrop-filter:var(--liquid-frost);
+}
+[data-group-tone] .directory-icon{background:color-mix(in srgb,var(--group-tone) 22%,var(--surface));color:var(--text)}
+.group-list .directory-join{white-space:nowrap;min-height:44px}
+.group-guide{margin-block:14px;border-radius:999px}
+@media(prefers-reduced-motion:no-preference){
+  .group-hub .directory-row,.group-list .directory-join{transition:scale .3s cubic-bezier(.32,.72,0,1)}
+  .group-list{animation:group-enter .38s cubic-bezier(.32,.72,0,1)}
+}
+@keyframes group-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
