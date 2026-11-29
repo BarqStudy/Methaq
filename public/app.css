@@ -1444,6 +1444,20 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .text-note p{white-space:pre-wrap;overflow-wrap:anywhere}
 .notes-collection{padding:16px}
 .notes-collection h2{font-size:17px;margin-bottom:9px}
+.notes-progress{display:grid;gap:10px}
+.notes-progress progress{width:100%;height:12px;accent-color:var(--accent)}
+.notes-collection-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.notes-options{position:relative;z-index:2}
+.notes-options summary{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);cursor:pointer;list-style:none}
+.notes-options summary::-webkit-details-marker{display:none}
+.notes-options-menu{position:absolute;inset-inline-end:0;min-width:175px;padding:5px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:var(--glass-depth)}
+.notes-options-menu button{width:100%;justify-content:flex-start}
+.note-check-row{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:8px}
+.note-check{display:grid;place-items:center;width:44px;height:44px;border:0;background:none;color:var(--accent)}
+.note-check::before{content:"";grid-area:1/1;width:22px;height:22px;border:1px solid var(--muted);border-radius:7px}
+.note-check i{grid-area:1/1;width:15px;height:15px}
+.note-check[aria-pressed=true]::before{border-color:var(--accent);background:var(--accent-soft)}
+.note-check[aria-pressed=true]+div>p{color:var(--muted);text-decoration:line-through}
 .notes-collection .text-note{border:0;border-top:1px solid var(--line);border-radius:0;padding:13px 0;background:none;box-shadow:none}
 .note-date-row{display:flex;align-items:center;gap:8px;text-align:start}
 .note-date-row output{margin-inline-start:auto;color:var(--muted);font-size:13px}

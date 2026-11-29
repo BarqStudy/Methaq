@@ -64,6 +64,7 @@ await db.exec(`
 try{await db.exec('ALTER TABLE players ADD COLUMN tour_seen INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE referrals ADD COLUMN created_at BIGINT NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE appointments ADD COLUMN notified INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
+try{await db.exec('ALTER TABLE text_notes ADD COLUMN done INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 for (const column of ['snoozed_until','started_at']) {
   try { await db.exec('ALTER TABLE appointments ADD COLUMN '+column+' BIGINT'); }
   catch(error) { if(!/duplicate|already exists/i.test(error.message)) throw error; }
@@ -326,7 +327,12 @@ io.use(async(socket,next) => {
 io.on('connection', async(socket) => {
   const user = socket.data.user;
   const { id } = user;
-  action('textNotesList',async()=>({notes:await db.all('SELECT id,body,note_date FROM text_notes WHERE player=? ORDER BY created_at DESC',id)}));
+  action('textNotesList',async()=>({notes:await db.all('SELECT id,body,note_date,done FROM text_notes WHERE player=? ORDER BY created_at DESC',id)}));
+  action('textNotesComplete',async({note,done})=>{
+    if(typeof done!=='boolean'||(note!==null&&typeof note!=='string'))fail('الإجراء غير صالح.');
+    if(note===null)await run('UPDATE text_notes SET done=? WHERE player=?',Number(done),id);
+    else await run('UPDATE text_notes SET done=? WHERE player=? AND id=?',Number(done),id,note);
+  });
   action('textNoteSave',async({body,date})=>{
     if(typeof body!=='string'||!body.trim()||body.length>4000) fail('اكتب ملاحظة من 1 إلى 4000 حرف.');
     if(date && (typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)) fail('اختر تاريخًا صحيحًا.');

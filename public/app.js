@@ -1232,11 +1232,20 @@ function setupNoteDatePicker(picker,calendar) {
   initAppointmentWheels(picker);
 }
 function textNotesPage() {
-  const cards=(textNotes||[]).map(note=>`<article class="panel text-note"><p>${esc(note.body)}</p>${note.note_date?`<time datetime="${esc(note.note_date)}">${icon('calendar-days')} <bdi>${esc(note.note_date)}</bdi></time>`:''}</article>`).join('');
+  const entries=textNotes||[];
+  const complete=entries.filter(note=>note.done).length;
+  const summary=`أنجزت ${num(complete)} من أصل ${num(entries.length)}`;
+  const cards=entries.map(note=>`<article class="text-note note-check-row">
+    <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${note.done?icon('check'):''}</button>
+    <div><p>${esc(note.body)}</p>${note.note_date?`<time datetime="${esc(note.note_date)}">${icon('calendar-days')} <bdi>${esc(note.note_date)}</bdi></time>`:''}</div></article>`).join('');
   return `<div class="inner stack text-notes-page" dir="rtl">${heading('الملاحظات')}
+    ${entries.length?`<section class="panel notes-progress"><span>${summary}</span><progress aria-label="تقدّم الإنجاز" value="${complete}" max="${entries.length}"></progress></section>`:''}
     ${button('newTextNote','أضف ملاحظة','primary wide','plus')}
     ${textNotesError?button('reloadTextNotes','تعذّر التحميل · إعادة المحاولة'):''}
-    <section class="panel notes-collection"><h2>ملاحظاتي</h2>
+    <section class="panel notes-collection"><header class="notes-collection-head"><h2>ملاحظاتي</h2>
+      <details class="notes-options"><summary aria-label="خيارات الملاحظات">${icon('ellipsis')}</summary>
+      <div class="notes-options-menu">${button('newTextNote','أضف ملاحظة','plain','plus')}
+      ${entries.length?button('completeTextNotes','إنجاز الكل','plain','check')+button('resetTextNotes','التراجع عن إنجاز الكل','plain','rotate-ccw'):''}</div></details></header>
     ${cards||(!textNotesError?`<p class="bodycopy">${textNotes?'ما عندك ملاحظات بعد.':'جارٍ تحميل الملاحظات…'}</p>`:'')}</section></div>`;
 }
 dialog.addEventListener('submit',async event=>{
@@ -1399,6 +1408,18 @@ document.addEventListener('click',event=>{
     try { localStorage.setItem(completionStyleKey(),value); } catch { /* Use the selection for this session. */ }
     render(true);
     page.querySelector('[data-action="completionStyle"][aria-pressed="true"]')?.focus({preventScroll:true});
+  }
+  else if(['toggleTextNote','completeTextNotes','resetTextNotes'].includes(action)){
+    if(!socket?.connected)return toast('الاتصال غير متاح.');
+    const entry=textNotes?.find(note=>note.id===value);
+    if(action==='toggleTextNote'&&!entry)return;
+    b.disabled=true;
+    socket.timeout(7000).emitWithAck('textNotesComplete',{
+      note:entry?.id??null,done:entry?!entry.done:action==='completeTextNotes'
+    }).then(result=>{
+      if(result.error)throw new Error(result.error);
+      return loadTextNotes();
+    }).catch(()=>toast('تعذّر تحديث الملاحظات.')).finally(()=>{b.disabled=false;});
   }
   else if(action==='reloadTextNotes')loadTextNotes();
   else if(action==='newTextNote')modal('إضافة ملاحظة','',`<form id="text-note-form" class="stack">
