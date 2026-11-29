@@ -15,12 +15,13 @@
   --liquid-rim: #ffffff28;
   --liquid-shadow: 0 20px 40px -15px #0009;
 }
-:root[data-mode] body {
+:root[data-mode] {
   background: radial-gradient(ellipse at 92% 2%,color-mix(in srgb,var(--theme-primary) 25%,transparent),transparent 48%),
     radial-gradient(ellipse at 2% 62%,color-mix(in srgb,var(--theme-secondary) 23%,transparent),transparent 45%),
     var(--liquid-base);
   background-attachment: fixed;
 }
+:root[data-mode] body{background:transparent}
 :root[data-mode] :is(.liquid-glass,.panel,.top .top-inner,.student-dashboard .dashboard-hero,.dock.dock-connected .dock-links) {
   background-color:var(--liquid-material);
   border-color:var(--liquid-edge);
@@ -76,7 +77,8 @@ dialog::backdrop{backdrop-filter:blur(7px)}
 .profile-bar :is(#settings-top,#appearance-toggle){width:44px;height:44px}
 
 html{overscroll-behavior:none;overflow-x:clip}
-body{max-width:430px;min-height:100dvh;margin-inline:auto}
+body{width:100%;min-height:100dvh;margin-inline:auto}
+.ios-content{max-width:430px;margin-inline:auto}
 .ios-content{display:flow-root;transform-origin:center var(--sheet-origin,38dvh)}
 .profile-bar{position:sticky;top:max(8px,env(safe-area-inset-top),var(--tg-top,0px));z-index:4}
 .profile-bar :is(#settings-top,#appearance-toggle){
