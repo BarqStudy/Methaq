@@ -1441,3 +1441,8 @@ body{font-size:17px}
 html.mode-reveal::view-transition-old(root),
 html.mode-reveal::view-transition-new(root){animation:none;mix-blend-mode:normal}
 html.mode-reveal::view-transition-new(root){z-index:1}
+.text-note p{white-space:pre-wrap;overflow-wrap:anywhere}
+.text-note time{display:flex;align-items:center;gap:6px;margin-block-start:10px;color:var(--muted);font-size:13px}
+#text-note-form{width:100%}
+#text-note-form textarea,#text-note-form input[type=date]{width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text)}
+#text-note-form textarea{display:block;margin-top:6px;resize:vertical}

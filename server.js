@@ -56,6 +56,8 @@ await db.exec(`
   CREATE TABLE IF NOT EXISTS pending_direct_invites(recipient TEXT PRIMARY KEY,room TEXT NOT NULL,sender TEXT NOT NULL,minutes INTEGER NOT NULL,created_at BIGINT NOT NULL);
   DROP TABLE IF EXISTS study_notes;
   DROP TABLE IF EXISTS note_folders;
+  CREATE TABLE IF NOT EXISTS text_notes(id TEXT PRIMARY KEY,player TEXT NOT NULL,body TEXT NOT NULL,note_date TEXT,created_at BIGINT NOT NULL);
+  CREATE INDEX IF NOT EXISTS text_notes_player ON text_notes(player,created_at);
   CREATE TABLE IF NOT EXISTS appointments(id TEXT PRIMARY KEY,player TEXT NOT NULL,title TEXT NOT NULL,details TEXT NOT NULL DEFAULT '',due_at BIGINT NOT NULL,completed INTEGER NOT NULL DEFAULT 0,notified INTEGER NOT NULL DEFAULT 0,created_at BIGINT NOT NULL);
   CREATE INDEX IF NOT EXISTS appointments_player_due ON appointments(player,completed,due_at);
 `);
@@ -324,6 +326,14 @@ io.use(async(socket,next) => {
 io.on('connection', async(socket) => {
   const user = socket.data.user;
   const { id } = user;
+  action('textNotesList',async()=>({notes:await db.all('SELECT id,body,note_date FROM text_notes WHERE player=? ORDER BY created_at DESC',id)}));
+  action('textNoteSave',async({body,date})=>{
+    if(typeof body!=='string'||!body.trim()||body.length>4000) fail('اكتب ملاحظة من 1 إلى 4000 حرف.');
+    if(date && (typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)) fail('اختر تاريخًا صحيحًا.');
+    const entry={id:randomUUID(),body:body.trim(),note_date:date||null};
+    await run('INSERT INTO text_notes(id,player,body,note_date,created_at) VALUES(?,?,?,?,?)',entry.id,id,entry.body,entry.note_date,clock.now());
+    return {note:entry};
+  });
   action('appointmentsList',async()=>({
     appointments:await db.all(
       'SELECT id,title,details,due_at,completed,created_at,snoozed_until,started_at FROM appointments WHERE player=? ORDER BY completed,due_at',

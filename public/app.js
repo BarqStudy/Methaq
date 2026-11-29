@@ -1070,7 +1070,7 @@ function render(force=false) {
   const phase = !revisited && room?.phase;
   const key = [tab,phase,room?.id,isInvite()].join('|');
   if (force || key!==viewKey || ['active','lobby','outcome'].includes(phase)) {
-    const content = blocked ? '<div class="inner">'+heading('الحساب محظور','تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='admin'?adminPage():tab==='rooms'?roomsPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
+    const content = blocked ? '<div class="inner">'+heading('الحساب محظور','تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='admin'?adminPage():tab==='rooms'?roomsPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='notes'?textNotesPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
     if (page.dataset.content !== content) {
       const previous = document.activeElement;
       const selector = previous?.dataset.action && '[data-action="'+previous.dataset.action+'"][data-value="'+previous.dataset.value+'"]';
@@ -1210,6 +1210,42 @@ function closeAppointmentReminder(card) {
     animation.cancel();
   }).catch(()=>{});
 }
+let textNotes, textNotesError=false;
+async function loadTextNotes() {
+  try {
+    if (!socket?.connected) return;
+    const result=await socket.timeout(7000).emitWithAck('textNotesList',{});
+    if(result.error) throw new Error(result.error);
+    textNotes=result.notes;
+    textNotesError=false;
+  } catch { textNotesError=true; }
+  finally { if(tab==='notes')render(true); }
+}
+function textNotesPage() {
+  const cards=(textNotes||[]).map(note=>`<article class="panel text-note"><p>${esc(note.body)}</p>${note.note_date?`<time datetime="${esc(note.note_date)}">${icon('calendar-days')} <bdi>${esc(note.note_date)}</bdi></time>`:''}</article>`).join('');
+  return `<div class="inner stack">${heading('الملاحظات')}
+    ${button('newTextNote','أضف ملاحظة','primary wide','plus')}
+    ${textNotesError?button('reloadTextNotes','تعذّر التحميل · إعادة المحاولة'):''}
+    ${cards||(!textNotesError?`<p class="panel bodycopy">${textNotes?'ما عندك ملاحظات بعد.':'جارٍ تحميل الملاحظات…'}</p>`:'')}</div>`;
+}
+dialog.addEventListener('submit',async event=>{
+  const form=event.target;
+  if(form.id!=='text-note-form')return;
+  event.preventDefault();
+  const submit=form.querySelector('[type=submit]');
+  if(submit.disabled)return;
+  submit.disabled=true;
+  const data=new FormData(form);
+  try {
+    if(!socket?.connected)throw new Error('الاتصال غير متاح.');
+    const result=await socket.timeout(7000).emitWithAck('textNoteSave',{body:data.get('body'),date:data.get('noteDate')});
+    if(result.error)throw new Error(result.error);
+    dialog.close();
+    await loadTextNotes();
+    toast('تم حفظ الملاحظة.');
+  } catch(error){form.querySelector('[role=status]').textContent=error.message;}
+  finally{submit.disabled=false;}
+});
 function modal(title,text,buttons) {
   dialog.innerHTML = `<div class="stack"><h2>${title}</h2><p class="bodycopy">${text}</p><div class="actions">${buttons}</div></div>`;
   if (!dialog.open) dialog.showModal();
@@ -1299,6 +1335,7 @@ document.addEventListener('click',event=>{
       tab=nav.dataset.tab;
       render();
       if(tab==='appointments'&&appointmentsData===null)loadAppointments();
+      if(tab==='notes')loadTextNotes();
       window.scrollTo({top:0,behavior:'instant'});
     }
     return;
@@ -1351,6 +1388,19 @@ document.addEventListener('click',event=>{
     try { localStorage.setItem(completionStyleKey(),value); } catch { /* Use the selection for this session. */ }
     render(true);
     page.querySelector('[data-action="completionStyle"][aria-pressed="true"]')?.focus({preventScroll:true});
+  }
+  else if(action==='reloadTextNotes')loadTextNotes();
+  else if(action==='newTextNote')modal('إضافة ملاحظة','',`<form id="text-note-form" class="stack">
+    <label class="field">الملاحظة<textarea name="body" rows="5" maxlength="4000" placeholder="اكتب اللي في بالك…" required></textarea></label>
+    ${button('textNoteDate','إضافة تاريخ اختياري','secondary','calendar-days')}
+    <input name="noteDate" type="date" aria-label="تاريخ الملاحظة" hidden>
+    <p role="status" class="bodycopy"></p>
+    <div class="actions"><button type="submit" class="primary">حفظ الملاحظة</button>${button('close','إلغاء')}</div></form>`);
+  else if(action==='textNoteDate'){
+    const input=dialog.querySelector('[name=noteDate]');
+    input.hidden=false;
+    input.focus();
+    try{input.showPicker?.();}catch{/* The date field remains available. */}
   }
   else if(action==='startTour')startTour();
   else if(action==='absenceCalculator')openAbsenceCalculator();
@@ -1570,6 +1620,7 @@ function updateProfile(data) {
   }
 }
 socket.on('hello', data=>{
+  if(tab==='notes')loadTextNotes();
   if (user?.id !== data.user.id) appointmentsData = null;
   ({user,bot,shortName}=data);
   appointmentsSynced = false;
