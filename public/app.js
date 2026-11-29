@@ -34,9 +34,7 @@ const page = document.querySelector('#page');
 const dialog = document.querySelector('#dialog');
 const notice = document.querySelector('#notice');
 dialog.addEventListener('close',()=>{
-  appearanceOpen=false;
-  glassPreview=undefined;
-  applyGlass();
+  document.documentElement.style.setProperty('--glass-transparency',(profile?.appearance?.transparency ?? glassRange.defaultValue)+'%');
 });
 const launch = {startParam:tg?.initDataUnsafe?.start_param,hash:location.hash,search:location.search};
 let invite = readRoomInvite(launch);
@@ -49,7 +47,7 @@ const remainingTime=(value,now=Date.now())=>{const minutes=Math.max(0,Math.ceil(
 let room, socket, user, profile, bot, shortName, clockOffset = 0, chosen = 5, tab = invite?'rooms':'dashboard', category = 0, goal = '', pact = '', inviteDismissed = false;
 let viewKey, noticeTimeout, revisited;
 let preparingInvite = false, incomingInvite;
-let appearanceOpen = false,  expiryTimer, glassPreview, glassRequest = 0;
+let expiryTimer;
 
 let purchaseBusy = false;
 let activityDay;
@@ -190,7 +188,6 @@ function pendingInvite() {
 function showIncomingInvite(data){
   incomingInvite=data;
   if(dialog.open)dialog.close();
-  appearanceOpen=false;
   dialog.innerHTML=`<section class="direct-invite-dialog"><button type="button" class="tour-close" data-action="dismissInvite" aria-label="إغلاق">×</button><div class="invite-avatar">${icon('user-round-plus')}</div><small>دعوة تركيز مباشرة</small><h2>${esc(data.name)} يدعوك</h2><p>جلسة ثنائية لمدة <strong>${num(data.minutes)} دقيقة</strong>. يمكنك الانضمام إلى غرفة الاستعداد الآن.</p><div class="direct-invite-actions"><button type="button" class="primary" data-action="acceptInvite">${icon('log-in')} انضم الآن</button><button type="button" class="plain" data-action="dismissInvite">ليس الآن</button></div></section>`;
   openBottomSheet(dialog);
   vibe();
@@ -406,14 +403,13 @@ function storeSectionIntro(group){
     0:['shield','الحماية والوقت','أدوات عملية تُستخدم عند الحاجة: تحمي سلسلتك، تعالج انسحابًا سابقًا، أو تمنحك استراحة داخل الجلسة. كل استخدام يستهلك قطعة من مخزونك.','منتجات قابلة للاستهلاك'],
     2:['badge-check','الألقاب والشارات','تظهر بجانب اسمك وتمنح حسابك هوية مميزة. المشتريات العادية صالحة 3 أيام، والمشتركون يستخدمون العناصر المشمولة طوال مدة العضوية.','يُفعّل لقب أو إطار واحد'],
     3:['gift','التفاعلات','هدايا وإشارات ترسلها لشريكك أثناء جلسة التركيز. كل إرسال يستهلك قطعة واحدة، ويمكن شراء أكثر من قطعة مسبقًا.','تُستخدم داخل الجلسة'],
-    4:['palette','الثيمات والتخصصات','تغيّر زخارف وهوية المنصة كاملة حسب تخصصك، وتعمل بشكل مستقل عن لون المنصة والوضع الليلي أو النهاري.','يُفعّل ثيم واحد فقط']
+    4:['palette','الثيمات والتخصصات','تغيّر زخارف وهوية المنصة كاملة حسب تخصصك في الوضع الليلي والنهاري.','يُفعّل ثيم واحد فقط']
   }[group];
   if(!info)return '';
   return `<section class="section-explainer"><span class="section-explainer-icon">${icon(info[0])}</span><div><h2>${info[1]}</h2><p>${info[2]}</p><small>${icon('circle-check')} ${info[3]}</small></div></section>`;
 }
 function store() {
   return `<div class="inner store-page">${heading('متجر ميثاق','استخدم نقاطك لتخصيص تجربتك.')}${pointsWallet()}
-  <section class="panel store-theme-entry"><span class="tile-icon">${icon('palette')}</span><div><h2>المظهر والثيمات</h2><p class="bodycopy">الوضع ${profile?.appearance?.mode==='dark'?'الليلي':'النهاري'} · ${palettes[profile?.appearance?.palette || 'emerald'].label}، وثيمات تخصصية كاملة.</p></div>${button('appearanceMenu','تخصيص المظهر','secondary','sliders-horizontal')}</section>
   <div class="filters">${sections.map((label,i)=>button('filter',label,sectionGroups[i]===category?'selected':'','',sectionGroups[i])).join('')}</div>
   ${storeSectionIntro(category)}
   ${shopItems(category)}</div>`;
@@ -701,7 +697,7 @@ async function openNoteViewer(noteId){const selected=notesData?.notes.find(note=
 async function pdfImage(data){const image=new Image();image.src=data;await image.decode();const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0);return {data:canvas.toDataURL('image/jpeg',.86),width:canvas.width,height:canvas.height};}
 async function prepareSubjectPdf(subject){try{await Promise.all((notesData?.notes||[]).filter(note=>note.subject===subject).map(fetchNoteImage));return subjectPdf(subject);}catch{return toast('تعذّر تحميل صور ملف PDF.');}}
 async function subjectPdf(subject){const entries=(notesData?.notes||[]).filter(note=>note.subject===subject).sort((a,b)=>a.created_at-b.created_at);if(!entries.length)return toast('لا توجد صور لهذه المادة.');const PDF=window.jspdf?.jsPDF;if(!PDF)return toast('تعذّر تشغيل عارض PDF.');const preview=window.open('','_blank');try{const pdf=new PDF({unit:'mm',format:'a4',compress:true});for(let index=0;index<entries.length;index++){if(index)pdf.addPage();const image=await pdfImage(entries[index].image_data);const ratio=Math.min(190/image.width,277/image.height);const width=image.width*ratio,height=image.height*ratio;pdf.addImage(image.data,'JPEG',(210-width)/2,(297-height)/2,width,height,undefined,'FAST');}const url=pdf.output('bloburl');if(preview)preview.location.href=url;else pdf.save(subject+'.pdf');setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(error){preview?.close();toast('تعذّر إنشاء ملف PDF.');}}
-function settingsPage(){const cards=Object.entries(specialties).map(([key,[label,symbol,first,second]])=>{const selected=profile?.equipped?.decoration===key;return `<button type="button" class="theme-gallery-card specialty-choice" data-action="equip" data-value="${key}" aria-pressed="${selected}" style="--theme-a:${first};--theme-b:${second}"><span class="theme-status"></span><span class="theme-mini specialty-mini">${icon(symbol)}</span><strong>${label}</strong></button>`;}).join('');return `<div class="inner settings-page">${heading('الإعدادات','المظهر وثيمات تخصصك في مكان واحد.')}<section class="panel appearance-overview"><div><h2>المظهر والألوان</h2><p class="bodycopy">${profile?.appearance?.mode==='dark'?'ليلي':'نهاري'} · ${palettes[profile?.appearance?.palette||'emerald'].label}</p></div>${button('appearanceMenu','تخصيص المظهر','secondary','sliders-horizontal')}</section><section class="panel gallery-section"><div class="gallery-title"><h2>ثيمات التخصصات</h2><small>اختر هوية تناسب تخصصك</small></div><div class="theme-gallery-grid specialty-gallery">${cards}</div></section>${completionGallery()}<section class="panel appearance-overview settings-share"><h2>شارك ميثاق</h2><button class="share-morph" type="button" data-action="copyPlatform" aria-label="نسخ رابط ميثاق"><span class="share-morph-icon" aria-hidden="true">${icon('copy')}${icon('check')}</span><span class="share-morph-label" aria-hidden="true"><span>نسخ الرابط</span><span>تم النسخ</span></span></button></section></div>`;}
+function settingsPage(){const cards=Object.entries(specialties).map(([key,[label,symbol,first,second]])=>{const selected=profile?.equipped?.decoration===key;return `<button type="button" class="theme-gallery-card specialty-choice" data-action="equip" data-value="${key}" aria-pressed="${selected}" style="--theme-a:${first};--theme-b:${second}"><span class="theme-status"></span><span class="theme-mini specialty-mini">${icon(symbol)}</span><strong>${label}</strong></button>`;}).join('');return `<div class="inner settings-page">${heading('الإعدادات','ثيمات التخصص وإعدادات ميثاق.')}<div data-settings-admin>${settingsAdminAccess()}</div><section class="panel gallery-section"><div class="gallery-title"><h2>ثيمات التخصصات</h2><small>اختر هوية تناسب تخصصك</small></div><div class="theme-gallery-grid specialty-gallery">${cards}</div></section>${completionGallery()}<section class="panel appearance-overview settings-share"><h2>شارك ميثاق</h2><button class="share-morph" type="button" data-action="copyPlatform" aria-label="نسخ رابط ميثاق"><span class="share-morph-icon" aria-hidden="true">${icon('copy')}${icon('check')}</span><span class="share-morph-label" aria-hidden="true"><span>نسخ الرابط</span><span>تم النسخ</span></span></button></section></div>`;}
 function shopItems(groupIndex) {
   const p = profile;
   return `<p class="bodycopy section-rule">${icon('layers')} ${[1,2,4,5].includes(groupIndex)?'في هذا القسم يُفعّل منتج واحد فقط.':'في هذا القسم يُستخدم منتج واحد في كل مرة.'}</p>
@@ -826,10 +822,6 @@ function changeAppearance(next) {
   snapAppearance();
   profile.appearance={...profile.appearance,...next};
   applyAppearance();
-  if(appearanceOpen&&dialog.open){
-    dialog.querySelectorAll('[data-action="mode"]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.value===profile.appearance.mode)));
-    dialog.querySelectorAll('[data-action="palette"]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.value===profile.appearance.palette)));
-  }
   tg?.HapticFeedback?.selectionChanged();
   clearTimeout(appearanceSaveTimer);
   appearanceSaveTimer=setTimeout(async()=>{
@@ -838,7 +830,7 @@ function changeAppearance(next) {
       if(response.error)throw new Error(response.error);
       if(request===appearanceRequest)visualUpdatePending=false;
     }catch(error){
-      if(request===appearanceRequest){visualUpdatePending=false;snapAppearance();profile.appearance=previous;applyAppearance();if(appearanceOpen&&dialog.open)openAppearance();}
+      if(request===appearanceRequest){visualUpdatePending=false;snapAppearance();profile.appearance=previous;applyAppearance();}
       toast(error.message||'تعذّر حفظ المظهر.');
     }
   },120);
@@ -863,7 +855,9 @@ async function adminRequest(event,payload={}) {
   }
 }
 
-function adminAccessDetails() {
+function settingsAdminAccess() {
+  if (profile?.admin) return button('openAdmin','لوحة التحكم','secondary wide','shield');
+  if (!profile?.adminAccess || profile.adminAccess==='different-account') return '';
   const status = {
     enabled:'صلاحية الإدارة مفعّلة لهذا الحساب.',
     missing:'الخادم الحالي لم يستلم إعداد الإدارة. تحقق من نشر متغير ADMIN_TELEGRAM_IDS على خدمة Methaq.',
@@ -880,43 +874,6 @@ function adminAccessDetails() {
 function customFill({fill,first,second}) {
   return fill==='gradient' ? 'linear-gradient(130deg,'+first+','+second+')' : first;
 }
-function customPaletteForm(custom={fill:'gradient',first:'#94e8cc',second:'#9db9ff'}) {
-  return `<form id="custom-palette-form" class="appearance-card custom-palette">
-    <h3>ألواني المخصصة</h3>
-    <label>نوع التعبئة <select name="fill"><option value="solid" ${custom.fill==='solid'?'selected':''}>لون ثابت</option>
-      <option value="gradient" ${custom.fill==='gradient'?'selected':''}>تدرّج</option></select></label>
-    <div class="actions"><label>اللون الأول <input name="first" type="color" value="${esc(custom.first)}"></label>
-      <label id="custom-second" ${custom.fill==='solid'?'hidden':''}>اللون الثاني <input name="second" type="color" value="${esc(custom.second)}"></label></div>
-    <div id="color-preview" class="custom-preview" style="background:${customFill(custom)}"></div>
-    <button class="primary">${icon('palette')} احفظ الألوان</button>
-  </form>`;
-}
-function readCustomForm(form) {
-  const data = new FormData(form);
-  return {fill:data.get('fill'),first:data.get('first'),second:data.get('second')};
-}
-dialog.addEventListener('input',event=>{
-  const form = event.target.closest('#custom-palette-form');
-  if (!form) return;
-  const custom = readCustomForm(form);
-  form.querySelector('#custom-second').hidden = custom.fill!=='gradient';
-  form.querySelector('#color-preview').style.background = customFill(custom);
-});
-dialog.addEventListener('submit',async event=>{
-  if (event.target.id!=='custom-palette-form') return;
-  event.preventDefault();
-  const custom=readCustomForm(event.target);
-  const previous={...profile.appearance};
-  visualUpdatePending=true;
-  profile.appearance={...profile.appearance,palette:'custom',custom};
-  applyAppearance();
-  try{
-    const response=await socket.timeout(5000).emitWithAck('customPalette',custom);
-    if(response.error)throw new Error(response.error);
-    visualUpdatePending=false;
-    toast('تم حفظ ألوانك.');
-  }catch(error){visualUpdatePending=false;profile.appearance=previous;applyAppearance();toast(error.message||'تعذّر حفظ الألوان.');}
-});
 dialog.addEventListener('scroll',event=>{
   const wheel=event.target;
   if (wheel.matches?.('[data-wheel]')) selectWheel(wheel,Math.round(wheel.scrollTop/36));
@@ -947,7 +904,6 @@ async function toggleEquip(item) {
   const previous={...profile.equipped};
   profile.equipped={...profile.equipped,[slot]:profile.equipped[slot]===item?null:item};
   if(category===2&&profile.equipped[slot])delete profile.equipped[slot==='title'?'frame':'title'];
-  if(category===4&&appearanceOpen&&dialog.open)dialog.querySelectorAll('.specialty-choice').forEach(card=>card.setAttribute('aria-pressed',String(card.dataset.value===profile.equipped.decoration)));
   visualUpdatePending=true;
   applyAppearance();render(true);tg?.HapticFeedback?.selectionChanged();
   try{
@@ -957,67 +913,15 @@ async function toggleEquip(item) {
   }catch(error){visualUpdatePending=false;profile.equipped=previous;applyAppearance();render(true);toast(error.message||'تعذّر تفعيل الثيم.');}
 }
 
-function openAppearance() {
-  if (dialog.open && !appearanceOpen && !dialog.querySelector('.settings-sheet')) return;
-  appearanceOpen = true;
-  const appearance = profile?.appearance || defaultAppearance;
-  const modes={light:['أبيض','sun','#f5f5f2','#ffffff'],dark:['داكن','moon','#111316','#292d33']};
-  dialog.innerHTML = `<div class="stack appearance-gallery"><div class="appearance-head"><div><small>تخصيص المنصة</small><h2>المظهر</h2></div>${button('close','إغلاق','plain','x')}</div>
-    <section class="appearance-card gallery-section"><h3>وضع العرض</h3><div class="theme-gallery-grid">${Object.entries(modes).map(([mode,[label,symbol,base,layer]])=>
-      `<button type="button" class="theme-gallery-card mode-choice" data-action="mode" data-value="${mode}" aria-pressed="${mode===appearance.mode}" style="--theme-a:${base};--theme-b:${layer}"><span class="theme-status"></span><span class="theme-mini">${icon(symbol)}</span><strong>${label}</strong></button>`).join('')}</div></section>
-    <section class="appearance-card gallery-section"><h3>ألوان المنصة</h3><div class="theme-gallery-grid">${Object.entries(palettes).filter(([key])=>key!=='custom' || profile?.appearance?.custom).map(([key,palette])=>{
-
-      const selected=appearance.palette===key;
-      const fill=key==='custom'?customFill(appearance.custom):palette.swatch;
-      return `<button type="button" class="theme-gallery-card palette-choice" data-action="palette" data-value="${key}" aria-pressed="${selected}" style="--theme-fill:${fill}"><span class="theme-status"></span><span class="theme-mini palette-mini"></span><strong>${palette.label}</strong></button>`;
-    }).join('')}</div></section>
-    ${customPaletteForm(appearance.custom)}
-    <section class="appearance-card glass-settings">
-      <label for="glass-range">${icon('droplets')} شفافية الزجاج <output id="glass-value" for="glass-range">${num(appearance.transparency)}٪</output></label>
-      <input id="glass-range" type="range" min="${glassRange.min}" max="${glassRange.max}" value="${appearance.transparency}" >
-
-    </section>
-    ${button('resetAppearance','استعادة المظهر الافتراضي','secondary','rotate-ccw')}
-    ${button('startTour','إعادة الجولة التعريفية','plain','map')}
-    ${button('previewReminder','معاينة تنبيه الموعد','secondary','bell-ring')}
-    ${adminAccessDetails()}</div>`;
-  if (!dialog.open) openBottomSheet(dialog);
-}
-
-function applyGlass() {
-  const transparency = glassPreview ?? profile?.appearance?.transparency ?? glassRange.defaultValue;
-  document.documentElement.style.setProperty('--glass-transparency',transparency+'%');
-}
-dialog.addEventListener('input',event=>{
-  if (event.target.id!=='glass-range') return;
-  glassPreview = event.target.valueAsNumber;
-  dialog.querySelector('#glass-value').value = num(glassPreview)+'٪';
-  applyGlass();
-});
-dialog.addEventListener('change',async event=>{
-  if (event.target.id!=='glass-range') return;
-  const range = event.target;
-  const {mode,palette} = profile.appearance;
-  const request = ++glassRequest;
-  try {
-    const response = await socket.timeout(5000).emitWithAck('appearance',{mode,palette,transparency:range.valueAsNumber});
-    if (response.error) throw new Error(response.error);
-  } catch (error) {
-    toast(error.message || 'تعذّر حفظ الشفافية.');
-  } finally {
-    if (request === glassRequest && glassPreview === range.valueAsNumber) {
-      glassPreview = undefined;
-      applyGlass();
-      range.value = profile.appearance.transparency;
-      const output = dialog.querySelector('#glass-value');
-      if (output) output.value = num(profile.appearance.transparency)+'٪';
-    }
-  }
-});
-
 function applyAppearance() {
-  applyGlass();
+  document.documentElement.style.setProperty('--glass-transparency',(profile?.appearance?.transparency ?? glassRange.defaultValue)+'%');
   const {mode,palette} = profile?.appearance || defaultAppearance;
+  dialog.querySelectorAll('.settings-mode [data-action="mode"]').forEach(button=>{
+    button.setAttribute('aria-pressed',String(button.dataset.value===mode));
+  });
+  dialog.querySelectorAll('.settings-sheet .specialty-choice').forEach(button=>{
+    button.setAttribute('aria-pressed',String(button.dataset.value===profile?.equipped?.decoration));
+  });
   document.documentElement.dataset.mode = mode;
   document.documentElement.dataset.palette = palette;
   const specialty = profile?.equipped?.decoration;
@@ -1071,10 +975,6 @@ function render(force=false) {
   applyAppearance();
   const back=document.querySelector('#header-back');
   back.inert=tab==='dashboard'||room?.phase==='active';
-  const settings=dialog.querySelector('.settings-sheet');
-  if(settings) settings.querySelectorAll('.specialty-choice').forEach(control=>{
-    control.setAttribute('aria-pressed',String(profile?.equipped?.decoration===control.dataset.value));
-  });
   document.querySelectorAll('[data-tab]').forEach(b => {
     if (room?.phase==='active' && b.dataset.tab!=='home') b.setAttribute('aria-disabled','true');
     else b.removeAttribute('aria-disabled');
@@ -1159,7 +1059,7 @@ function showAppointmentReminder() {
   if (!item) return;
   openAppointmentReminder(item);
 }
-function openAppointmentReminder(item = {id:'',title:'موعد تجريبي',details:'جرّب شكل تنبيه الموعد.'}) {
+function openAppointmentReminder(item) {
   dialog.innerHTML = `<section class="appointment-reminder stack" aria-labelledby="reminder-title">
     <button type="button" class="reminder-close" data-action="reminderClose" data-value="${esc(item.id)}" aria-label="إغلاق التنبيه">×</button>
     <div class="reminder-art" aria-hidden="true">
@@ -1387,7 +1287,6 @@ document.addEventListener('click',event=>{
   } else if(action==='tourPrevious'){tourIndex=Math.max(0,tourIndex-1);showTourStep();}
   else if(action==='tourSkip')endTour(true);
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
-  else if(action==='previewReminder')openAppointmentReminder();
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
   else if(action==='universityTerm'){
     selectedUniversityTerm=Number(value);
@@ -1477,7 +1376,6 @@ document.addEventListener('click',event=>{
     dialog.querySelector('#note-date-label').textContent=input.value||'اختياري';
     picker.close();
   }
-  else if(action==='startTour')startTour();
   else if(action==='absenceCalculator')openAbsenceCalculator();
   else if (action==='duration') {
     chosen=+value; render(true);
@@ -1517,11 +1415,7 @@ document.addEventListener('click',event=>{
       ${button('close','إغلاق','secondary wide','x')}
     </div>`;
     openBottomSheet(dialog);
-  } else if (action==='appearanceMenu') openAppearance();
-  else if (action==='mode' && !document.documentElement.classList.contains('mode-reveal')) animateModeChange(value,b);
-  else if (action==='palette') {
-    changeAppearance({palette:value});
-  }
+  } else if (action==='mode' && !document.documentElement.classList.contains('mode-reveal')) animateModeChange(value,b);
   else if(action==='equip')toggleEquip(value);
   else if(action==='useInventory'){
     if(value==='shield'||value==='eraser')emit('protect',{item:value});
@@ -1703,7 +1597,7 @@ function updateProfile(data) {
   if (bonus>0) toast('وصلتك '+num(bonus)+' نقطة من دعوة صديق.');
   const optimistic=visualUpdatePending&&profile?{appearance:profile.appearance,equipped:profile.equipped}:null;
   if(optimistic)data={...data,...optimistic};
-  const changed = profile?.appearance?.mode !== data.appearance?.mode || profile?.appearance?.palette !== data.appearance?.palette || profile?.plan?.tier !== data.plan?.tier || profile?.adminAccess !== data.adminAccess || JSON.stringify(profile?.appearance?.custom) !== JSON.stringify(data.appearance?.custom);
+  const adminAccessChanged = profile?.admin !== data.admin || profile?.adminAccess !== data.adminAccess;
   profile = data;
   if(user?.id){
     const cached={points:data.points,pointGrants:data.pointGrants,pointExpiry:data.pointExpiry,streak:data.streak,inventory:data.inventory,equipped:data.equipped,plan:data.plan,cosmetics:data.cosmetics,appearance:data.appearance,reliability:data.reliability,completed:data.completed,minutes:data.minutes,left:data.left,tourSeen:data.tourSeen,now:data.now};
@@ -1715,15 +1609,8 @@ function updateProfile(data) {
   if(visualUpdatePending){account();applyAppearance();}
   else render(true);
   if(referralLaunch&&data.referrals?.code){const code=referralLaunch;referralLaunch=null;emit('claimReferral',{code});}
-  if (changed && appearanceOpen && dialog.open) {
-    const focus = dialog.querySelector(':focus');
-    const focused = focus?.dataset;
-    const showAdminAccess = dialog.querySelector('.admin-access')?.open;
-    openAppearance();
-    if (showAdminAccess) dialog.querySelector('.admin-access').open = true;
-    if (focus?.id==='glass-range') dialog.querySelector('#glass-range')?.focus();
-    if (focused?.action && focused?.value) dialog.querySelector('[data-action="'+focused.action+'"][data-value="'+focused.value+'"]')?.focus();
-  }
+  const adminSlot = dialog.querySelector('[data-settings-admin]');
+  if (adminAccessChanged && adminSlot) adminSlot.innerHTML = settingsAdminAccess();
 }
 socket.on('hello', data=>{
   if(tab==='notes')loadTextNotes();
