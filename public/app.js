@@ -279,7 +279,7 @@ function chapterStudyCard() {
         <strong>${finished?'أنهيت كل الشابترات!':'تقدّم المذاكرة'}</strong>
         <span class="bodycopy">أنجزت ${num(completed)} من ${num(total)}</span>
       </div>
-      <progress max="${total}" value="${completed}" aria-label="تقدّم مذاكرة الشابترات"></progress>
+      ${animatedProgress(completed,total,'تقدّم مذاكرة الشابترات')}
       <div class="chapter-checklist">
         ${Array.from({length:total},(_,i)=>i+1).map(chapter=>`<label class="chapter-check-row">
           <span>الشابتر ${num(chapter)}</span>
@@ -762,6 +762,51 @@ function refreshCompletionGallery() {
     control.setAttribute('aria-pressed',String(control.dataset.value===selectedCompletionStyle()));
   });
 }
+const progressStyles = {
+  spark:['لمعة','sparkles'],
+  wave:['موجة','waves'],
+  rocket:['صاروخ','rocket'],
+  orbit:['مدار','orbit']
+};
+const progressStyleKey = () => 'methaq.progress-style.'+(user?.id ?? tg?.initDataUnsafe?.user?.id ?? guestId);
+let progressStyleOverride;
+function selectedProgressStyle() {
+  const key=progressStyleKey();
+  if (progressStyleOverride?.key===key) return progressStyleOverride.value;
+  try {
+    const saved=localStorage.getItem(key);
+    if (Object.hasOwn(progressStyles,saved)) return saved;
+  } catch { /* Use the default if storage is unavailable. */ }
+  return 'spark';
+}
+function applyProgressStyle() {
+  const style=selectedProgressStyle();
+  document.documentElement.dataset.progressStyle=style;
+  dialog.querySelectorAll('[data-action="progressStyle"]').forEach(control=>{
+    control.setAttribute('aria-pressed',String(control.dataset.value===style));
+  });
+}
+function animatedProgress(value,max,label,preview) {
+  const percent=max>0?Math.min(100,Math.max(0,value/max*100)):0;
+  return `<div class="animated-progress" ${preview?`data-preview="${preview}" aria-hidden="true"`:
+    `role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}"`}
+    style="--progress-value:${percent}%">
+    <span class="animated-progress-track"><span class="animated-progress-fill"></span></span>
+    <span class="animated-progress-position"><span class="animated-progress-symbol">
+      ${Object.entries(progressStyles).map(([key,[,symbol]])=>!preview||preview===key?`<span data-progress-icon="${key}">${icon(symbol)}</span>`:'').join('')}
+    </span></span>
+  </div>`;
+}
+function progressGallery() {
+  const selected=selectedProgressStyle();
+  return `<section class="panel completion-settings"><h2>شكل شريط الإنجاز</h2>
+    <div class="completion-gallery" role="group" aria-label="شكل شريط الإنجاز">
+      ${Object.entries(progressStyles).map(([key,[label]])=>`<button type="button" data-action="progressStyle" data-value="${key}" aria-pressed="${key===selected}">
+        <span class="completion-option-head"><strong>${label}</strong><span class="completion-selected" aria-hidden="true">${icon('check')}</span></span>
+        ${animatedProgress(2,3,'',key)}
+      </button>`).join('')}
+    </div></section>`;
+}
 function completionGallery() {
   const selected = selectedCompletionStyle();
   return `<section class="panel completion-settings"><h2>شكل التحديد والإنجاز</h2>
@@ -793,7 +838,7 @@ async function openNoteViewer(noteId){const selected=notesData?.notes.find(note=
 async function pdfImage(data){const image=new Image();image.src=data;await image.decode();const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0);return {data:canvas.toDataURL('image/jpeg',.86),width:canvas.width,height:canvas.height};}
 async function prepareSubjectPdf(subject){try{await Promise.all((notesData?.notes||[]).filter(note=>note.subject===subject).map(fetchNoteImage));return subjectPdf(subject);}catch{return toast('تعذّر تحميل صور ملف PDF.');}}
 async function subjectPdf(subject){const entries=(notesData?.notes||[]).filter(note=>note.subject===subject).sort((a,b)=>a.created_at-b.created_at);if(!entries.length)return toast('لا توجد صور لهذه المادة.');const PDF=window.jspdf?.jsPDF;if(!PDF)return toast('تعذّر تشغيل عارض PDF.');const preview=window.open('','_blank');try{const pdf=new PDF({unit:'mm',format:'a4',compress:true});for(let index=0;index<entries.length;index++){if(index)pdf.addPage();const image=await pdfImage(entries[index].image_data);const ratio=Math.min(190/image.width,277/image.height);const width=image.width*ratio,height=image.height*ratio;pdf.addImage(image.data,'JPEG',(210-width)/2,(297-height)/2,width,height,undefined,'FAST');}const url=pdf.output('bloburl');if(preview)preview.location.href=url;else pdf.save(subject+'.pdf');setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(error){preview?.close();toast('تعذّر إنشاء ملف PDF.');}}
-function settingsPage(){const cards=Object.entries(specialties).map(([key,[label,symbol,first,second]])=>{const selected=profile?.equipped?.decoration===key;return `<button type="button" class="theme-gallery-card specialty-choice" data-action="equip" data-value="${key}" aria-pressed="${selected}" style="--theme-a:${first};--theme-b:${second}"><span class="theme-status"></span><span class="theme-mini specialty-mini">${icon(symbol)}</span><strong>${label}</strong></button>`;}).join('');return `<div class="inner settings-page">${heading('الإعدادات','ثيمات التخصص وإعدادات ميثاق.')}<div data-settings-admin>${settingsAdminAccess()}</div><section class="panel gallery-section"><div class="gallery-title"><h2>ثيمات التخصصات</h2><small>اختر هوية تناسب تخصصك</small></div><div class="theme-gallery-grid specialty-gallery">${cards}</div></section>${completionGallery()}<section class="panel appearance-overview settings-share"><h2>شارك ميثاق</h2><button class="share-morph" type="button" data-action="copyPlatform" aria-label="نسخ رابط ميثاق"><span class="share-morph-icon" aria-hidden="true">${icon('copy')}${icon('check')}</span><span class="share-morph-label" aria-hidden="true"><span>نسخ الرابط</span><span>تم النسخ</span></span></button></section></div>`;}
+function settingsPage(){const cards=Object.entries(specialties).map(([key,[label,symbol,first,second]])=>{const selected=profile?.equipped?.decoration===key;return `<button type="button" class="theme-gallery-card specialty-choice" data-action="equip" data-value="${key}" aria-pressed="${selected}" style="--theme-a:${first};--theme-b:${second}"><span class="theme-status"></span><span class="theme-mini specialty-mini">${icon(symbol)}</span><strong>${label}</strong></button>`;}).join('');return `<div class="inner settings-page">${heading('الإعدادات','ثيمات التخصص وإعدادات ميثاق.')}<div data-settings-admin>${settingsAdminAccess()}</div><section class="panel gallery-section"><div class="gallery-title"><h2>ثيمات التخصصات</h2><small>اختر هوية تناسب تخصصك</small></div><div class="theme-gallery-grid specialty-gallery">${cards}</div></section>${completionGallery()}${progressGallery()}<section class="panel appearance-overview settings-share"><h2>شارك ميثاق</h2><button class="share-morph" type="button" data-action="copyPlatform" aria-label="نسخ رابط ميثاق"><span class="share-morph-icon" aria-hidden="true">${icon('copy')}${icon('check')}</span><span class="share-morph-label" aria-hidden="true"><span>نسخ الرابط</span><span>تم النسخ</span></span></button></section></div>`;}
 function shopItems(groupIndex) {
   const p = profile;
   return `<p class="bodycopy section-rule">${icon('layers')} ${[1,2,4,5].includes(groupIndex)?'في هذا القسم يُفعّل منتج واحد فقط.':'في هذا القسم يُستخدم منتج واحد في كل مرة.'}</p>
@@ -1293,7 +1338,7 @@ function textNotesPage() {
     <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${completionMark(selectedCompletionStyle(),note.done)}</button>
     <div><p>${esc(note.body)}</p>${note.note_date?`<time datetime="${esc(note.note_date)}">${icon('calendar-days')} <bdi>${esc(note.note_date)}</bdi></time>`:''}</div></article>`).join('');
   return `<div class="inner stack text-notes-page" dir="rtl">${heading('الملاحظات')}
-    ${entries.length?`<section class="panel notes-progress"><span>${summary}</span><progress aria-label="تقدّم الإنجاز" value="${complete}" max="${entries.length}"></progress></section>`:''}
+    ${entries.length?`<section class="panel notes-progress"><span>${summary}</span>${animatedProgress(complete,entries.length,'تقدّم الإنجاز')}</section>`:''}
     ${button('newTextNote','أضف ملاحظة','primary wide','plus')}
     ${textNotesError?button('reloadTextNotes','تعذّر التحميل · إعادة المحاولة'):''}
     <section class="panel notes-collection"><header class="notes-collection-head"><h2>ملاحظاتي</h2>
@@ -1460,6 +1505,16 @@ document.addEventListener('click',event=>{
       clearTimeout(b.copyReset);
       b.copyReset=setTimeout(()=>b.classList.remove('is-copied'),2200);
     }).catch(showLink);
+  }
+  else if(action==='progressStyle'){
+    if (!Object.hasOwn(progressStyles,value)) return;
+    const key=progressStyleKey();
+    progressStyleOverride={key,value};
+    try { localStorage.setItem(key,value); } catch { /* Keep the current session selection. */ }
+    applyProgressStyle();
+    page.querySelectorAll('[data-action="progressStyle"]').forEach(control=>{
+      control.setAttribute('aria-pressed',String(control.dataset.value===value));
+    });
   }
   else if(action==='completionStyle'){
     if (!Object.hasOwn(completionStyles,value)) return;
@@ -1786,6 +1841,7 @@ if(telegramUser){
     if (Array.isArray(cached)) appointmentsData = cached;
   } catch { /* Fetch from the server if the snapshot is unavailable. */ }
 }
+applyProgressStyle();
 render();
 socket = window.io({auth:{initData:tg?.initData,guest:guestId,name}});
 function showBan(message) {
@@ -1831,6 +1887,7 @@ socket.on('hello', data=>{
   if (user?.id !== data.user.id) appointmentsData = null;
   ({user,bot,shortName}=data);
   refreshCompletionGallery();
+  applyProgressStyle();
   appointmentsSynced = false;
   loadAppointments();
   updateProfile(data.profile);

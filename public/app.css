@@ -1461,7 +1461,6 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .notes-collection{padding:16px}
 .notes-collection h2{font-size:17px;margin-bottom:9px}
 .notes-progress{display:grid;gap:10px}
-.notes-progress progress{width:100%;height:12px;accent-color:var(--accent)}
 .notes-collection-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .notes-options{position:relative;z-index:2}
 .notes-options summary{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);cursor:pointer;list-style:none}
@@ -1485,10 +1484,6 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .chapter-study { margin-block-end: 16px; }
 .chapter-study-header { display: flex; align-items: center; gap: 12px; }
 .chapter-study-status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; font-variant-numeric: tabular-nums; }
-.chapter-study progress { display: block; inline-size: 100%; block-size: 8px; appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: var(--accent-soft); accent-color: var(--accent); }
-.chapter-study progress::-webkit-progress-bar { background: var(--accent-soft); }
-.chapter-study progress::-webkit-progress-value { border-radius: 999px; background: var(--accent); }
-.chapter-study progress::-moz-progress-bar { border-radius: 999px; background: var(--accent); }
 .chapter-checklist { display: grid; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
 .chapter-checklist > * + * { border-block-start: 1px solid var(--line); }
 .chapter-check-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 48px; padding: 8px 12px; cursor: pointer; }
@@ -1504,3 +1499,27 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .platform-checkbox input:not(:checked) ~ [data-done=true],
 .platform-checkbox input:checked ~ [data-done=false] { display: none; }
 .platform-checkbox:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+
+.animated-progress { position:relative; block-size:30px; margin-block:4px; color:var(--accent); }
+.animated-progress-track,.animated-progress-position { position:absolute; inset-inline:14px; }
+.animated-progress-track { inset-block-start:11px; block-size:8px; overflow:hidden; border-radius:999px; background:color-mix(in srgb,var(--muted) 27%,transparent); }
+.animated-progress-fill { display:block; inline-size:var(--progress-value); block-size:100%; border-radius:inherit; background:currentColor; }
+.animated-progress-position { inset-block-start:0; }
+.animated-progress-symbol { position:absolute; inset-inline-start:var(--progress-value); margin-inline-start:-13px; inline-size:26px; block-size:26px; display:grid; place-items:center; border:1px solid currentColor; border-radius:50%; background:var(--panel); }
+.animated-progress-symbol > span { display:none; place-items:center; }
+.animated-progress-symbol i { inline-size:15px; block-size:15px; }
+.animated-progress[data-preview=spark] [data-progress-icon=spark],
+:root:is([data-progress-style=spark],:not([data-progress-style])) .animated-progress:not([data-preview]) [data-progress-icon=spark] { display:grid; animation:progress-spark 1.8s ease-in-out infinite; }
+.animated-progress[data-preview=wave] [data-progress-icon=wave],
+:root[data-progress-style=wave] .animated-progress:not([data-preview]) [data-progress-icon=wave] { display:grid; animation:progress-wave 1.6s ease-in-out infinite; }
+.animated-progress[data-preview=rocket] [data-progress-icon=rocket],
+:root[data-progress-style=rocket] .animated-progress:not([data-preview]) [data-progress-icon=rocket] { display:grid; animation:progress-rocket 1.85s ease-in-out infinite; }
+.animated-progress[data-preview=orbit] [data-progress-icon=orbit],
+:root[data-progress-style=orbit] .animated-progress:not([data-preview]) [data-progress-icon=orbit] { display:grid; animation:progress-orbit 3s ease-in-out infinite; }
+@keyframes progress-spark { 50% { transform:scale(.75) rotate(-18deg); opacity:.64; } }
+@keyframes progress-wave { 25% { transform:translateY(-2px) rotate(-12deg); } 75% { transform:translateY(2px) rotate(12deg); } }
+@keyframes progress-rocket { 50% { transform:translate(2px,-2px); } }
+@keyframes progress-orbit { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) {
+  .animated-progress .animated-progress-symbol > span { animation:none !important; }
+}
