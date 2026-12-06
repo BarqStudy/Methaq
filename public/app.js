@@ -293,7 +293,6 @@ function chapterStudyCard() {
   </section>`;
 }
 
-let selectedReviewChapter;
 function availableReviewChapters() {
   if (!chapterStudy) return [];
   return chapterStudy.checked.filter(chapter=>!chapterStudy.reviews.some(item=>item.chapter===chapter)).sort((a,b)=>a-b);
@@ -302,22 +301,22 @@ function chapterReviewCard() {
   if (!chapterStudy) return '';
   const {checked,reviews}=chapterStudy;
   const available=availableReviewChapters();
-  const selected=available.includes(selectedReviewChapter)?selectedReviewChapter:null;
+  const completed=reviews.filter(item=>item.done).length;
   return `<section class="panel stack chapter-study" aria-labelledby="chapter-review-heading">
     <div class="chapter-study-header">
       <span class="tile-icon">${icon('rotate-ccw')}</span>
       <div><h2 id="chapter-review-heading" tabindex="-1">المراجعة</h2><p class="bodycopy">اختر من الشابترات اللي خلصت مذاكرتها.</p></div>
     </div>
-    ${reviews.length?`<div class="chapter-checklist">${reviews.map(({text,done},index)=>`
+    ${reviews.length?`
+      <div class="chapter-study-status" role="status"><strong>تقدّم المراجعة</strong><span class="bodycopy">راجعت ${num(completed)} من أصل ${num(reviews.length)}</span></div>
+      ${animatedProgress(completed,reviews.length,'تقدّم المراجعة')}
+      <div class="chapter-checklist">${reviews.map(({text,done},index)=>`
       <div class="chapter-review-row"><label class="chapter-check-row"><span>${esc(text)}</span>
         ${styledCheckbox(`data-review-check="${index}" ${done?'checked':''}`)}
       </label><button type="button" class="plain" data-action="removeChapterReview" data-value="${index}" aria-label="حذف من المراجعة: ${esc(text)}">${icon('x')}</button></div>`).join('')}</div>`:''}
-    ${available.length?`<form id="chapter-review-form" class="stack">
-      <button id="chapter-review-picker" type="button" class="secondary chapter-picker-trigger" data-action="openChapterReviewPicker" aria-haspopup="dialog">
-        <span>${selected?`الشابتر ${num(selected)}`:'اختر شابتر للمراجعة'}</span>${icon('chevron-down')}
-      </button>
-      <button type="submit" class="secondary wide" ${selected?'':'disabled'}>${icon('plus')} إضافة للمراجعة</button>
-    </form>`:`<p class="bodycopy">${checked.length?'كل الشابترات المكتملة أُضيفت للمراجعة.':'علّم على شابتر خلصته عشان يظهر هنا.'}</p>`}
+    ${available.length?`<button id="chapter-review-picker" type="button" class="secondary chapter-picker-trigger" data-action="openChapterReviewPicker" aria-haspopup="dialog">
+        <span>اختر شابتر للمراجعة</span>${icon('chevron-down')}
+      </button>`:`<p class="bodycopy">${checked.length?'كل الشابترات المكتملة أُضيفت للمراجعة.':'علّم على شابتر خلصته عشان يظهر هنا.'}</p>`}
   </section>`;
 }
 
@@ -1181,22 +1180,25 @@ function render(force=false) {
       const previous = document.activeElement;
       const selector = previous?.dataset.action && '[data-action="'+previous.dataset.action+'"][data-value="'+previous.dataset.value+'"]';
       const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const previousProgress=motion && key===viewKey ? page.querySelector('.animated-progress[role="progressbar"]') : null;
-      const previousFill=previousProgress?.querySelector('.animated-progress-fill');
-      const previousWidth=previousFill && getComputedStyle(previousFill).inlineSize;
+      const previousWidths=new Map();
+      if (motion && key===viewKey) {
+        page.querySelectorAll('.animated-progress[role="progressbar"]').forEach(bar=>{
+          const fill=bar.querySelector('.animated-progress-fill');
+          if (fill) previousWidths.set(bar.getAttribute('aria-label'),{variant:bar.dataset.variant,width:getComputedStyle(fill).inlineSize});
+        });
+      }
       page.innerHTML = content;
       page.dataset.content = content;
-      const nextProgress=previousProgress && page.querySelector('.animated-progress[role="progressbar"]');
-      if (nextProgress && previousProgress.dataset.variant===nextProgress.dataset.variant) {
-        const nextFill=nextProgress.querySelector('.animated-progress-fill');
-        if (nextFill && previousWidth) {
-          const nextWidth=getComputedStyle(nextFill).inlineSize;
-          if (previousWidth!==nextWidth) {
-            nextFill.animate([{inlineSize:previousWidth},{inlineSize:nextWidth}],{
-              duration:580,easing:'cubic-bezier(.22,.75,.25,1)'
-            });
-          }
-        }
+      if (previousWidths.size) {
+        page.querySelectorAll('.animated-progress[role="progressbar"]').forEach(bar=>{
+          const previous=previousWidths.get(bar.getAttribute('aria-label'));
+          const fill=bar.querySelector('.animated-progress-fill');
+          if (!fill || previous?.variant!==bar.dataset.variant) return;
+          const width=getComputedStyle(fill).inlineSize;
+          if (width!==previous.width) fill.animate([{inlineSize:previous.width},{inlineSize:width}],{
+            duration:580,easing:'cubic-bezier(.22,.75,.25,1)'
+          });
+        });
       }
       if (key!==viewKey && motion) {
         const surfaces = [...page.querySelectorAll('.inner > :is(.panel,.dashboard-hero,.heading,.stack,.liquid-calendar,.notes-collection,.academic-highlight)')].slice(0,5);
@@ -1505,8 +1507,8 @@ document.addEventListener('click',event=>{
     dialog.innerHTML=`<section class="stack chapter-picker" aria-labelledby="chapter-picker-title">
       <h2 id="chapter-picker-title">اختر شابتر للمراجعة</h2>
       <div class="chapter-checklist">${availableReviewChapters().map(chapter=>`
-        <button type="button" class="plain chapter-picker-option" data-action="selectChapterReview" data-value="${chapter}" aria-pressed="${chapter===selectedReviewChapter}">
-          <span>الشابتر ${num(chapter)}</span>${chapter===selectedReviewChapter?icon('check'):''}
+        <button type="button" class="plain chapter-picker-option" data-action="selectChapterReview" data-value="${chapter}">
+          <span>الشابتر ${num(chapter)}</span>${icon('chevron-left')}
         </button>`).join('')}</div>
       ${button('close','إلغاء','secondary wide')}
     </section>`;
@@ -1515,17 +1517,16 @@ document.addEventListener('click',event=>{
   else if(action==='selectChapterReview'){
     const chapter=Number(value);
     if (!availableReviewChapters().includes(chapter)) return;
-    selectedReviewChapter=chapter;
+    const index=chapterStudy.reviews.length;
     dialog.close();
-    render(true);
-    page.querySelector('#chapter-review-picker')?.focus({preventScroll:true});
+    updateChapterStudy({...chapterStudy,reviews:[...chapterStudy.reviews,{chapter,text:'الشابتر '+num(chapter),done:false}]},`[data-review-check="${index}"]`);
+    page.querySelector(`[data-review-check="${index}"]`)?.scrollIntoView({block:'nearest'});
   }
   else if(action==='removeChapterReview' && chapterStudy){
     updateChapterStudy({...chapterStudy,reviews:chapterStudy.reviews.filter((_,index)=>index!==Number(value))},'#chapter-review-picker');
   }
   else if(action==='newChapterStudy' && chapterStudy?.checked.length===chapterStudy?.total && chapterStudy){
     if (!chapterStudy.reviews.length || window.confirm('بدء خطة جديدة يمسح قائمة مراجعة الخطة الحالية. تبدأ خطة جديدة؟')) {
-      selectedReviewChapter=null;
       updateChapterStudy(null);
     }
   }
@@ -1850,15 +1851,6 @@ async function saveGroupLink(form) {
 }
 page.addEventListener('submit',event=>{
   const formElement = event.target;
-  if (formElement.id==='chapter-review-form') {
-    event.preventDefault();
-    const chapter=selectedReviewChapter;
-    if (availableReviewChapters().includes(chapter)) {
-      selectedReviewChapter=null;
-      updateChapterStudy({...chapterStudy,reviews:[...chapterStudy.reviews,{chapter,text:'الشابتر '+num(chapter),done:false}]},'#chapter-review-picker');
-    }
-    return;
-  }
   if (formElement.id==='chapter-study-form') {
     event.preventDefault();
     const total=formElement.elements.chapters.valueAsNumber;
