@@ -1520,7 +1520,7 @@ html.mode-reveal::view-transition-new(root){z-index:1}
   animation:progress-stripes .8s linear infinite;
 }
 .animated-progress[data-variant=stripes] .animated-progress-track { border-radius:4px; }
-.animated-progress[data-variant=squares] { display:flex; flex-wrap:wrap; gap:4px; }
+.animated-progress:is([data-variant=squares],[data-variant=beads],[data-variant=steps]) { display:flex; flex-wrap:wrap; gap:4px; }
 .progress-square { flex:none; inline-size:12px; block-size:12px; border-radius:2px; background:var(--progress-track); }
 .progress-square[data-filled=true] { background:currentColor; animation:progress-square-in .25s cubic-bezier(.22,1,.36,1) both; }
 @keyframes progress-flow { to { background-position-x:24px; } }
@@ -1542,3 +1542,24 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .chapter-picker .chapter-picker-option { border-radius:0; margin:0; padding-inline:14px; }
 .chapter-picker .chapter-picker-option[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); }
 .chapter-picker .chapter-picker-option:focus-visible { outline-offset:-3px; }
+
+.animated-progress[data-variant=beads] .progress-square { border-radius:50%; }
+.animated-progress[data-variant=steps] { align-items:end; }
+.animated-progress[data-variant=steps] .progress-square { inline-size:9px; block-size:var(--step-height); }
+.animated-progress[data-variant=glow] .animated-progress-fill,
+.animated-progress[data-variant=weave] .animated-progress-fill { position:relative; overflow:hidden; }
+.animated-progress[data-variant=glow] .animated-progress-fill::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(105deg,transparent 25%,#fff6 50%,transparent 75%);
+  background-size:200% 100%; animation:progress-glow 2.4s ease-in-out infinite;
+}
+.animated-progress[data-variant=weave] .animated-progress-fill::after {
+  content:""; position:absolute; inset:0;
+  background:
+    repeating-linear-gradient(45deg,transparent 0 5px,#fff3 5px 7px),
+    repeating-linear-gradient(-45deg,transparent 0 5px,#0002 5px 7px);
+}
+@keyframes progress-glow { from { background-position:100% 0; } to { background-position:-100% 0; } }
+@media (prefers-reduced-motion:reduce) {
+  .animated-progress[data-variant=glow] .animated-progress-fill::after { animation:none; }
+}

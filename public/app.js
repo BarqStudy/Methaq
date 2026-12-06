@@ -766,7 +766,7 @@ function refreshCompletionGallery() {
     control.setAttribute('aria-pressed',String(control.dataset.value===selectedCompletionStyle()));
   });
 }
-const progressStyles = {solid:'متصل', wave:'موجة', squares:'مربعات', stripes:'شرائط'};
+const progressStyles = {solid:'متصل', wave:'موجة', squares:'مربعات', stripes:'شرائط', beads:'خرز', steps:'درج', glow:'وهج', weave:'نسيج'};
 const previousProgressStyles = {spark:'solid', rocket:'stripes', orbit:'squares'};
 const progressStyleKey = () => 'methaq.progress-style.'+(user?.id ?? tg?.initDataUnsafe?.user?.id ?? guestId);
 let progressStyleOverride;
@@ -792,8 +792,8 @@ function animatedProgress(value,max,label,preview) {
   return `<div class="animated-progress" data-variant="${variant}" ${preview?'aria-hidden="true"':
     `role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}"`}
     style="--progress-value:${percent}%">
-    ${variant==='squares'
-      ? Array.from({length:max},(_,step)=>`<span class="progress-square" aria-hidden="true" data-filled="${step<value}"></span>`).join('')
+    ${['squares','beads','steps'].includes(variant)
+      ? Array.from({length:max},(_,step)=>`<span class="progress-square" aria-hidden="true" data-filled="${step<value}" style="--step-height:${7+(step%4)*3}px"></span>`).join('')
       : '<span class="animated-progress-track"><span class="animated-progress-fill"></span></span>'}
   </div>`;
 }
