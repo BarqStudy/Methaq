@@ -1405,7 +1405,7 @@ body{font-size:17px}
 .completion-mark[data-style=ring]{border-radius:50%}
 .completion-mark[data-style=ring][data-done=true]::after{content:"";width:11px;height:11px;border-radius:50%;background:var(--accent)}
 .completion-mark[data-style=classic]{border-radius:1px;width:14px;height:14px;margin:3.5px}
-.completion-mark[data-style=switch]{width:28px;border-radius:999px;justify-items:start;padding-inline:3px}
+.completion-mark[data-style=switch]{width:23px;height:14px;border-radius:999px;justify-items:start;padding-inline:1px}
 .completion-mark[data-style=switch]::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--muted)}
 .completion-mark[data-style=switch][data-done=true]::after{justify-self:end;background:var(--accent)}
 .completion-mark[data-style=star]{border-color:transparent}
