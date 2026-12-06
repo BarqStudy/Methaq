@@ -1500,26 +1500,28 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .platform-checkbox input:checked ~ [data-done=false] { display: none; }
 .platform-checkbox:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 
-.animated-progress { position:relative; block-size:30px; margin-block:4px; color:var(--accent); }
-.animated-progress-track,.animated-progress-position { position:absolute; inset-inline:14px; }
-.animated-progress-track { inset-block-start:11px; block-size:8px; overflow:hidden; border-radius:999px; background:color-mix(in srgb,var(--muted) 27%,transparent); }
+
+.animated-progress { margin-block:8px; color:var(--accent); --progress-track:color-mix(in srgb,var(--muted) 25%,transparent); }
+.animated-progress-track { display:block; block-size:12px; overflow:hidden; border-radius:999px; background:var(--progress-track); }
 .animated-progress-fill { display:block; inline-size:var(--progress-value); block-size:100%; border-radius:inherit; background:currentColor; }
-.animated-progress-position { inset-block-start:0; }
-.animated-progress-symbol { position:absolute; inset-inline-start:var(--progress-value); margin-inline-start:-13px; inline-size:26px; block-size:26px; display:grid; place-items:center; border:1px solid currentColor; border-radius:50%; background:var(--panel); }
-.animated-progress-symbol > span { display:none; place-items:center; }
-.animated-progress-symbol i { inline-size:15px; block-size:15px; }
-.animated-progress[data-preview=spark] [data-progress-icon=spark],
-:root:is([data-progress-style=spark],:not([data-progress-style])) .animated-progress:not([data-preview]) [data-progress-icon=spark] { display:grid; animation:progress-spark 1.8s ease-in-out infinite; }
-.animated-progress[data-preview=wave] [data-progress-icon=wave],
-:root[data-progress-style=wave] .animated-progress:not([data-preview]) [data-progress-icon=wave] { display:grid; animation:progress-wave 1.6s ease-in-out infinite; }
-.animated-progress[data-preview=rocket] [data-progress-icon=rocket],
-:root[data-progress-style=rocket] .animated-progress:not([data-preview]) [data-progress-icon=rocket] { display:grid; animation:progress-rocket 1.85s ease-in-out infinite; }
-.animated-progress[data-preview=orbit] [data-progress-icon=orbit],
-:root[data-progress-style=orbit] .animated-progress:not([data-preview]) [data-progress-icon=orbit] { display:grid; animation:progress-orbit 3s ease-in-out infinite; }
-@keyframes progress-spark { 50% { transform:scale(.75) rotate(-18deg); opacity:.64; } }
-@keyframes progress-wave { 25% { transform:translateY(-2px) rotate(-12deg); } 75% { transform:translateY(2px) rotate(12deg); } }
-@keyframes progress-rocket { 50% { transform:translate(2px,-2px); } }
-@keyframes progress-orbit { to { transform:rotate(360deg); } }
+.animated-progress[data-variant=wave] .animated-progress-track { block-size:16px; }
+.animated-progress[data-variant=wave] .animated-progress-fill {
+  background: radial-gradient(ellipse 12px 9px at 12px 100%,currentColor 96%,transparent) 0 0 / 24px 100% repeat-x,
+    linear-gradient(transparent 58%,currentColor 58%);
+  animation:progress-flow 1.1s linear infinite;
+}
+.animated-progress[data-variant=stripes] .animated-progress-fill {
+  background:repeating-linear-gradient(135deg,currentColor 0 7px,color-mix(in srgb,currentColor 54%,var(--panel)) 7px 12px);
+  background-size:17px 100%;
+  animation:progress-stripes .8s linear infinite;
+}
+.animated-progress[data-variant=stripes] .animated-progress-track { border-radius:4px; }
+.animated-progress[data-variant=squares] { display:flex; flex-wrap:wrap; gap:4px; }
+.progress-square { flex:none; inline-size:12px; block-size:12px; border-radius:2px; background:var(--progress-track); }
+.progress-square[data-filled=true] { background:currentColor; animation:progress-square-in .25s cubic-bezier(.22,1,.36,1) both; }
+@keyframes progress-flow { to { background-position-x:24px; } }
+@keyframes progress-stripes { to { background-position-x:17px; } }
+@keyframes progress-square-in { from { opacity:.5; transform:scale(.78); } }
 @media (prefers-reduced-motion:reduce) {
-  .animated-progress .animated-progress-symbol > span { animation:none !important; }
+  .animated-progress .animated-progress-fill,.animated-progress .progress-square { animation:none; }
 }

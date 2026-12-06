@@ -762,12 +762,8 @@ function refreshCompletionGallery() {
     control.setAttribute('aria-pressed',String(control.dataset.value===selectedCompletionStyle()));
   });
 }
-const progressStyles = {
-  spark:['لمعة','sparkles'],
-  wave:['موجة','waves'],
-  rocket:['صاروخ','rocket'],
-  orbit:['مدار','orbit']
-};
+const progressStyles = {wave:'موجة', squares:'مربعات', solid:'متصل', stripes:'شرائط'};
+const previousProgressStyles = {spark:'solid', rocket:'stripes', orbit:'squares'};
 const progressStyleKey = () => 'methaq.progress-style.'+(user?.id ?? tg?.initDataUnsafe?.user?.id ?? guestId);
 let progressStyleOverride;
 function selectedProgressStyle() {
@@ -776,34 +772,34 @@ function selectedProgressStyle() {
   try {
     const saved=localStorage.getItem(key);
     if (Object.hasOwn(progressStyles,saved)) return saved;
+    if (Object.hasOwn(previousProgressStyles,saved)) return previousProgressStyles[saved];
   } catch { /* Use the default if storage is unavailable. */ }
-  return 'spark';
+  return 'solid';
 }
 function applyProgressStyle() {
   const style=selectedProgressStyle();
-  document.documentElement.dataset.progressStyle=style;
   dialog.querySelectorAll('[data-action="progressStyle"]').forEach(control=>{
     control.setAttribute('aria-pressed',String(control.dataset.value===style));
   });
 }
 function animatedProgress(value,max,label,preview) {
+  const variant=preview ?? selectedProgressStyle();
   const percent=max>0?Math.min(100,Math.max(0,value/max*100)):0;
-  return `<div class="animated-progress" ${preview?`data-preview="${preview}" aria-hidden="true"`:
+  return `<div class="animated-progress" data-variant="${variant}" ${preview?'aria-hidden="true"':
     `role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}"`}
     style="--progress-value:${percent}%">
-    <span class="animated-progress-track"><span class="animated-progress-fill"></span></span>
-    <span class="animated-progress-position"><span class="animated-progress-symbol">
-      ${Object.entries(progressStyles).map(([key,[,symbol]])=>!preview||preview===key?`<span data-progress-icon="${key}">${icon(symbol)}</span>`:'').join('')}
-    </span></span>
+    ${variant==='squares'
+      ? Array.from({length:max},(_,step)=>`<span class="progress-square" aria-hidden="true" data-filled="${step<value}"></span>`).join('')
+      : '<span class="animated-progress-track"><span class="animated-progress-fill"></span></span>'}
   </div>`;
 }
 function progressGallery() {
   const selected=selectedProgressStyle();
   return `<section class="panel completion-settings"><h2>شكل شريط الإنجاز</h2>
     <div class="completion-gallery" role="group" aria-label="شكل شريط الإنجاز">
-      ${Object.entries(progressStyles).map(([key,[label]])=>`<button type="button" data-action="progressStyle" data-value="${key}" aria-pressed="${key===selected}">
+      ${Object.entries(progressStyles).map(([key,label])=>`<button type="button" data-action="progressStyle" data-value="${key}" aria-pressed="${key===selected}">
         <span class="completion-option-head"><strong>${label}</strong><span class="completion-selected" aria-hidden="true">${icon('check')}</span></span>
-        ${animatedProgress(2,3,'',key)}
+        ${animatedProgress(4,6,'',key)}
       </button>`).join('')}
     </div></section>`;
 }
@@ -1512,6 +1508,7 @@ document.addEventListener('click',event=>{
     progressStyleOverride={key,value};
     try { localStorage.setItem(key,value); } catch { /* Keep the current session selection. */ }
     applyProgressStyle();
+    render(true);
     page.querySelectorAll('[data-action="progressStyle"]').forEach(control=>{
       control.setAttribute('aria-pressed',String(control.dataset.value===value));
     });
@@ -1841,7 +1838,6 @@ if(telegramUser){
     if (Array.isArray(cached)) appointmentsData = cached;
   } catch { /* Fetch from the server if the snapshot is unavailable. */ }
 }
-applyProgressStyle();
 render();
 socket = window.io({auth:{initData:tg?.initData,guest:guestId,name}});
 function showBan(message) {
