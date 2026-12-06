@@ -962,12 +962,22 @@ function adminPage() {
     </div></div>`;
 }
 
-let appearanceSnapFrame;
+let appearanceSnapFrame = 0;
 function snapAppearance(){
   const root=document.documentElement;
   const request=++appearanceSnapFrame;
   root.classList.add('appearance-snap');
   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(request===appearanceSnapFrame)root.classList.remove('appearance-snap');}));
+}
+function animateAppearanceSurfaces() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const surfaces=[document.querySelector('.ios-content'),dialog.open && dialog.querySelector('.settings-sheet')];
+  for (const surface of surfaces) {
+    surface?.animate?.(
+      [{opacity:.72,filter:'brightness(.94)'},{opacity:1,filter:'brightness(1)'}],
+      {duration:360,easing:'cubic-bezier(.22,1,.36,1)'}
+    );
+  }
 }
 function animateModeChange(mode, control) {
   const root = document.documentElement;
@@ -975,9 +985,9 @@ function animateModeChange(mode, control) {
     changeAppearance({mode});
     return;
   }
-  if (!document.startViewTransition) {
+  if (!document.startViewTransition || dialog.open || matchMedia('(pointer: coarse)').matches) {
     changeAppearance({mode});
-    control.animate([{scale:'.9'},{scale:'1'}],{duration:220,easing:'ease-out'});
+    animateAppearanceSurfaces();
     return;
   }
   const rect = control.getBoundingClientRect();
@@ -1085,7 +1095,9 @@ async function toggleEquip(item) {
   profile.equipped={...profile.equipped,[slot]:profile.equipped[slot]===item?null:item};
   if(category===2&&profile.equipped[slot])delete profile.equipped[slot==='title'?'frame':'title'];
   visualUpdatePending=true;
-  applyAppearance();render(true);tg?.HapticFeedback?.selectionChanged();
+  applyAppearance();render(true);
+  if (category===4) animateAppearanceSurfaces();
+  tg?.HapticFeedback?.selectionChanged();
   try{
     const response=await socket.timeout(5000).emitWithAck('equip',{item});
     if(response.error)throw new Error(response.error);
@@ -2039,7 +2051,11 @@ function openBottomSheet(sheet) {
     sheet.removeEventListener('click',backdropClick);
     if(!sheet.open)sheet.style.translate='';
   },{once:true});
-  if (!sheet.open) sheet.showModal();
+  if (!sheet.open) {
+    // Flush the closed state so mobile WebKit sees [open] as a fresh animation.
+    sheet.getBoundingClientRect();
+    sheet.showModal();
+  }
 }
 function closeBottomSheet(sheet) {
   const reminder=sheet.querySelector('[data-action="reminderClose"]');
