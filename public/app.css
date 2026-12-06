@@ -1476,3 +1476,12 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .chapter-study progress::-webkit-progress-bar { background: var(--accent-soft); }
 .chapter-study progress::-webkit-progress-value { border-radius: 999px; background: var(--accent); }
 .chapter-study progress::-moz-progress-bar { border-radius: 999px; background: var(--accent); }
+.chapter-checklist { display: grid; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.chapter-checklist > * + * { border-block-start: 1px solid var(--line); }
+.chapter-check-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 48px; padding: 8px 12px; cursor: pointer; }
+.chapter-check-row span { overflow-wrap: anywhere; }
+.chapter-check-row input[type=checkbox] { inline-size: 21px; block-size: 21px; margin: 0; flex: none; accent-color: var(--accent); }
+.chapter-check-row:has(input:checked) { background: var(--accent-soft); }
+.chapter-review-row { display: flex; align-items: stretch; }
+.chapter-review-row .chapter-check-row { flex: 1; min-inline-size: 0; }
+.chapter-review-row > button { flex: none; min-inline-size: 44px; }
