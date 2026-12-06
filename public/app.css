@@ -1529,3 +1529,12 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .shell-icon-defs { position:absolute; overflow:hidden; pointer-events:none; }
 .shell-icon { display:inline-block; flex:none; width:20px; height:20px; vertical-align:middle; }
 .shell-icon svg { display:block; width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+.chapter-picker-trigger,.chapter-picker-option {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; min-block-size:48px; text-align:start;
+}
+.chapter-picker-trigger { border-radius:16px; }
+.chapter-picker .chapter-checklist { max-block-size: min(48dvh,360px); overflow:auto; background:var(--surface); }
+.chapter-picker .chapter-picker-option { border-radius:0; margin:0; padding-inline:14px; }
+.chapter-picker .chapter-picker-option[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); }
+.chapter-picker .chapter-picker-option:focus-visible { outline-offset:-3px; }

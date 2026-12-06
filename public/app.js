@@ -293,10 +293,16 @@ function chapterStudyCard() {
   </section>`;
 }
 
+let selectedReviewChapter;
+function availableReviewChapters() {
+  if (!chapterStudy) return [];
+  return chapterStudy.checked.filter(chapter=>!chapterStudy.reviews.some(item=>item.chapter===chapter)).sort((a,b)=>a-b);
+}
 function chapterReviewCard() {
   if (!chapterStudy) return '';
   const {checked,reviews}=chapterStudy;
-  const available=checked.filter(chapter=>!reviews.some(item=>item.chapter===chapter)).sort((a,b)=>a-b);
+  const available=availableReviewChapters();
+  const selected=available.includes(selectedReviewChapter)?selectedReviewChapter:null;
   return `<section class="panel stack chapter-study" aria-labelledby="chapter-review-heading">
     <div class="chapter-study-header">
       <span class="tile-icon">${icon('rotate-ccw')}</span>
@@ -307,11 +313,10 @@ function chapterReviewCard() {
         ${styledCheckbox(`data-review-check="${index}" ${done?'checked':''}`)}
       </label><button type="button" class="plain" data-action="removeChapterReview" data-value="${index}" aria-label="حذف من المراجعة: ${esc(text)}">${icon('x')}</button></div>`).join('')}</div>`:''}
     ${available.length?`<form id="chapter-review-form" class="stack">
-      <label class="field">الشابتر<select name="review" required>
-        <option value="">اختر شابتر للمراجعة</option>
-        ${available.map(chapter=>`<option value="${chapter}">الشابتر ${num(chapter)}</option>`).join('')}
-      </select></label>
-      <button type="submit" class="secondary wide">${icon('plus')} إضافة للمراجعة</button>
+      <button id="chapter-review-picker" type="button" class="secondary chapter-picker-trigger" data-action="openChapterReviewPicker" aria-haspopup="dialog">
+        <span>${selected?`الشابتر ${num(selected)}`:'اختر شابتر للمراجعة'}</span>${icon('chevron-down')}
+      </button>
+      <button type="submit" class="secondary wide" ${selected?'':'disabled'}>${icon('plus')} إضافة للمراجعة</button>
     </form>`:`<p class="bodycopy">${checked.length?'كل الشابترات المكتملة أُضيفت للمراجعة.':'علّم على شابتر خلصته عشان يظهر هنا.'}</p>`}
   </section>`;
 }
@@ -1461,11 +1466,34 @@ document.addEventListener('click',event=>{
     if(tourIndex>=tourSteps.length-1)endTour(true);else{tourIndex++;showTourStep();}
   } else if(action==='tourPrevious'){tourIndex=Math.max(0,tourIndex-1);showTourStep();}
   else if(action==='tourSkip')endTour(true);
+  else if(action==='openChapterReviewPicker'){
+    if (dialog.open) return;
+    dialog.innerHTML=`<section class="stack chapter-picker" aria-labelledby="chapter-picker-title">
+      <h2 id="chapter-picker-title">اختر شابتر للمراجعة</h2>
+      <div class="chapter-checklist">${availableReviewChapters().map(chapter=>`
+        <button type="button" class="plain chapter-picker-option" data-action="selectChapterReview" data-value="${chapter}" aria-pressed="${chapter===selectedReviewChapter}">
+          <span>الشابتر ${num(chapter)}</span>${chapter===selectedReviewChapter?icon('check'):''}
+        </button>`).join('')}</div>
+      ${button('close','إلغاء','secondary wide')}
+    </section>`;
+    openBottomSheet(dialog);
+  }
+  else if(action==='selectChapterReview'){
+    const chapter=Number(value);
+    if (!availableReviewChapters().includes(chapter)) return;
+    selectedReviewChapter=chapter;
+    dialog.close();
+    render(true);
+    page.querySelector('#chapter-review-picker')?.focus({preventScroll:true});
+  }
   else if(action==='removeChapterReview' && chapterStudy){
-    updateChapterStudy({...chapterStudy,reviews:chapterStudy.reviews.filter((_,index)=>index!==Number(value))},'#chapter-review-form select');
+    updateChapterStudy({...chapterStudy,reviews:chapterStudy.reviews.filter((_,index)=>index!==Number(value))},'#chapter-review-picker');
   }
   else if(action==='newChapterStudy' && chapterStudy?.checked.length===chapterStudy?.total && chapterStudy){
-    if (!chapterStudy.reviews.length || window.confirm('بدء خطة جديدة يمسح قائمة مراجعة الخطة الحالية. تبدأ خطة جديدة؟')) updateChapterStudy(null);
+    if (!chapterStudy.reviews.length || window.confirm('بدء خطة جديدة يمسح قائمة مراجعة الخطة الحالية. تبدأ خطة جديدة؟')) {
+      selectedReviewChapter=null;
+      updateChapterStudy(null);
+    }
   }
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
@@ -1758,9 +1786,10 @@ page.addEventListener('submit',event=>{
   const formElement = event.target;
   if (formElement.id==='chapter-review-form') {
     event.preventDefault();
-    const chapter=Number(formElement.elements.review.value);
-    if (chapterStudy?.checked.includes(chapter) && !chapterStudy.reviews.some(item=>item.chapter===chapter)) {
-      updateChapterStudy({...chapterStudy,reviews:[...chapterStudy.reviews,{chapter,text:'الشابتر '+num(chapter),done:false}]},'#chapter-review-form select');
+    const chapter=selectedReviewChapter;
+    if (availableReviewChapters().includes(chapter)) {
+      selectedReviewChapter=null;
+      updateChapterStudy({...chapterStudy,reviews:[...chapterStudy.reviews,{chapter,text:'الشابتر '+num(chapter),done:false}]},'#chapter-review-picker');
     }
     return;
   }
