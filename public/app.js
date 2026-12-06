@@ -1359,8 +1359,14 @@ function textNotesPage() {
     ${textNotesError?button('reloadTextNotes','تعذّر التحميل · إعادة المحاولة'):''}
     <section class="panel notes-collection"><header class="notes-collection-head"><h2>ملاحظاتي</h2>
       <details class="notes-options"><summary aria-label="خيارات الملاحظات">${icon('ellipsis')}</summary>
-      <div class="notes-options-menu">${button('newTextNote','أضف ملاحظة','plain','plus')}
-      ${entries.length?button('completeTextNotes','إنجاز الكل','plain','check')+button('resetTextNotes','التراجع عن إنجاز الكل','plain','rotate-ccw'):''}</div></details></header>
+      <div class="notes-options-menu">
+      ${[
+        ['completeTextNotes','إنجاز الكل','check-check'],
+        ['resetTextNotes','التراجع عن الإنجاز','rotate-ccw'],
+        ['shareTextNotes','مشاركة','share-2'],
+        ['confirmDeleteTextNotes','حذف','trash-2']
+      ].map(([action,label,symbol])=>`<button type="button" class="plain ${action==='confirmDeleteTextNotes'?'notes-delete':''}" data-action="${action}" ${entries.length?'':'disabled'}>
+        ${icon(symbol)}<span>${label}</span></button>`).join('')}</div></details></header>
     ${cards||(!textNotesError?`<p class="bodycopy">${textNotes?'ما عندك ملاحظات بعد.':'جارٍ تحميل الملاحظات…'}</p>`:'')}</section></div>`;
 }
 dialog.addEventListener('submit',async event=>{
@@ -1563,10 +1569,42 @@ document.addEventListener('click',event=>{
     render(true);
     refreshCompletionGallery();
   }
+  else if(action==='shareTextNotes'){
+    const text=textNotes?.map(note=>note.note_date?`${note.body} (${note.note_date})`:note.body).join('\n\n');
+    if (!text) return;
+    b.closest('details').open=false;
+    const copy=()=>navigator.clipboard?.writeText(text).then(()=>toast('تم نسخ الملاحظات.'));
+    const showText=()=>modal('مشاركة الملاحظات','انسخ النص لمشاركته.',`
+      <textarea class="notes-share-text" aria-label="نص الملاحظات" readonly>${esc(text)}</textarea>
+      ${button('close','إغلاق','secondary wide')}`);
+    const copyOrShow=()=>{const copied=copy();if(copied) copied.catch(showText);else showText();};
+    if(navigator.share) navigator.share({title:'ملاحظاتي في ميثاق',text}).catch(error=>{
+      if(error.name!=='AbortError') copyOrShow();
+    });
+    else copyOrShow();
+  }
+  else if(action==='confirmDeleteTextNotes'){
+    if (!textNotes?.length || dialog.open) return;
+    b.closest('details').open=false;
+    modal('حذف كل الملاحظات؟','سيتم حذف جميع الملاحظات من حسابك.',`
+      ${button('close','إلغاء','secondary')}
+      ${button('deleteTextNotes','حذف الكل','danger','trash-2')}`);
+  }
+  else if(action==='deleteTextNotes'){
+    if (!socket?.connected) return toast('الاتصال غير متاح.');
+    b.disabled=true;
+    socket.timeout(7000).emitWithAck('textNotesDelete',{}).then(async result=>{
+      if (result.error) throw new Error(result.error);
+      if (b.isConnected) dialog.close();
+      await loadTextNotes();
+      toast('تم حذف الملاحظات.');
+    }).catch(()=>toast('تعذّر حذف الملاحظات.')).finally(()=>{b.disabled=false;});
+  }
   else if(['toggleTextNote','completeTextNotes','resetTextNotes'].includes(action)){
     if(!socket?.connected)return toast('الاتصال غير متاح.');
     const entry=textNotes?.find(note=>note.id===value);
     if(action==='toggleTextNote'&&!entry)return;
+    if (action!=='toggleTextNote') b.closest('details').open=false;
     b.disabled=true;
     socket.timeout(7000).emitWithAck('textNotesComplete',{
       note:entry?.id??null,done:entry?!entry.done:action==='completeTextNotes'

@@ -347,6 +347,9 @@ io.on('connection', async(socket) => {
     if(note===null)await run('UPDATE text_notes SET done=? WHERE player=?',Number(done),id);
     else await run('UPDATE text_notes SET done=? WHERE player=? AND id=?',Number(done),id,note);
   });
+  action('textNotesDelete',async()=>{
+    await run('DELETE FROM text_notes WHERE player=?',id);
+  });
   action('textNoteSave',async({body,date})=>{
     if(typeof body!=='string'||!body.trim()||body.length>4000) fail('اكتب ملاحظة من 1 إلى 4000 حرف.');
     if(date && (typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)) fail('اختر تاريخًا صحيحًا.');
