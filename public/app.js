@@ -283,7 +283,7 @@ function chapterStudyCard() {
       <div class="chapter-checklist">
         ${Array.from({length:total},(_,i)=>i+1).map(chapter=>`<label class="chapter-check-row">
           <span>الشابتر ${num(chapter)}</span>
-          <input type="checkbox" data-chapter-check="${chapter}" ${checked.includes(chapter)?'checked':''}>
+          ${styledCheckbox(`data-chapter-check="${chapter}" ${checked.includes(chapter)?'checked':''}`)}
         </label>`).join('')}
       </div>
       ${finished?button('newChapterStudy','ابدأ خطة جديدة','plain wide','plus'):''}`:`
@@ -305,7 +305,7 @@ function chapterReviewCard() {
     </div>
     ${reviews.length?`<div class="chapter-checklist">${reviews.map(({text,done},index)=>`
       <div class="chapter-review-row"><label class="chapter-check-row"><span>${esc(text)}</span>
-        <input type="checkbox" data-review-check="${index}" ${done?'checked':''}>
+        ${styledCheckbox(`data-review-check="${index}" ${done?'checked':''}`)}
       </label><button type="button" class="plain" data-action="removeChapterReview" data-value="${index}" aria-label="حذف من المراجعة: ${esc(text)}">${icon('x')}</button></div>`).join('')}</div>`:''}
     ${available.length?`<form id="chapter-review-form" class="stack">
       <label class="field">الشابتر<select name="review" required>
@@ -738,7 +738,7 @@ async function loadAppointments() {
 }
 function liquidCalendar(entries){const today=appointmentDayKey(Date.now());if(!calendarCursor){const [year,month]=today.split('-').map(Number);calendarCursor={year,month};calendarSelected=today;}const {year,month}=calendarCursor,firstDay=new Date(Date.UTC(year,month-1,1)).getUTCDay(),days=new Date(Date.UTC(year,month,0)).getUTCDate(),monthDate=new Date(Date.UTC(year,month-1,15)),title=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),hijriTitle=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),events=new Map();for(const item of entries){const key=appointmentDayKey(item.due_at);if(!events.has(key))events.set(key,[]);events.get(key).push(item);}const selectedEvents=events.get(calendarSelected)||[],selectedLabel=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(calendarSelected+'T12:00:00Z'));return `<section class="liquid-calendar"><div class="calendar-glow one"></div><div class="calendar-glow two"></div><header class="calendar-head"><div><small>${hijriTitle}</small><h2>${title}</h2></div><nav aria-label="التنقل بين الأشهر"><button type="button" data-action="calendarMove" data-value="-1" aria-label="الشهر السابق">${icon('chevron-right')}</button><button type="button" data-action="calendarToday">اليوم</button><button type="button" data-action="calendarMove" data-value="1" aria-label="الشهر التالي">${icon('chevron-left')}</button></nav></header><div class="calendar-weekdays">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map(day=>`<span>${day.slice(0,2)}</span>`).join('')}</div><div class="calendar-grid">${'<i></i>'.repeat(firstDay)}${Array.from({length:days},(_,index)=>{const day=index+1,key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,count=events.get(key)?.length||0;return `<button type="button" data-action="calendarSelect" data-value="${key}" class="${key===today?'is-today ':''}${key===calendarSelected?'is-selected ':''}${count?'has-events':''}" aria-label="${day}${count?'، '+count+' مواعيد':''}"><span>${day}</span>${count?`<b>${count>3?'3+':count}</b>`:''}</button>`;}).join('')}</div><div class="calendar-agenda"><div class="agenda-head"><div><small>اليوم المحدد</small><strong>${selectedLabel}</strong></div><span>${num(selectedEvents.length)} موعد</span></div>${selectedEvents.length?`<div class="agenda-chips">${selectedEvents.map(item=>`<button type="button" data-action="confirmDeleteAppointment" data-value="${item.id}"><time>${new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Riyadh'}).format(new Date(Number(item.due_at)))}</time><strong>${esc(item.title)}</strong></button>`).join('')}</div>`:'<p class="agenda-empty">يوم هادئ — لا توجد مواعيد.</p>'}</div></section>`;}
 const completionStyles = {check:'صح',ring:'حلقة',fill:'تعبئة',switch:'مفتاح',classic:'كلاسيكي',star:'نجمة'};
-const completionStyleKey = () => 'methaq.completion-style.'+(user?.id ?? guestId);
+const completionStyleKey = () => 'methaq.completion-style.'+(user?.id ?? tg?.initDataUnsafe?.user?.id ?? guestId);
 function completionStyle() {
   try {
     const saved = localStorage.getItem(completionStyleKey());
@@ -747,13 +747,24 @@ function completionStyle() {
   return 'check';
 }
 let completionStyleOverride;
+const selectedCompletionStyle = () => completionStyleOverride?.key===completionStyleKey() ? completionStyleOverride.value : completionStyle();
 function completionMark(style,done) {
   const symbol = style==='star' ? 'star' : style==='check' && done ? 'check' : '';
   return `<span aria-hidden="true" class="completion-mark" data-style="${style}" data-done="${Boolean(done)}">${symbol?icon(symbol):''}</span>`;
 }
+function styledCheckbox(attributes) {
+  const style=selectedCompletionStyle();
+  return `<span class="platform-checkbox"><input type="checkbox" ${attributes}>
+    ${completionMark(style,false)}${completionMark(style,true)}</span>`;
+}
+function refreshCompletionGallery() {
+  dialog.querySelectorAll('[data-action="completionStyle"]').forEach(control=>{
+    control.setAttribute('aria-pressed',String(control.dataset.value===selectedCompletionStyle()));
+  });
+}
 function completionGallery() {
-  const selected = completionStyleOverride ?? completionStyle();
-  return `<section class="panel completion-settings"><h2>رمز إنجاز الموعد</h2>
+  const selected = selectedCompletionStyle();
+  return `<section class="panel completion-settings"><h2>شكل التحديد والإنجاز</h2>
     <div class="completion-gallery" role="group" aria-label="شكل رمز الإنجاز">
       ${Object.entries(completionStyles).map(([key,label])=>`<button type="button" data-action="completionStyle" data-value="${key}" aria-pressed="${key===selected}">
         <span class="completion-option-head"><strong>${label}</strong><span class="completion-selected" aria-hidden="true">${icon('check')}</span></span>
@@ -761,7 +772,7 @@ function completionGallery() {
       </button>`).join('')}
     </div></section>`;
 }
-function appointmentsPage(){const marker=completionStyleOverride ?? completionStyle();const entries=appointmentsData||[],upcoming=entries.filter(item=>!item.completed),completed=entries.filter(item=>item.completed);const rows=list=>list.map((item,index)=>`<article data-tone="${index%4}" class="panel appointment-card ${item.completed?'is-completed':''}"><button type="button" class="appointment-check" data-action="toggleAppointment" data-value="${item.id}" aria-label="${item.completed?'إعادة الموعد':'إنجاز الموعد'}">${completionMark(marker,item.completed)}</button><div><strong>${esc(item.title)}</strong><time>${icon('calendar-clock')} ${appointmentDate(item.due_at)}</time>${item.details?`<p>${esc(item.details)}</p>`:''}</div><div class="event-countdown">${item.completed?'':countdown(Number(item.due_at))}${button('confirmDeleteAppointment','حذف','plain','trash-2',item.id)}</div></article>`).join('');return `<div class="inner appointments-page">${heading('مواعيدي','مواعيدك الشخصية والوقت المتبقي عليها.')}${liquidCalendar(entries)}<button type="button" class="primary wide add-appointment" data-action="newAppointment">${icon('calendar-plus')} أضف موعد</button>${appointmentsData===null?(appointmentsLoadFailed?`<section class="panel stack"><p>تعذّر تحميل المواعيد.</p>${button('retryAppointments','إعادة المحاولة','secondary','rotate-ccw')}</section>`:'<section class="panel" role="status">جارٍ تحميل مواعيدك…</section>'):`<section class="appointments-group"><div class="appointments-title"><h2>القادمة</h2><span>${num(upcoming.length)}</span></div><div class="appointments-list">${rows(upcoming)||'<div class="panel appointments-empty">'+icon('calendar-check')+'<p>لا توجد مواعيد قادمة.</p></div>'}</div></section>${completed.length?`<details class="completed-appointments"><summary>المواعيد المنجزة (${num(completed.length)})</summary><div class="appointments-list">${rows(completed)}</div></details>`:''}`}</div>`;}
+function appointmentsPage(){const marker=selectedCompletionStyle();const entries=appointmentsData||[],upcoming=entries.filter(item=>!item.completed),completed=entries.filter(item=>item.completed);const rows=list=>list.map((item,index)=>`<article data-tone="${index%4}" class="panel appointment-card ${item.completed?'is-completed':''}"><button type="button" class="appointment-check" aria-pressed="${Boolean(item.completed)}" data-action="toggleAppointment" data-value="${item.id}" aria-label="${item.completed?'إعادة الموعد':'إنجاز الموعد'}">${completionMark(marker,item.completed)}</button><div><strong>${esc(item.title)}</strong><time>${icon('calendar-clock')} ${appointmentDate(item.due_at)}</time>${item.details?`<p>${esc(item.details)}</p>`:''}</div><div class="event-countdown">${item.completed?'':countdown(Number(item.due_at))}${button('confirmDeleteAppointment','حذف','plain','trash-2',item.id)}</div></article>`).join('');return `<div class="inner appointments-page">${heading('مواعيدي','مواعيدك الشخصية والوقت المتبقي عليها.')}${liquidCalendar(entries)}<button type="button" class="primary wide add-appointment" data-action="newAppointment">${icon('calendar-plus')} أضف موعد</button>${appointmentsData===null?(appointmentsLoadFailed?`<section class="panel stack"><p>تعذّر تحميل المواعيد.</p>${button('retryAppointments','إعادة المحاولة','secondary','rotate-ccw')}</section>`:'<section class="panel" role="status">جارٍ تحميل مواعيدك…</section>'):`<section class="appointments-group"><div class="appointments-title"><h2>القادمة</h2><span>${num(upcoming.length)}</span></div><div class="appointments-list">${rows(upcoming)||'<div class="panel appointments-empty">'+icon('calendar-check')+'<p>لا توجد مواعيد قادمة.</p></div>'}</div></section>${completed.length?`<details class="completed-appointments"><summary>المواعيد المنجزة (${num(completed.length)})</summary><div class="appointments-list">${rows(completed)}</div></details>`:''}`}</div>`;}
 async function loadNotes(){if(notesBusy||!socket?.connected)return;notesBusy=true;try{const result=await socket.timeout(8000).emitWithAck('notesList',{});if(result.error)throw new Error(result.error);notesData={notes:result.notes||[],folders:result.folders||[]};}catch(error){toast(error.message||'تعذّر تحميل الملاحظات.');notesData={notes:[],folders:[]};}finally{notesBusy=false;if(tab==='notes')render(true);}}
 function notesPage(){
   const groups=new Map(),folderIds=new Map(),notes=notesData?.notes||[],folders=notesData?.folders||[];for(const folder of folders){if(!groups.has(folder.subject))groups.set(folder.subject,new Map());groups.get(folder.subject).set(folder.chapter,[]);folderIds.set(folder.subject+'\0'+folder.chapter,folder.id);}for(const note of notes){if(!groups.has(note.subject))groups.set(note.subject,new Map());const chapters=groups.get(note.subject);if(!chapters.has(note.chapter))chapters.set(note.chapter,[]);chapters.get(note.chapter).push(note);}
@@ -817,7 +828,7 @@ function purchasePrompt(item, quantity) {
   dialog.innerHTML = `<form id="confirm-purchase-form" class="stack purchase-warning" data-item="${item}" data-quantity="${quantity}">
     <span class="tile-icon">${icon('triangle-alert')}</span><h2>تأكيد عملية الشراء</h2>
     <p class="bodycopy">${label} × ${num(quantity)} · الإجمالي ${num(quantity*price)} نقطة</p>
-    <label class="purchase-choice"><input name="skip" type="checkbox"> اشترِ مباشرة لمدة أسبوع دون عرض هذا التنبيه</label>
+    <label class="purchase-choice">${styledCheckbox('name="skip"')} اشترِ مباشرة لمدة أسبوع دون عرض هذا التنبيه</label>
     <div class="actions"><button class="primary">تأكيد الشراء</button>${button('close','إلغاء','secondary')}</div>
   </form>`;
   if (!dialog.open) openBottomSheet(dialog);
@@ -1279,7 +1290,7 @@ function textNotesPage() {
   const complete=entries.filter(note=>note.done).length;
   const summary=`أنجزت ${num(complete)} من أصل ${num(entries.length)}`;
   const cards=entries.map(note=>`<article class="text-note note-check-row">
-    <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${note.done?icon('check'):''}</button>
+    <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${completionMark(selectedCompletionStyle(),note.done)}</button>
     <div><p>${esc(note.body)}</p>${note.note_date?`<time datetime="${esc(note.note_date)}">${icon('calendar-days')} <bdi>${esc(note.note_date)}</bdi></time>`:''}</div></article>`).join('');
   return `<div class="inner stack text-notes-page" dir="rtl">${heading('الملاحظات')}
     ${entries.length?`<section class="panel notes-progress"><span>${summary}</span><progress aria-label="تقدّم الإنجاز" value="${complete}" max="${entries.length}"></progress></section>`:''}
@@ -1452,10 +1463,10 @@ document.addEventListener('click',event=>{
   }
   else if(action==='completionStyle'){
     if (!Object.hasOwn(completionStyles,value)) return;
-    completionStyleOverride=value;
+    completionStyleOverride={key:completionStyleKey(),value};
     try { localStorage.setItem(completionStyleKey(),value); } catch { /* Use the selection for this session. */ }
     render(true);
-    page.querySelector('[data-action="completionStyle"][aria-pressed="true"]')?.focus({preventScroll:true});
+    refreshCompletionGallery();
   }
   else if(['toggleTextNote','completeTextNotes','resetTextNotes'].includes(action)){
     if(!socket?.connected)return toast('الاتصال غير متاح.');
@@ -1819,6 +1830,7 @@ socket.on('hello', data=>{
   if(tab==='notes')loadTextNotes();
   if (user?.id !== data.user.id) appointmentsData = null;
   ({user,bot,shortName}=data);
+  refreshCompletionGallery();
   appointmentsSynced = false;
   loadAppointments();
   updateProfile(data.profile);

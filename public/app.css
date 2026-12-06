@@ -559,7 +559,6 @@ body {padding-bottom:calc(88px + var(--dock-bottom))}
   background:var(--surface);
 }
 .purchase-choice {display:flex;align-items:center;gap:6px;font-size:14px}
-.purchase-choice input {accent-color:var(--accent);width:17px;height:17px}
 
 :root[data-specialty] body {
   position:relative;
@@ -1471,9 +1470,6 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .notes-options-menu button{width:100%;justify-content:flex-start}
 .note-check-row{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:8px}
 .note-check{display:grid;place-items:center;width:44px;height:44px;border:0;background:none;color:var(--accent)}
-.note-check::before{content:"";grid-area:1/1;width:22px;height:22px;border:1px solid var(--muted);border-radius:7px}
-.note-check i{grid-area:1/1;width:15px;height:15px}
-.note-check[aria-pressed=true]::before{border-color:var(--accent);background:var(--accent-soft)}
 .note-check[aria-pressed=true]+div>p{color:var(--muted);text-decoration:line-through}
 .notes-collection .text-note{border:0;border-top:1px solid var(--line);border-radius:0;padding:13px 0;background:none;box-shadow:none}
 .note-date-row{display:flex;align-items:center;gap:8px;text-align:start}
@@ -1497,8 +1493,14 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .chapter-checklist > * + * { border-block-start: 1px solid var(--line); }
 .chapter-check-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 48px; padding: 8px 12px; cursor: pointer; }
 .chapter-check-row span { overflow-wrap: anywhere; }
-.chapter-check-row input[type=checkbox] { inline-size: 21px; block-size: 21px; margin: 0; flex: none; accent-color: var(--accent); }
 .chapter-check-row:has(input:checked) { background: var(--accent-soft); }
 .chapter-review-row { display: flex; align-items: stretch; }
 .chapter-review-row .chapter-check-row { flex: 1; min-inline-size: 0; }
 .chapter-review-row > button { flex: none; min-inline-size: 44px; }
+
+.platform-checkbox { position: relative; display: inline-grid; place-items: center; flex: none; inline-size: 32px; block-size: 28px; }
+.platform-checkbox input[type=checkbox] { position: absolute; inset: 0; z-index: 1; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.platform-checkbox > .completion-mark { grid-area: 1 / 1; pointer-events: none; }
+.platform-checkbox input:not(:checked) ~ [data-done=true],
+.platform-checkbox input:checked ~ [data-done=false] { display: none; }
+.platform-checkbox:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
