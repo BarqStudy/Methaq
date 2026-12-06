@@ -248,7 +248,7 @@ try {
       ? [...new Set(saved.checked.filter(chapter=>Number.isInteger(chapter) && chapter>=1 && chapter<=saved.total))]
       : Array.from({length:Number.isInteger(saved.completed)?Math.max(0,Math.min(saved.total,saved.completed)):0},(_,i)=>i+1);
     const reviews = Array.isArray(saved.reviews)
-      ? saved.reviews.filter(item=>item && typeof item.text==='string' && typeof item.done==='boolean').slice(0,100)
+      ? saved.reviews.filter(item=>item && typeof item.text==='string' && typeof item.done==='boolean').slice(0,maxStudyChapters*2)
       : [];
     chapterStudy={total:saved.total,checked,reviews};
   }
@@ -261,7 +261,7 @@ function updateChapterStudy(next,focus='#chapter-study-heading') {
     else localStorage.removeItem(chapterStudyKey);
   } catch { toast('تعذّر حفظ التقدم على هذا الجهاز.'); }
   render(true);
-  page.querySelector(focus)?.focus({preventScroll:true});
+  (page.querySelector(focus) || page.querySelector('#chapter-review-heading'))?.focus({preventScroll:true});
 }
 
 function chapterStudyCard() {
@@ -296,20 +296,24 @@ function chapterStudyCard() {
 
 function chapterReviewCard() {
   if (!chapterStudy) return '';
-  const {reviews}=chapterStudy;
+  const {checked,reviews}=chapterStudy;
+  const available=checked.filter(chapter=>!reviews.some(item=>item.chapter===chapter)).sort((a,b)=>a-b);
   return `<section class="panel stack chapter-study" aria-labelledby="chapter-review-heading">
     <div class="chapter-study-header">
       <span class="tile-icon">${icon('rotate-ccw')}</span>
-      <div><h2 id="chapter-review-heading">المراجعة</h2><p class="bodycopy">أضف موضوعًا أو شابترًا تحتاج تراجعه.</p></div>
+      <div><h2 id="chapter-review-heading" tabindex="-1">المراجعة</h2><p class="bodycopy">اختر من الشابترات اللي خلصت مذاكرتها.</p></div>
     </div>
     ${reviews.length?`<div class="chapter-checklist">${reviews.map(({text,done},index)=>`
       <div class="chapter-review-row"><label class="chapter-check-row"><span>${esc(text)}</span>
         <input type="checkbox" data-review-check="${index}" ${done?'checked':''}>
       </label><button type="button" class="plain" data-action="removeChapterReview" data-value="${index}" aria-label="حذف من المراجعة: ${esc(text)}">${icon('x')}</button></div>`).join('')}</div>`:''}
-    ${reviews.length<100?`<form id="chapter-review-form" class="stack">
-      <label class="field">وش بتراجع؟<input name="review" maxlength="120" required placeholder="مثال: قوانين الشابتر 3"></label>
+    ${available.length?`<form id="chapter-review-form" class="stack">
+      <label class="field">الشابتر<select name="review" required>
+        <option value="">اختر شابتر للمراجعة</option>
+        ${available.map(chapter=>`<option value="${chapter}">الشابتر ${num(chapter)}</option>`).join('')}
+      </select></label>
       <button type="submit" class="secondary wide">${icon('plus')} إضافة للمراجعة</button>
-    </form>`:''}
+    </form>`:`<p class="bodycopy">${checked.length?'كل الشابترات المكتملة أُضيفت للمراجعة.':'علّم على شابتر خلصته عشان يظهر هنا.'}</p>`}
   </section>`;
 }
 
@@ -1407,7 +1411,7 @@ document.addEventListener('click',event=>{
   } else if(action==='tourPrevious'){tourIndex=Math.max(0,tourIndex-1);showTourStep();}
   else if(action==='tourSkip')endTour(true);
   else if(action==='removeChapterReview' && chapterStudy){
-    updateChapterStudy({...chapterStudy,reviews:chapterStudy.reviews.filter((_,index)=>index!==Number(value))},'#chapter-review-form input');
+    updateChapterStudy({...chapterStudy,reviews:chapterStudy.reviews.filter((_,index)=>index!==Number(value))},'#chapter-review-form select');
   }
   else if(action==='newChapterStudy' && chapterStudy?.checked.length===chapterStudy?.total && chapterStudy){
     if (!chapterStudy.reviews.length || window.confirm('بدء خطة جديدة يمسح قائمة مراجعة الخطة الحالية. تبدأ خطة جديدة؟')) updateChapterStudy(null);
@@ -1692,9 +1696,9 @@ page.addEventListener('submit',event=>{
   const formElement = event.target;
   if (formElement.id==='chapter-review-form') {
     event.preventDefault();
-    const text=formElement.elements.review.value.trim();
-    if (text && chapterStudy && chapterStudy.reviews.length<100) {
-      updateChapterStudy({...chapterStudy,reviews:[...chapterStudy.reviews,{text,done:false}]},'#chapter-review-form input');
+    const chapter=Number(formElement.elements.review.value);
+    if (chapterStudy?.checked.includes(chapter) && !chapterStudy.reviews.some(item=>item.chapter===chapter)) {
+      updateChapterStudy({...chapterStudy,reviews:[...chapterStudy.reviews,{chapter,text:'الشابتر '+num(chapter),done:false}]},'#chapter-review-form select');
     }
     return;
   }
