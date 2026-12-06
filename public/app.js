@@ -1168,9 +1168,25 @@ function render(force=false) {
     if (page.dataset.content !== content) {
       const previous = document.activeElement;
       const selector = previous?.dataset.action && '[data-action="'+previous.dataset.action+'"][data-value="'+previous.dataset.value+'"]';
+      const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const previousProgress=motion && key===viewKey ? page.querySelector('.animated-progress[role="progressbar"]') : null;
+      const previousFill=previousProgress?.querySelector('.animated-progress-fill');
+      const previousWidth=previousFill && getComputedStyle(previousFill).inlineSize;
       page.innerHTML = content;
       page.dataset.content = content;
-      if (key!==viewKey && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const nextProgress=previousProgress && page.querySelector('.animated-progress[role="progressbar"]');
+      if (nextProgress && previousProgress.dataset.variant===nextProgress.dataset.variant) {
+        const nextFill=nextProgress.querySelector('.animated-progress-fill');
+        if (nextFill && previousWidth) {
+          const nextWidth=getComputedStyle(nextFill).inlineSize;
+          if (previousWidth!==nextWidth) {
+            nextFill.animate([{inlineSize:previousWidth},{inlineSize:nextWidth}],{
+              duration:580,easing:'cubic-bezier(.22,.75,.25,1)'
+            });
+          }
+        }
+      }
+      if (key!==viewKey && motion) {
         const surfaces = [...page.querySelectorAll('.inner > :is(.panel,.dashboard-hero,.heading,.stack,.liquid-calendar,.notes-collection,.academic-highlight)')].slice(0,5);
         (surfaces.length ? surfaces : [page]).forEach((surface,index)=>{
           surface.animate(
