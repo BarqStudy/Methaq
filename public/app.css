@@ -1468,3 +1468,11 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 #text-note-form{width:100%}
 #text-note-form textarea,#text-note-form input[type=date]{width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text)}
 #text-note-form textarea{display:block;margin-top:6px;resize:vertical}
+
+.chapter-study { margin-block-end: 16px; }
+.chapter-study-header { display: flex; align-items: center; gap: 12px; }
+.chapter-study-status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; font-variant-numeric: tabular-nums; }
+.chapter-study progress { display: block; inline-size: 100%; block-size: 8px; appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: var(--accent-soft); accent-color: var(--accent); }
+.chapter-study progress::-webkit-progress-bar { background: var(--accent-soft); }
+.chapter-study progress::-webkit-progress-value { border-radius: 999px; background: var(--accent); }
+.chapter-study progress::-moz-progress-bar { border-radius: 999px; background: var(--accent); }

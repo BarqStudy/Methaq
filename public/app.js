@@ -219,7 +219,8 @@ function dashboard() {
         ${service('absenceCalculator','calculator','احسب غيابي')}
       </nav>
     </section>
-    <nav class="directory-entries" aria-label="أدلة الجامعة">
+    <nav class="directory-entries" aria-label="أقسام إضافية">
+      ${directoryRow('book-open','مذاكرة الشابترات','ذاكر على راحتك وتابع تقدمك','data-tab="chapters"')}
       ${directoryRow('users','قروبات الجامعة','','data-tab="groups"')}
     </nav>
   </div>`;
@@ -236,6 +237,54 @@ try {
   const saved = JSON.parse(localStorage.getItem('methaq.solo.' + (tg?.initDataUnsafe?.user?.id ?? guestId)));
   if (Number.isFinite(saved?.endsAt) && typeof saved.goal==='string') soloSession=saved;
 } catch { /* Leave the timer idle if storage is unavailable. */ }
+const maxStudyChapters = 100;
+const chapterStudyKey = 'methaq.chapter-study.' + (tg?.initDataUnsafe?.user?.id ?? 'local');
+const validChapterCount = count => Number.isInteger(count) && count>=1 && count<=maxStudyChapters;
+let chapterStudy;
+try {
+  const saved = JSON.parse(localStorage.getItem(chapterStudyKey));
+  if (validChapterCount(saved?.total) && Number.isInteger(saved.completed) &&
+      saved.completed>=0 && saved.completed<=saved.total) chapterStudy=saved;
+} catch { /* Start without saved progress if storage is unavailable. */ }
+
+function updateChapterStudy(next) {
+  chapterStudy=next;
+  try {
+    if (next) localStorage.setItem(chapterStudyKey,JSON.stringify(next));
+    else localStorage.removeItem(chapterStudyKey);
+  } catch { toast('تعذّر حفظ التقدم على هذا الجهاز.'); }
+  render(true);
+  page.querySelector('#chapter-study-heading')?.focus({preventScroll:true});
+}
+
+function chapterStudyCard() {
+  const {total=0,completed=0}=chapterStudy||{};
+  const finished=total>0 && completed===total;
+  return `<section class="panel stack chapter-study" aria-labelledby="chapter-study-heading">
+    <div class="chapter-study-header">
+      <span class="tile-icon">${icon('book-open')}</span>
+      <div><h2 id="chapter-study-heading" tabindex="-1">مذاكرة الشابترات</h2>
+      ${!chapterStudy?'<p class="bodycopy">حدد عدد الشابترات وذاكرها واحدًا واحدًا.</p>':''}</div>
+    </div>
+    ${chapterStudy?`
+      <div class="chapter-study-status" role="status">
+        <strong>${finished?'أنهيت كل الشابترات!':`الشابتر ${num(completed+1)} من ${num(total)}`}</strong>
+        <span class="bodycopy">أنجزت ${num(completed)} من ${num(total)}</span>
+      </div>
+      <progress max="${total}" value="${completed}" aria-label="تقدّم مذاكرة الشابترات"></progress>
+      ${finished?button('newChapterStudy','ابدأ خطة جديدة','primary wide','plus'):
+        button('completeChapter',completed+1===total?'أنهِ آخر شابتر':'تم الشابتر، التالي','primary wide','check')}
+      ${completed?button('undoChapter','تراجع عن آخر إنجاز','plain wide','undo-2'):''}`:`
+      <form id="chapter-study-form" class="stack">
+        <label class="field">عدد الشابترات<input name="chapters" type="number" inputmode="numeric" min="1" max="${maxStudyChapters}" step="1" required placeholder="مثال 5"></label>
+        <button type="submit" class="primary wide">${icon('play')} ابدأ المذاكرة</button>
+      </form>`}
+  </section>`;
+}
+
+function chaptersPage() {
+  return `<div class="inner focus-home">${chapterStudyCard()}</div>`;
+}
 function home() {
   if (soloSession) return `<div class="inner focus-home">
     ${studyTabs()}
@@ -1024,7 +1073,7 @@ function render(force=false) {
   const phase = !revisited && room?.phase;
   const key = [tab,phase,room?.id,isInvite()].join('|');
   if (force || key!==viewKey || ['active','lobby','outcome'].includes(phase)) {
-    const content = blocked ? '<div class="inner">'+heading(esc(blocked),'تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='admin'?adminPage():tab==='rooms'?roomsPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='groups'?directoryPage():tab==='notes'?textNotesPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
+    const content = blocked ? '<div class="inner">'+heading(esc(blocked),'تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='admin'?adminPage():tab==='rooms'?roomsPage():tab==='chapters'?chaptersPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='groups'?directoryPage():tab==='notes'?textNotesPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
     if (page.dataset.content !== content) {
       const previous = document.activeElement;
       const selector = previous?.dataset.action && '[data-action="'+previous.dataset.action+'"][data-value="'+previous.dataset.value+'"]';
@@ -1326,6 +1375,15 @@ document.addEventListener('click',event=>{
     if(tourIndex>=tourSteps.length-1)endTour(true);else{tourIndex++;showTourStep();}
   } else if(action==='tourPrevious'){tourIndex=Math.max(0,tourIndex-1);showTourStep();}
   else if(action==='tourSkip')endTour(true);
+  else if(action==='completeChapter' && chapterStudy && chapterStudy.completed<chapterStudy.total){
+    updateChapterStudy({...chapterStudy,completed:chapterStudy.completed+1});
+  }
+  else if(action==='undoChapter' && chapterStudy?.completed){
+    updateChapterStudy({...chapterStudy,completed:chapterStudy.completed-1});
+  }
+  else if(action==='newChapterStudy' && chapterStudy?.completed===chapterStudy?.total && chapterStudy){
+    updateChapterStudy(null);
+  }
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
   else if(action==='universityTerm'){
@@ -1594,6 +1652,12 @@ async function saveGroupLink(form) {
 }
 page.addEventListener('submit',event=>{
   const formElement = event.target;
+  if (formElement.id==='chapter-study-form') {
+    event.preventDefault();
+    const total=formElement.elements.chapters.valueAsNumber;
+    if (!chapterStudy && validChapterCount(total)) updateChapterStudy({total,completed:0});
+    return;
+  }
   if (formElement.id==='admin-group-link-form') {
     event.preventDefault();
     saveGroupLink(formElement);
