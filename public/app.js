@@ -1529,6 +1529,8 @@ async function shareInvite(button) {
   }
 }
 document.addEventListener('click',event=>{
+  const notesMenu=page.querySelector('.notes-options[open]');
+  if (notesMenu && !notesMenu.contains(event.target)) notesMenu.open=false;
   if (blocked) return;
   const nav = event.target.closest('[data-tab]');
   if (nav) {
