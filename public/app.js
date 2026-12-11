@@ -231,15 +231,67 @@ function dashboard() {
     </nav>
   </div>`;
 }
-function updateDashboardSlideControls(slides) {
+function showDashboardSlide(slides,index) {
+  slides.dataset.index=index;
+  [...slides.children].forEach((card,position)=>{
+    card.dataset.depth=(position-index+slides.childElementCount)%slides.childElementCount;
+    card.inert=position!==index;
+  });
   const controls=slides.parentElement.nextElementSibling;
-  const offset=Math.abs(slides.scrollLeft);
-  const end=slides.scrollWidth-slides.clientWidth;
-  controls.querySelector('[data-value="-1"]').disabled=offset<=1;
-  controls.querySelector('[data-value="1"]').disabled=offset>=end-1;
+  controls.querySelector('[data-value="-1"]').disabled=index===0;
+  controls.querySelector('[data-value="1"]').disabled=index===slides.childElementCount-1;
 }
-page.addEventListener('scroll',event=>{
-  if (event.target.matches?.('.dashboard-slides')) updateDashboardSlideControls(event.target);
+function moveDashboardSlide(slides,direction,dragOffset=0) {
+  const current=Number(slides.dataset.index);
+  const next=current+direction;
+  if (!slides.children[next]) return;
+  slides.querySelectorAll('.is-leaving').forEach(card=>card.classList.remove('is-leaving'));
+  const outgoing=slides.children[current];
+  outgoing.getAnimations().forEach(animation=>animation.cancel());
+  showDashboardSlide(slides,next);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  outgoing.classList.add('is-leaving');
+  outgoing.animate(
+    [{transform:`translateX(${dragOffset}px)`,opacity:1},{transform:`translateX(${direction*58}%) rotate(${direction*8}deg)`,opacity:0}],
+    {duration:320,easing:'cubic-bezier(.32,.72,0,1)'}
+  ).finished.catch(()=>{}).finally(()=>outgoing.classList.remove('is-leaving'));
+}
+let dashboardSwipe;
+let suppressDashboardClick=false;
+page.addEventListener('pointerdown',event=>{
+  suppressDashboardClick=false;
+  const card=event.target.closest('.dashboard-slide[data-depth="0"]');
+  if (!card || !event.isPrimary || event.button!==0) return;
+  dashboardSwipe={card,id:event.pointerId,x:event.clientX,y:event.clientY,offset:0};
+  card.setPointerCapture(event.pointerId);
+});
+page.addEventListener('pointermove',event=>{
+  if (dashboardSwipe?.id!==event.pointerId) return;
+  const {card,x,y}=dashboardSwipe;
+  const delta=event.clientX-x;
+  if (Math.abs(delta)<8 || Math.abs(delta)<=Math.abs(event.clientY-y)) return;
+  suppressDashboardClick=true;
+  const slides=card.parentElement;
+  const direction=Math.sign(delta);
+  if (!slides.children[Number(slides.dataset.index)+direction] || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  dashboardSwipe.offset=delta*.4;
+  card.style.transform=`translateX(${dashboardSwipe.offset}px)`;
+});
+function finishDashboardSwipe(event) {
+  if (dashboardSwipe?.id!==event.pointerId) return;
+  const {card,x,y,offset}=dashboardSwipe;
+  dashboardSwipe=null;
+  card.style.transform='';
+  const delta=event.clientX-x;
+  if (event.type==='pointerup' && Math.abs(delta)>42 && Math.abs(delta)>Math.abs(event.clientY-y)) {
+    suppressDashboardClick=true;
+    moveDashboardSlide(card.parentElement,Math.sign(delta),offset);
+  }
+}
+page.addEventListener('pointerup',finishDashboardSwipe);
+page.addEventListener('pointercancel',finishDashboardSwipe);
+page.addEventListener('click',event=>{
+  if (event.detail && suppressDashboardClick && event.target.closest('.dashboard-slides')) event.stopPropagation();
 },true);
 let soloSession;
 function saveSoloSession() {
@@ -1218,13 +1270,10 @@ function render(force=false) {
         });
       }
       const previousSlides=page.querySelector('.dashboard-slides');
-      const slideOffset=previousSlides?.scrollLeft;
+      const previousSlideIndex=Number(previousSlides?.dataset.index)||0;
       page.innerHTML = content;
       const slides=page.querySelector('.dashboard-slides');
-      if (slides) {
-        if (slideOffset && key===viewKey) slides.scrollLeft=slideOffset;
-        updateDashboardSlideControls(slides);
-      }
+      if (slides) showDashboardSlide(slides,key===viewKey?previousSlideIndex:0);
       page.dataset.content = content;
       if (previousWidths.size) {
         page.querySelectorAll('.animated-progress[role="progressbar"]').forEach(bar=>{
@@ -1554,10 +1603,7 @@ document.addEventListener('click',event=>{
   const {action,value}=b.dataset;
   if(action==='moveDashboardSlide'){
     const slides=page.querySelector('.dashboard-slides');
-    const first=slides.children[0];
-    const second=slides.children[1];
-    const distance=second.offsetLeft-first.offsetLeft;
-    slides.scrollBy({left:distance*Number(value),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    moveDashboardSlide(slides,Number(value));
   } else if(action==='tourNext'){
     if(tourIndex>=tourSteps.length-1)endTour(true);else{tourIndex++;showTourStep();}
   } else if(action==='tourPrevious'){tourIndex=Math.max(0,tourIndex-1);showTourStep();}
