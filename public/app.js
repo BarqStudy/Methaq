@@ -354,6 +354,7 @@ function chaptersPage() {
       <p class="bodycopy" id="chapter-list-help">اكتب أرقام الشابترات من 1 إلى 100. افصل بينها بفاصلة أو استخدم شرطة لتحديد نطاق.</p>
       <p class="bodycopy" role="alert" id="chapter-form-error"></p>
       <button type="submit" class="primary wide">${icon('play')} ابدأ</button>
+      <button type="submit" class="secondary wide" name="startMode" value="study-only">${icon('book-open')} ابدأ المذاكرة بدون مراجعة</button>
     </form>`:button('addChapterSubject','أضف مادة','primary wide','plus')}
     <div class="directory-entries">${chapterSubjects.map(subject=>{
       const reviewed=subject.reviews.filter(item=>item.done).length;
@@ -1907,14 +1908,17 @@ page.addEventListener('submit',event=>{
     event.preventDefault();
     const name=formElement.elements.subject.value.trim();
     const chapters=parseChapterList(formElement.elements.study.value);
-    const reviewChapters=parseChapterList(formElement.elements.review.value);
+    const studyOnly=event.submitter?.value==='study-only';
+    const reviewChapters=studyOnly?[]:parseChapterList(formElement.elements.review.value);
     const error=formElement.querySelector('#chapter-form-error');
     if (!name) {
       error.textContent='اكتب اسم المادة.';
       return;
     }
     if (!chapters || !reviewChapters || (!chapters.length && !reviewChapters.length)) {
-      error.textContent='أدخل شابترًا واحدًا على الأقل بصيغة صحيحة في المذاكرة أو المراجعة.';
+      error.textContent=studyOnly
+        ? 'أدخل شابترًا واحدًا على الأقل في خانة المذاكرة.'
+        : 'أدخل شابترًا واحدًا على الأقل بصيغة صحيحة في المذاكرة أو المراجعة.';
       return;
     }
     const reviews=reviewChapters.map(chapter=>({chapter,text:'الشابتر '+num(chapter),done:false}));
