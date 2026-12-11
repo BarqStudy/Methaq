@@ -240,56 +240,62 @@ const maxStudyChapters = 100;
 const chapterStudyKey = 'methaq.chapter-study.' + (tg?.initDataUnsafe?.user?.id ?? 'local');
 const validChapterCount = count => Number.isInteger(count) && count>=1 && count<=maxStudyChapters;
 let chapterStudy;
+let chapterSubjects=[];
+let addingChapterSubject=false;
 try {
   const saved = JSON.parse(localStorage.getItem(chapterStudyKey));
-  if (validChapterCount(saved?.total)) {
+  if (Array.isArray(saved?.subjects)) {
+    chapterSubjects=saved.subjects;
+  } else if (validChapterCount(saved?.total)) {
     const checked = Array.isArray(saved.checked)
       ? [...new Set(saved.checked.filter(chapter=>Number.isInteger(chapter) && chapter>=1 && chapter<=saved.total))]
       : Array.from({length:Number.isInteger(saved.completed)?Math.max(0,Math.min(saved.total,saved.completed)):0},(_,i)=>i+1);
     const reviews = Array.isArray(saved.reviews)
       ? saved.reviews.filter(item=>item && typeof item.text==='string' && typeof item.done==='boolean').slice(0,maxStudyChapters*2)
       : [];
-    chapterStudy={total:saved.total,checked,reviews};
+    chapterSubjects=[{
+      id:'legacy', name:'خطة المذاكرة السابقة',
+      chapters:Array.from({length:saved.total},(_,index)=>index+1),checked,reviews
+    }];
   }
 } catch { /* Start without saved progress if storage is unavailable. */ }
 
 function updateChapterStudy(next,focus='#chapter-study-heading') {
+  const index=chapterSubjects.findIndex(subject=>subject.id===next.id);
+  if (index===-1) chapterSubjects.push(next);
+  else chapterSubjects[index]=next;
   chapterStudy=next;
+  addingChapterSubject=false;
   try {
-    if (next) localStorage.setItem(chapterStudyKey,JSON.stringify(next));
-    else localStorage.removeItem(chapterStudyKey);
+    localStorage.setItem(chapterStudyKey,JSON.stringify({subjects:chapterSubjects}));
   } catch { toast('تعذّر حفظ التقدم على هذا الجهاز.'); }
   render(true);
   (page.querySelector(focus) || page.querySelector('#chapter-review-heading'))?.focus({preventScroll:true});
 }
 
 function chapterStudyCard() {
-  const {total=0,checked=[]}=chapterStudy||{};
+  const {chapters,checked}=chapterStudy;
+  const total=chapters.length;
   const completed=checked.length;
   const finished=total>0 && completed===total;
   return `<section class="panel stack chapter-study" aria-labelledby="chapter-study-heading">
     <div class="chapter-study-header">
       <span class="tile-icon">${icon('book-open')}</span>
-      <div><h2 id="chapter-study-heading" tabindex="-1">مذاكرة الشابترات</h2>
-      ${!chapterStudy?'<p class="bodycopy">حدد عدد الشابترات وذاكرها واحدًا واحدًا.</p>':''}</div>
+      <div><h2 id="chapter-study-heading" tabindex="-1">المذاكرة</h2></div>
     </div>
-    ${chapterStudy?`
+    ${total?`
       <div class="chapter-study-status" role="status">
         <strong>${finished?'أنهيت كل الشابترات!':'تقدّم المذاكرة'}</strong>
         <span class="bodycopy">أنجزت ${num(completed)} من ${num(total)}</span>
       </div>
       ${animatedProgress(completed,total,'تقدّم مذاكرة الشابترات')}
       <div class="chapter-checklist">
-        ${Array.from({length:total},(_,i)=>i+1).map(chapter=>`<label class="chapter-check-row">
+        ${chapters.map(chapter=>`<label class="chapter-check-row">
           <span>الشابتر ${num(chapter)}</span>
           ${styledCheckbox(`data-chapter-check="${chapter}" ${checked.includes(chapter)?'checked':''}`)}
         </label>`).join('')}
       </div>
-      ${finished?button('newChapterStudy','ابدأ خطة جديدة','plain wide','plus'):''}`:`
-      <form id="chapter-study-form" class="stack">
-        <label class="field">عدد الشابترات<input name="chapters" type="number" inputmode="numeric" min="1" max="${maxStudyChapters}" step="1" required placeholder="مثال 5"></label>
-        <button type="submit" class="primary wide">${icon('play')} ابدأ المذاكرة</button>
-      </form>`}
+`:'<p class="bodycopy">هذه المادة فيها شابترات للمراجعة فقط.</p>'}
   </section>`;
 }
 
@@ -320,8 +326,41 @@ function chapterReviewCard() {
   </section>`;
 }
 
+function parseChapterList(value) {
+  const normalized=value.trim().replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)%16));
+  if (!normalized) return [];
+  const chapters=new Set();
+  for (const part of normalized.split(/[,،]/)) {
+    const match=part.trim().match(/^(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?$/);
+    if (!match) return null;
+    const start=Number(match[1]);
+    const end=Number(match[2] ?? start);
+    if (!validChapterCount(start) || !validChapterCount(end) || end<start) return null;
+    for (let chapter=start;chapter<=end;chapter++) chapters.add(chapter);
+  }
+  return [...chapters].sort((a,b)=>a-b);
+}
 function chaptersPage() {
-  return `<div class="inner focus-home">${chapterStudyCard()}${chapterReviewCard()}</div>`;
+  if (chapterStudy) return `<div class="inner focus-home">
+    ${heading(esc(chapterStudy.name))}
+    ${chapterStudyCard()}${chapterReviewCard()}
+  </div>`;
+  return `<div class="inner stack focus-home">${heading('مذاكرة الشابترات')}
+    ${addingChapterSubject?`<form id="chapter-study-form" class="panel stack">
+      <h2>مادة جديدة</h2>
+      <label class="field">اسم المادة<input name="subject" maxlength="80" required></label>
+      <label class="field">شابترات المذاكرة<input name="study" aria-describedby="chapter-list-help" dir="ltr" maxlength="500" placeholder="1-5, 8"></label>
+      <label class="field">شابترات المراجعة<input name="review" aria-describedby="chapter-list-help" dir="ltr" maxlength="500" placeholder="2, 4-6"></label>
+      <p class="bodycopy" id="chapter-list-help">اكتب أرقام الشابترات من 1 إلى 100. افصل بينها بفاصلة أو استخدم شرطة لتحديد نطاق.</p>
+      <p class="bodycopy" role="alert" id="chapter-form-error"></p>
+      <button type="submit" class="primary wide">${icon('play')} ابدأ</button>
+    </form>`:button('addChapterSubject','أضف مادة','primary wide','plus')}
+    <div class="directory-entries">${chapterSubjects.map(subject=>{
+      const reviewed=subject.reviews.filter(item=>item.done).length;
+      const progress=`مذاكرة ${num(subject.checked.length)}/${num(subject.chapters.length)} · مراجعة ${num(reviewed)}/${num(subject.reviews.length)}`;
+      return directoryRow('book-open',subject.name,progress,`data-action="openChapterSubject" data-value="${subject.id}"`);
+    }).join('')}</div>
+  </div>`;
 }
 function home() {
   if (soloSession) return `<div class="inner focus-home">
@@ -1525,10 +1564,16 @@ document.addEventListener('click',event=>{
   else if(action==='removeChapterReview' && chapterStudy){
     updateChapterStudy({...chapterStudy,reviews:chapterStudy.reviews.filter((_,index)=>index!==Number(value))},'#chapter-review-picker');
   }
-  else if(action==='newChapterStudy' && chapterStudy?.checked.length===chapterStudy?.total && chapterStudy){
-    if (!chapterStudy.reviews.length || window.confirm('بدء خطة جديدة يمسح قائمة مراجعة الخطة الحالية. تبدأ خطة جديدة؟')) {
-      updateChapterStudy(null);
-    }
+  else if(action==='addChapterSubject'){
+    addingChapterSubject=true;
+    render(true);
+    page.querySelector('#chapter-study-form input')?.focus();
+  }
+  else if(action==='openChapterSubject'){
+    chapterStudy=chapterSubjects.find(subject=>subject.id===value);
+    addingChapterSubject=false;
+    render(true);
+    window.scrollTo({top:0,behavior:'instant'});
   }
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
@@ -1668,6 +1713,13 @@ document.addEventListener('click',event=>{
     chosen=+value; render(true);
   } else if(action==='headerBack'){
     if(room?.phase==='active')return;
+    if(tab==='chapters' && (chapterStudy || addingChapterSubject)){
+      chapterStudy=null;
+      addingChapterSubject=false;
+      render(true);
+      window.scrollTo({top:0,behavior:'instant'});
+      return;
+    }
     if(tab==='groups'&&(directorySearch||directoryCategory)){
       if(directorySearch)directorySearch='';
       else directoryCategory=null;
@@ -1853,8 +1905,22 @@ page.addEventListener('submit',event=>{
   const formElement = event.target;
   if (formElement.id==='chapter-study-form') {
     event.preventDefault();
-    const total=formElement.elements.chapters.valueAsNumber;
-    if (!chapterStudy && validChapterCount(total)) updateChapterStudy({total,checked:[],reviews:[]});
+    const name=formElement.elements.subject.value.trim();
+    const chapters=parseChapterList(formElement.elements.study.value);
+    const reviewChapters=parseChapterList(formElement.elements.review.value);
+    const error=formElement.querySelector('#chapter-form-error');
+    if (!name) {
+      error.textContent='اكتب اسم المادة.';
+      return;
+    }
+    if (!chapters || !reviewChapters || (!chapters.length && !reviewChapters.length)) {
+      error.textContent='أدخل شابترًا واحدًا على الأقل بصيغة صحيحة في المذاكرة أو المراجعة.';
+      return;
+    }
+    const reviews=reviewChapters.map(chapter=>({chapter,text:'الشابتر '+num(chapter),done:false}));
+    const id=Array.from(crypto.getRandomValues(new Uint32Array(4)),part=>part.toString(16).padStart(8,'0')).join('');
+    updateChapterStudy({id,name,chapters,checked:[],reviews});
+    window.scrollTo({top:0,behavior:'instant'});
     return;
   }
   if (formElement.id==='admin-group-link-form') {
