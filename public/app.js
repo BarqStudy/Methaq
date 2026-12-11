@@ -212,12 +212,14 @@ function dashboard() {
   return `<div class="inner focus-home student-dashboard">
     <div class="dashboard-intro"><h1>مساحتك الدراسية</h1><p>جامعة نجران</p></div>
     <section aria-label="خدمات طلاب جامعة نجران">
-      <nav class="dashboard-slides" aria-label="أقسام ميثاق">
-        ${service('home','timer','المذاكرة','ابدأ جلسة مذاكرة فردية أو ثنائية')}
-        ${service('university','calendar-days','تقويم الجامعة','تصفّح المواعيد الأكاديمية')}
-        ${service('appointments','calendar-clock','مواعيدي','رتّب اختباراتك وتسليماتك')}
-        ${service('absenceCalculator','calculator','احسب غيابي','احسب نسبة غيابك لكل مادة')}
-      </nav>
+      <div class="dashboard-card-stack">
+        <nav class="dashboard-slides" aria-label="أقسام ميثاق">
+          ${service('home','timer','المذاكرة','ابدأ جلسة مذاكرة فردية أو ثنائية')}
+          ${service('university','calendar-days','تقويم الجامعة','تصفّح المواعيد الأكاديمية')}
+          ${service('appointments','calendar-clock','مواعيدي','رتّب اختباراتك وتسليماتك')}
+          ${service('absenceCalculator','calculator','احسب غيابي','احسب نسبة غيابك لكل مادة')}
+        </nav>
+      </div>
       <div class="dashboard-slide-controls">
         <button type="button" class="secondary" data-action="moveDashboardSlide" data-value="-1" aria-label="البطاقة السابقة" disabled>${icon('chevron-right')}</button>
         <button type="button" class="secondary" data-action="moveDashboardSlide" data-value="1" aria-label="البطاقة التالية">${icon('chevron-left')}</button>
@@ -230,7 +232,7 @@ function dashboard() {
   </div>`;
 }
 function updateDashboardSlideControls(slides) {
-  const controls=slides.nextElementSibling;
+  const controls=slides.parentElement.nextElementSibling;
   const offset=Math.abs(slides.scrollLeft);
   const end=slides.scrollWidth-slides.clientWidth;
   controls.querySelector('[data-value="-1"]').disabled=offset<=1;

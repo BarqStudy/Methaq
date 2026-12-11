@@ -1640,3 +1640,35 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .note-icon-picker input:checked + span { color:var(--accent); border-color:var(--accent); background:var(--accent-soft); }
 .note-icon-picker input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
 #text-note-icon-form { width:100%; }
+
+.dashboard-card-stack {
+  position:relative;
+  isolation:isolate;
+  margin-block:16px 14px;
+  padding:13px 8px 15px;
+}
+.dashboard-card-stack::before,
+.dashboard-card-stack::after {
+  content:"";
+  position:absolute;
+  pointer-events:none;
+  border:1px solid var(--themed-edge);
+  border-radius:28px;
+  box-shadow:inset 0 1px 0 var(--glass-rim),0 8px 18px #0002;
+}
+.dashboard-card-stack::before {
+  z-index:-2;
+  inset:1px 22px 0;
+  transform:rotate(-3deg);
+  background:color-mix(in srgb,var(--theme-secondary) 28%,var(--panel));
+}
+.dashboard-card-stack::after {
+  z-index:-1;
+  inset:7px 14px 7px;
+  transform:rotate(2deg);
+  background:color-mix(in srgb,var(--theme-primary) 19%,var(--panel));
+}
+.dashboard-card-stack .dashboard-slides {
+  padding-block:0;
+  border-radius:28px;
+}
