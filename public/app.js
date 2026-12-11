@@ -285,7 +285,7 @@ function updateChapterStudy(next,focus='#chapter-study-heading') {
     localStorage.setItem(chapterStudyKey,JSON.stringify({subjects:chapterSubjects}));
   } catch { toast('تعذّر حفظ التقدم على هذا الجهاز.'); }
   render(true);
-  (page.querySelector(focus) || page.querySelector('#chapter-review-heading'))?.focus({preventScroll:true});
+  page.querySelector(focus)?.focus({preventScroll:true});
 }
 
 function taskProgress(completed,total,label) {
@@ -309,29 +309,7 @@ function chapterStudyCard() {
           ${styledCheckbox(`data-chapter-check="${chapter}" ${checked.includes(chapter)?'checked':''}`,'check')}
         </label>`).join('')}
       </div>
-`:'<p class="bodycopy">هذه المادة فيها شابترات للمراجعة فقط.</p>'}
-  </section>`;
-}
-
-function availableReviewChapters() {
-  if (!chapterStudy) return [];
-  return chapterStudy.checked.filter(chapter=>!chapterStudy.reviews.some(item=>item.chapter===chapter)).sort((a,b)=>a-b);
-}
-function chapterReviewCard() {
-  if (!chapterStudy) return '';
-  const {checked,reviews}=chapterStudy;
-  const available=availableReviewChapters();
-  const completed=reviews.filter(item=>item.done).length;
-  return `<section class="panel stack chapter-study" aria-labelledby="chapter-review-heading">
-    <h2 id="chapter-review-heading" tabindex="-1">المراجعة</h2>
-    ${taskProgress(completed,reviews.length,'تقدّم المراجعة')}
-    ${reviews.length?`<div class="chapter-checklist task-glass-list">${reviews.map(({text,done},index)=>`
-      <div class="chapter-review-row"><label class="chapter-check-row"><span>${esc(text)}</span>
-        ${styledCheckbox(`data-review-check="${index}" ${done?'checked':''}`,'check')}
-      </label><button type="button" class="plain" data-action="removeChapterReview" data-value="${index}" aria-label="حذف من المراجعة: ${esc(text)}">${icon('x')}</button></div>`).join('')}</div>`:''}
-    ${available.length?`<button id="chapter-review-picker" type="button" class="secondary chapter-picker-trigger" data-action="openChapterReviewPicker" aria-haspopup="dialog">
-        <span>اختر شابتر للمراجعة</span>${icon('chevron-down')}
-      </button>`:`<p class="bodycopy">${checked.length?'كل الشابترات المكتملة أُضيفت للمراجعة.':'علّم على شابتر خلصته عشان يظهر هنا.'}</p>`}
+`:'<p class="bodycopy">ما فيه شابترات مذاكرة في هذه المادة.</p>'}
   </section>`;
 }
 
@@ -355,26 +333,21 @@ function chaptersPage() {
       ${heading(esc(chapterStudy.name))}
       <button type="button" class="chapter-subject-delete" data-action="confirmDeleteChapterSubject" data-value="${esc(chapterStudy.id)}" aria-label="حذف المقرر">${icon('trash-2')}</button>
     </div>
-    ${chapterStudyCard()}${chapterStudy.studyOnly?'':chapterReviewCard()}
+    ${chapterStudyCard()}
   </div>`;
-  return `<div class="inner stack focus-home">${heading('مذاكرة الشابترات','أضف موادك وحدّد شابترات المذاكرة والمراجعة، وتابع تقدّمك في كل مادة.')}
+  return `<div class="inner stack focus-home">${heading('مذاكرة الشابترات','أضف موادك وحدّد شابترات المذاكرة، وتابع تقدّمك في كل مادة.')}
     ${addingChapterSubject?`<form id="chapter-study-form" class="panel stack">
       <h2>مادة جديدة</h2>
       <label class="field">اسم المادة<input name="subject" maxlength="80" required></label>
       <label class="field">شابترات المذاكرة<input name="study" aria-describedby="chapter-list-help" dir="ltr" maxlength="500" placeholder="1-5, 8"></label>
-      <label class="field">شابترات المراجعة<input name="review" aria-describedby="chapter-list-help" dir="ltr" maxlength="500" placeholder="2, 4-6"></label>
       <p class="bodycopy" id="chapter-list-help">اكتب أرقام الشابترات من 1 إلى 100. افصل بينها بفاصلة أو استخدم شرطة لتحديد نطاق.</p>
-      <label class="purchase-choice"><input type="checkbox" name="studyOnly" id="chapter-study-only"> مذاكرة بدون مراجعة</label>
       <p class="bodycopy" role="alert" id="chapter-form-error"></p>
       <button type="submit" class="primary wide">${icon('play')} ابدأ</button>
     </form>`:button('addChapterSubject','أضف مادة','primary wide','plus')}
     <div class="directory-entries">${chapterSubjects.map(subject=>{
-      const reviewed=subject.reviews.filter(item=>item.done).length;
-      const progress=`مذاكرة ${num(subject.checked.length)}/${num(subject.chapters.length)}`
-        +(subject.studyOnly?'':` · مراجعة ${num(reviewed)}/${num(subject.reviews.length)}`);
       return `<div class="chapter-subject-swipe">
         <button type="button" class="chapter-subject-delete" data-action="confirmDeleteChapterSubject" data-value="${esc(subject.id)}" aria-label="حذف مقرر ${esc(subject.name)}">${icon('trash-2')}</button>
-        ${directoryRow('book-open',subject.name,progress,`data-action="openChapterSubject" data-value="${esc(subject.id)}"`)}
+        ${directoryRow('book-open',subject.name,`مذاكرة ${num(subject.checked.length)}/${num(subject.chapters.length)}`,`data-action="openChapterSubject" data-value="${esc(subject.id)}"`)}
       </div>`;
     }).join('')}</div>
   </div>`;
@@ -1587,29 +1560,6 @@ document.addEventListener('click',event=>{
     if(tourIndex>=tourSteps.length-1)endTour(true);else{tourIndex++;showTourStep();}
   } else if(action==='tourPrevious'){tourIndex=Math.max(0,tourIndex-1);showTourStep();}
   else if(action==='tourSkip')endTour(true);
-  else if(action==='openChapterReviewPicker'){
-    if (dialog.open) return;
-    dialog.innerHTML=`<section class="stack chapter-picker" aria-labelledby="chapter-picker-title">
-      <h2 id="chapter-picker-title">اختر شابتر للمراجعة</h2>
-      <div class="chapter-checklist">${availableReviewChapters().map(chapter=>`
-        <button type="button" class="plain chapter-picker-option" data-action="selectChapterReview" data-value="${chapter}">
-          <span>الشابتر ${num(chapter)}</span>${icon('chevron-left')}
-        </button>`).join('')}</div>
-      ${button('close','إلغاء','secondary wide')}
-    </section>`;
-    openBottomSheet(dialog);
-  }
-  else if(action==='selectChapterReview'){
-    const chapter=Number(value);
-    if (!availableReviewChapters().includes(chapter)) return;
-    const index=chapterStudy.reviews.length;
-    dialog.close();
-    updateChapterStudy({...chapterStudy,reviews:[...chapterStudy.reviews,{chapter,text:'الشابتر '+num(chapter),done:false}]},`[data-review-check="${index}"]`);
-    page.querySelector(`[data-review-check="${index}"]`)?.scrollIntoView({block:'nearest'});
-  }
-  else if(action==='removeChapterReview' && chapterStudy){
-    updateChapterStudy({...chapterStudy,reviews:chapterStudy.reviews.filter((_,index)=>index!==Number(value))},'#chapter-review-picker');
-  }
   else if(action==='addChapterSubject'){
     addingChapterSubject=true;
     render(true);
@@ -1962,19 +1912,10 @@ page.addEventListener('click',event=>{
 },true);
 page.addEventListener('change',event=>{
   const control=event.target;
-  if (control.id==='chapter-study-only') {
-    control.form.elements.review.disabled=control.checked;
-    control.form.querySelector('#chapter-form-error').textContent='';
-    return;
-  }
   if (chapterStudy && control.matches('[data-chapter-check]')) {
     const chapter=Number(control.dataset.chapterCheck);
     const checked=control.checked ? [...chapterStudy.checked,chapter] : chapterStudy.checked.filter(item=>item!==chapter);
     updateChapterStudy({...chapterStudy,checked},`[data-chapter-check="${chapter}"]`);
-  } else if (chapterStudy && control.matches('[data-review-check]')) {
-    const index=Number(control.dataset.reviewCheck);
-    const reviews=chapterStudy.reviews.map((item,i)=>i===index?{...item,done:control.checked}:item);
-    updateChapterStudy({...chapterStudy,reviews},`[data-review-check="${index}"]`);
   }
   if (event.target.id!=='academic-filter') return;
   universityFilter=event.target.value;
@@ -2017,22 +1958,17 @@ page.addEventListener('submit',event=>{
     event.preventDefault();
     const name=formElement.elements.subject.value.trim();
     const chapters=parseChapterList(formElement.elements.study.value);
-    const studyOnly=formElement.elements.studyOnly.checked;
-    const reviewChapters=studyOnly?[]:parseChapterList(formElement.elements.review.value);
     const error=formElement.querySelector('#chapter-form-error');
     if (!name) {
       error.textContent='اكتب اسم المادة.';
       return;
     }
-    if (!chapters || !reviewChapters || (!chapters.length && !reviewChapters.length)) {
-      error.textContent=studyOnly
-        ? 'أدخل شابترًا واحدًا على الأقل في خانة المذاكرة.'
-        : 'أدخل شابترًا واحدًا على الأقل بصيغة صحيحة في المذاكرة أو المراجعة.';
+    if (!chapters?.length) {
+      error.textContent='أدخل شابترًا واحدًا على الأقل بصيغة صحيحة.';
       return;
     }
-    const reviews=reviewChapters.map(chapter=>({chapter,text:'الشابتر '+num(chapter),done:false}));
     const id=Array.from(crypto.getRandomValues(new Uint32Array(4)),part=>part.toString(16).padStart(8,'0')).join('');
-    updateChapterStudy({id,name,chapters,checked:[],reviews,studyOnly});
+    updateChapterStudy({id,name,chapters,checked:[]});
     window.scrollTo({top:0,behavior:'instant'});
     return;
   }
