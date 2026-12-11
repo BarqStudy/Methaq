@@ -352,9 +352,9 @@ function chaptersPage() {
       <label class="field">شابترات المذاكرة<input name="study" aria-describedby="chapter-list-help" dir="ltr" maxlength="500" placeholder="1-5, 8"></label>
       <label class="field">شابترات المراجعة<input name="review" aria-describedby="chapter-list-help" dir="ltr" maxlength="500" placeholder="2, 4-6"></label>
       <p class="bodycopy" id="chapter-list-help">اكتب أرقام الشابترات من 1 إلى 100. افصل بينها بفاصلة أو استخدم شرطة لتحديد نطاق.</p>
+      <label class="purchase-choice"><input type="checkbox" name="studyOnly" id="chapter-study-only"> مذاكرة بدون مراجعة</label>
       <p class="bodycopy" role="alert" id="chapter-form-error"></p>
       <button type="submit" class="primary wide">${icon('play')} ابدأ</button>
-      <button type="submit" class="secondary wide" name="startMode" value="study-only">${icon('book-open')} ابدأ المذاكرة بدون مراجعة</button>
     </form>`:button('addChapterSubject','أضف مادة','primary wide','plus')}
     <div class="directory-entries">${chapterSubjects.map(subject=>{
       const reviewed=subject.reviews.filter(item=>item.done).length;
@@ -1858,6 +1858,11 @@ page.addEventListener('pointerdown',event=>{
 });
 page.addEventListener('change',event=>{
   const control=event.target;
+  if (control.id==='chapter-study-only') {
+    control.form.elements.review.disabled=control.checked;
+    control.form.querySelector('#chapter-form-error').textContent='';
+    return;
+  }
   if (chapterStudy && control.matches('[data-chapter-check]')) {
     const chapter=Number(control.dataset.chapterCheck);
     const checked=control.checked ? [...chapterStudy.checked,chapter] : chapterStudy.checked.filter(item=>item!==chapter);
@@ -1908,7 +1913,7 @@ page.addEventListener('submit',event=>{
     event.preventDefault();
     const name=formElement.elements.subject.value.trim();
     const chapters=parseChapterList(formElement.elements.study.value);
-    const studyOnly=event.submitter?.value==='study-only';
+    const studyOnly=formElement.elements.studyOnly.checked;
     const reviewChapters=studyOnly?[]:parseChapterList(formElement.elements.review.value);
     const error=formElement.querySelector('#chapter-form-error');
     if (!name) {
