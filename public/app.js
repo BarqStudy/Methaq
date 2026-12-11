@@ -219,7 +219,7 @@ function dashboard() {
         ${service('absenceCalculator','calculator','احسب غيابي','احسب نسبة غيابك لكل مادة')}
       </nav>
       <div class="dashboard-slide-controls">
-        <button type="button" class="secondary" data-action="moveDashboardSlide" data-value="-1" aria-label="البطاقة السابقة">${icon('chevron-right')}</button>
+        <button type="button" class="secondary" data-action="moveDashboardSlide" data-value="-1" aria-label="البطاقة السابقة" disabled>${icon('chevron-right')}</button>
         <button type="button" class="secondary" data-action="moveDashboardSlide" data-value="1" aria-label="البطاقة التالية">${icon('chevron-left')}</button>
       </div>
     </section>
@@ -229,6 +229,16 @@ function dashboard() {
     </nav>
   </div>`;
 }
+function updateDashboardSlideControls(slides) {
+  const controls=slides.nextElementSibling;
+  const offset=Math.abs(slides.scrollLeft);
+  const end=slides.scrollWidth-slides.clientWidth;
+  controls.querySelector('[data-value="-1"]').disabled=offset<=1;
+  controls.querySelector('[data-value="1"]').disabled=offset>=end-1;
+}
+page.addEventListener('scroll',event=>{
+  if (event.target.matches?.('.dashboard-slides')) updateDashboardSlideControls(event.target);
+},true);
 let soloSession;
 function saveSoloSession() {
   const key = 'methaq.solo.' + (tg?.initDataUnsafe?.user?.id ?? guestId);
@@ -1242,9 +1252,10 @@ function render(force=false) {
       const previousSlides=page.querySelector('.dashboard-slides');
       const slideOffset=previousSlides?.scrollLeft;
       page.innerHTML = content;
-      if (slideOffset && key===viewKey) {
-        const slides=page.querySelector('.dashboard-slides');
-        if (slides) slides.scrollLeft=slideOffset;
+      const slides=page.querySelector('.dashboard-slides');
+      if (slides) {
+        if (slideOffset && key===viewKey) slides.scrollLeft=slideOffset;
+        updateDashboardSlideControls(slides);
       }
       page.dataset.content = content;
       if (previousWidths.size) {
