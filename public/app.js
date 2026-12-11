@@ -342,8 +342,11 @@ function parseChapterList(value) {
 }
 function chaptersPage() {
   if (chapterStudy) return `<div class="inner focus-home">
-    ${heading(esc(chapterStudy.name))}
-    ${chapterStudyCard()}${chapterReviewCard()}
+    <div class="chapter-subject-header">
+      ${heading(esc(chapterStudy.name))}
+      <button type="button" class="chapter-subject-delete" data-action="confirmDeleteChapterSubject" data-value="${esc(chapterStudy.id)}" aria-label="حذف المقرر">${icon('trash-2')}</button>
+    </div>
+    ${chapterStudyCard()}${chapterStudy.studyOnly?'':chapterReviewCard()}
   </div>`;
   return `<div class="inner stack focus-home">${heading('مذاكرة الشابترات')}
     ${addingChapterSubject?`<form id="chapter-study-form" class="panel stack">
@@ -358,8 +361,12 @@ function chaptersPage() {
     </form>`:button('addChapterSubject','أضف مادة','primary wide','plus')}
     <div class="directory-entries">${chapterSubjects.map(subject=>{
       const reviewed=subject.reviews.filter(item=>item.done).length;
-      const progress=`مذاكرة ${num(subject.checked.length)}/${num(subject.chapters.length)} · مراجعة ${num(reviewed)}/${num(subject.reviews.length)}`;
-      return directoryRow('book-open',subject.name,progress,`data-action="openChapterSubject" data-value="${subject.id}"`);
+      const progress=`مذاكرة ${num(subject.checked.length)}/${num(subject.chapters.length)}`
+        +(subject.studyOnly?'':` · مراجعة ${num(reviewed)}/${num(subject.reviews.length)}`);
+      return `<div class="chapter-subject-swipe">
+        <button type="button" class="chapter-subject-delete" data-action="confirmDeleteChapterSubject" data-value="${esc(subject.id)}" aria-label="حذف مقرر ${esc(subject.name)}">${icon('trash-2')}</button>
+        ${directoryRow('book-open',subject.name,progress,`data-action="openChapterSubject" data-value="${esc(subject.id)}"`)}
+      </div>`;
     }).join('')}</div>
   </div>`;
 }
@@ -1570,6 +1577,28 @@ document.addEventListener('click',event=>{
     render(true);
     page.querySelector('#chapter-study-form input')?.focus();
   }
+  else if(action==='confirmDeleteChapterSubject'){
+    const subject=chapterSubjects.find(item=>item.id===value);
+    if (!subject || dialog.open) return;
+    modal('حذف المقرر؟',`سيُحذف مقرر «${esc(subject.name)}» وتقدّمه على هذا الجهاز.`,
+      button('close','إلغاء','secondary')+
+      `<button type="button" class="chapter-subject-delete" data-action="deleteChapterSubject" data-value="${esc(subject.id)}" aria-label="تأكيد حذف المقرر">${icon('trash-2')}</button>`);
+  }
+  else if(action==='deleteChapterSubject'){
+    const remaining=chapterSubjects.filter(subject=>subject.id!==value);
+    try {
+      localStorage.setItem(chapterStudyKey,JSON.stringify({subjects:remaining}));
+    } catch {
+      toast('تعذّر حذف المقرر من هذا الجهاز.');
+      return;
+    }
+    chapterSubjects=remaining;
+    if (chapterStudy?.id===value) chapterStudy=null;
+    dialog.close();
+    render(true);
+    page.querySelector('[data-action="openChapterSubject"], [data-action="addChapterSubject"]')?.focus();
+    toast('تم حذف المقرر.');
+  }
   else if(action==='openChapterSubject'){
     chapterStudy=chapterSubjects.find(subject=>subject.id===value);
     addingChapterSubject=false;
@@ -1856,6 +1885,33 @@ page.addEventListener('pointerdown',event=>{
   };
   window.addEventListener('pointermove',move);window.addEventListener('pointerup',end,{once:true});
 });
+let subjectSwipe;
+let swipedSubjectRow;
+page.addEventListener('pointerdown',event=>{
+  swipedSubjectRow=null;
+  const row=event.target.closest('.chapter-subject-swipe');
+  if (!row || !event.isPrimary || event.button!==0 || !event.target.closest('.directory-row')) return;
+  subjectSwipe={row,id:event.pointerId,x:event.clientX,y:event.clientY};
+});
+page.addEventListener('pointercancel',event=>{
+  if (subjectSwipe?.id===event.pointerId) subjectSwipe=null;
+});
+page.addEventListener('pointerup',event=>{
+  if (subjectSwipe?.id!==event.pointerId) return;
+  const {row,x,y}=subjectSwipe;
+  subjectSwipe=null;
+  const distance=event.clientX-x;
+  if (Math.abs(distance)<44 || Math.abs(distance)<=Math.abs(event.clientY-y)) return;
+  page.querySelector('.chapter-subject-swipe.is-revealed')?.classList.remove('is-revealed');
+  row.classList.toggle('is-revealed',distance>0);
+  swipedSubjectRow=row;
+});
+page.addEventListener('click',event=>{
+  if (event.detail && swipedSubjectRow && event.target.closest('.directory-row') && swipedSubjectRow.contains(event.target)) {
+    event.stopPropagation();
+    swipedSubjectRow=null;
+  }
+},true);
 page.addEventListener('change',event=>{
   const control=event.target;
   if (control.id==='chapter-study-only') {
@@ -1928,7 +1984,7 @@ page.addEventListener('submit',event=>{
     }
     const reviews=reviewChapters.map(chapter=>({chapter,text:'الشابتر '+num(chapter),done:false}));
     const id=Array.from(crypto.getRandomValues(new Uint32Array(4)),part=>part.toString(16).padStart(8,'0')).join('');
-    updateChapterStudy({id,name,chapters,checked:[],reviews});
+    updateChapterStudy({id,name,chapters,checked:[],reviews,studyOnly});
     window.scrollTo({top:0,behavior:'instant'});
     return;
   }

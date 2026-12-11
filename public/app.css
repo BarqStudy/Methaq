@@ -1567,3 +1567,19 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 @media (prefers-reduced-motion:reduce) {
   .animated-progress[data-variant=glow] .animated-progress-fill::after { animation:none; }
 }
+
+.chapter-subject-header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.chapter-subject-header .heading { min-inline-size:0; overflow-wrap:anywhere; }
+.chapter-subject-delete {
+  display:inline-grid; place-items:center; flex:none; inline-size:44px; block-size:44px;
+  padding:0; border:1px solid color-mix(in srgb,currentColor 24%,transparent); border-radius:14px;
+  color:#ffaaa2; background:color-mix(in srgb,currentColor 10%,var(--panel));
+}
+:root[data-mode=light] .chapter-subject-delete { color:#a51f31; }
+.chapter-subject-swipe { position:relative; overflow:hidden; border-radius:20px; }
+.chapter-subject-swipe > .directory-row { position:relative; width:100%; touch-action:pan-y; transition:transform .24s cubic-bezier(.32,.72,0,1); }
+.chapter-subject-swipe > .chapter-subject-delete {
+  position:absolute; left:4px; top:50%; transform:translateY(-50%); visibility:hidden;
+}
+.chapter-subject-swipe.is-revealed > .chapter-subject-delete { visibility:visible; }
+.chapter-subject-swipe.is-revealed > .directory-row { transform:translateX(54px); }
