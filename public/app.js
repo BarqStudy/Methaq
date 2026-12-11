@@ -204,19 +204,24 @@ function studyTabs() {
   </nav>`;
 }
 function dashboard() {
-  const service = (target, symbol, label) => `<button type="button" ${target==='absenceCalculator'?'data-action':'data-tab'}="${target}">
-    <span>${icon(symbol)}</span>${label}
+  const service = (target,symbol,label,description) => `<button type="button" class="dashboard-hero dashboard-slide" ${decorationStyle()} ${target==='absenceCalculator'?'data-action':'data-tab'}="${target}">
+    <span class="tile-icon">${icon(symbol)}</span>
+    <span class="dashboard-slide-copy"><strong>${label}</strong><small>${description}</small></span>
+    ${icon('chevron-left')}
   </button>`;
   return `<div class="inner focus-home student-dashboard">
-    <section class="dashboard-hero" ${decorationStyle()} aria-label="خدمات طلاب جامعة نجران">
-      ${decorationIcon()}
-      <div class="dashboard-intro"><h1>مساحتك الدراسية</h1><p>جامعة نجران</p></div>
-      <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
-        ${service('home','timer','المذاكرة')}
-        ${service('university','calendar-days','تقويم الجامعة')}
-        ${service('appointments','calendar-clock','مواعيدي')}
-        ${service('absenceCalculator','calculator','احسب غيابي')}
+    <div class="dashboard-intro"><h1>مساحتك الدراسية</h1><p>جامعة نجران</p></div>
+    <section aria-label="خدمات طلاب جامعة نجران">
+      <nav class="dashboard-slides" aria-label="أقسام ميثاق">
+        ${service('home','timer','المذاكرة','ابدأ جلسة مذاكرة فردية أو ثنائية')}
+        ${service('university','calendar-days','تقويم الجامعة','تصفّح المواعيد الأكاديمية')}
+        ${service('appointments','calendar-clock','مواعيدي','رتّب اختباراتك وتسليماتك')}
+        ${service('absenceCalculator','calculator','احسب غيابي','احسب نسبة غيابك لكل مادة')}
       </nav>
+      <div class="dashboard-slide-controls">
+        <button type="button" class="secondary" data-action="moveDashboardSlide" data-value="-1" aria-label="البطاقة السابقة">${icon('chevron-right')}</button>
+        <button type="button" class="secondary" data-action="moveDashboardSlide" data-value="1" aria-label="البطاقة التالية">${icon('chevron-left')}</button>
+      </div>
     </section>
     <nav class="directory-entries" aria-label="أقسام إضافية">
       ${directoryRow('book-open','مذاكرة الشابترات','ذاكر على راحتك وتابع تقدمك','data-tab="chapters"')}
@@ -1234,7 +1239,13 @@ function render(force=false) {
           if (fill) previousWidths.set(bar.getAttribute('aria-label'),{variant:bar.dataset.variant,width:getComputedStyle(fill).inlineSize});
         });
       }
+      const previousSlides=page.querySelector('.dashboard-slides');
+      const slideOffset=previousSlides?.scrollLeft;
       page.innerHTML = content;
+      if (slideOffset && key===viewKey) {
+        const slides=page.querySelector('.dashboard-slides');
+        if (slides) slides.scrollLeft=slideOffset;
+      }
       page.dataset.content = content;
       if (previousWidths.size) {
         page.querySelectorAll('.animated-progress[role="progressbar"]').forEach(bar=>{
@@ -1547,7 +1558,13 @@ document.addEventListener('click',event=>{
   const b = event.target.closest('[data-action]');
   if (!b) return;
   const {action,value}=b.dataset;
-  if(action==='tourNext'){
+  if(action==='moveDashboardSlide'){
+    const slides=page.querySelector('.dashboard-slides');
+    const first=slides.children[0];
+    const second=slides.children[1];
+    const distance=second.offsetLeft-first.offsetLeft;
+    slides.scrollBy({left:distance*Number(value),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  } else if(action==='tourNext'){
     if(tourIndex>=tourSteps.length-1)endTour(true);else{tourIndex++;showTourStep();}
   } else if(action==='tourPrevious'){tourIndex=Math.max(0,tourIndex-1);showTourStep();}
   else if(action==='tourSkip')endTour(true);
