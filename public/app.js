@@ -348,7 +348,7 @@ function chaptersPage() {
     </div>
     ${chapterStudyCard()}${chapterStudy.studyOnly?'':chapterReviewCard()}
   </div>`;
-  return `<div class="inner stack focus-home">${heading('مذاكرة الشابترات')}
+  return `<div class="inner stack focus-home">${heading('مذاكرة الشابترات','أضف موادك وحدّد شابترات المذاكرة والمراجعة، وتابع تقدّمك في كل مادة.')}
     ${addingChapterSubject?`<form id="chapter-study-form" class="panel stack">
       <h2>مادة جديدة</h2>
       <label class="field">اسم المادة<input name="subject" maxlength="80" required></label>
