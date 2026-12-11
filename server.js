@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Server } from 'socket.io';
 import { Telegraf, Markup } from 'telegraf';
-import { items,glassRange,defaultAppearance,palettes,rewards,successReward,referralPoints } from './public/catalog.js';
+import { items,glassRange,defaultAppearance,palettes,rewards,successReward,referralPoints,noteIcons } from './public/catalog.js';
 import { createMembership } from './membership.js';
 import { roomInviteUrl } from './public/invite.js';
 import { UNIVERSITY_GROUP_IDS, normalizeGroupLink } from './public/university-directory.js';
@@ -69,6 +69,7 @@ catch (error) { if (!/duplicate|already exists/i.test(error.message)) throw erro
 try{await db.exec('ALTER TABLE players ADD COLUMN tour_seen INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE referrals ADD COLUMN created_at BIGINT NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE appointments ADD COLUMN notified INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
+try{await db.exec("ALTER TABLE text_notes ADD COLUMN icon TEXT NOT NULL DEFAULT 'notebook-pen'");}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE text_notes ADD COLUMN done INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 for (const column of ['snoozed_until','started_at']) {
   try { await db.exec('ALTER TABLE appointments ADD COLUMN '+column+' BIGINT'); }
@@ -341,7 +342,7 @@ io.use(async(socket,next) => {
 io.on('connection', async(socket) => {
   const user = socket.data.user;
   const { id } = user;
-  action('textNotesList',async()=>({notes:await db.all('SELECT id,body,note_date,done FROM text_notes WHERE player=? ORDER BY created_at DESC',id)}));
+  action('textNotesList',async()=>({notes:await db.all('SELECT id,body,note_date,done,icon FROM text_notes WHERE player=? ORDER BY created_at DESC',id)}));
   action('textNotesComplete',async({note,done})=>{
     if(typeof done!=='boolean'||(note!==null&&typeof note!=='string'))fail('الإجراء غير صالح.');
     if(note===null)await run('UPDATE text_notes SET done=? WHERE player=?',Number(done),id);
@@ -350,11 +351,17 @@ io.on('connection', async(socket) => {
   action('textNotesDelete',async()=>{
     await run('DELETE FROM text_notes WHERE player=?',id);
   });
-  action('textNoteSave',async({body,date})=>{
+  action('textNoteIcon',async({note,icon})=>{
+    if(typeof note!=='string'||typeof icon!=='string'||!Object.hasOwn(noteIcons,icon)) fail('اختر أيقونة من القائمة.');
+    const result=await run('UPDATE text_notes SET icon=? WHERE player=? AND id=?',icon,id,note);
+    if(!result.changes) fail('الملاحظة غير موجودة.');
+  });
+  action('textNoteSave',async({body,date,icon='notebook-pen'})=>{
+    if(typeof icon!=='string'||!Object.hasOwn(noteIcons,icon)) fail('اختر أيقونة من القائمة.');
     if(typeof body!=='string'||!body.trim()||body.length>4000) fail('اكتب ملاحظة من 1 إلى 4000 حرف.');
     if(date && (typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)) fail('اختر تاريخًا صحيحًا.');
-    const entry={id:randomUUID(),body:body.trim(),note_date:date||null};
-    await run('INSERT INTO text_notes(id,player,body,note_date,created_at) VALUES(?,?,?,?,?)',entry.id,id,entry.body,entry.note_date,clock.now());
+    const entry={id:randomUUID(),body:body.trim(),note_date:date||null,icon};
+    await run('INSERT INTO text_notes(id,player,body,note_date,created_at,icon) VALUES(?,?,?,?,?,?)',entry.id,id,entry.body,entry.note_date,clock.now(),entry.icon);
     return {note:entry};
   });
   action('appointmentsList',async()=>({

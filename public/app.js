@@ -1,4 +1,4 @@
-import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties } from './catalog.js';
+import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties,noteIcons } from './catalog.js';
 import { readRoomInvite,readReferralInvite,telegramInviteUrl } from './invite.js';
 import {UNIVERSITY_GROUPS_DATA,normalizeGroupLink} from './university-directory.js?v=3';
 let directorySearch='';
@@ -288,26 +288,25 @@ function updateChapterStudy(next,focus='#chapter-study-heading') {
   (page.querySelector(focus) || page.querySelector('#chapter-review-heading'))?.focus({preventScroll:true});
 }
 
+function taskProgress(completed,total,label) {
+  const percent=total?Math.round(completed/total*100):0;
+  return `<div class="task-progress" role="status">
+    <strong class="task-progress-percent" dir="ltr">${percent}%</strong>
+    <span class="bodycopy">${num(completed)} من أصل ${num(total)}</span>
+  </div>${total?animatedProgress(completed,total,label):'<div class="animated-progress" aria-hidden="true"><span class="animated-progress-track"></span></div>'}`;
+}
+
 function chapterStudyCard() {
   const {chapters,checked}=chapterStudy;
   const total=chapters.length;
   const completed=checked.length;
-  const finished=total>0 && completed===total;
   return `<section class="panel stack chapter-study" aria-labelledby="chapter-study-heading">
-    <div class="chapter-study-header">
-      <span class="tile-icon">${icon('book-open')}</span>
-      <div><h2 id="chapter-study-heading" tabindex="-1">المذاكرة</h2></div>
-    </div>
-    ${total?`
-      <div class="chapter-study-status" role="status">
-        <strong>${finished?'أنهيت كل الشابترات!':'تقدّم المذاكرة'}</strong>
-        <span class="bodycopy">أنجزت ${num(completed)} من ${num(total)}</span>
-      </div>
-      ${animatedProgress(completed,total,'تقدّم مذاكرة الشابترات')}
-      <div class="chapter-checklist">
+    <h2 id="chapter-study-heading" tabindex="-1">المذاكرة</h2>
+    ${taskProgress(completed,total,'تقدّم مذاكرة الشابترات')}
+    ${total?`<div class="chapter-checklist task-glass-list">
         ${chapters.map(chapter=>`<label class="chapter-check-row">
           <span>الشابتر ${num(chapter)}</span>
-          ${styledCheckbox(`data-chapter-check="${chapter}" ${checked.includes(chapter)?'checked':''}`)}
+          ${styledCheckbox(`data-chapter-check="${chapter}" ${checked.includes(chapter)?'checked':''}`,'check')}
         </label>`).join('')}
       </div>
 `:'<p class="bodycopy">هذه المادة فيها شابترات للمراجعة فقط.</p>'}
@@ -324,16 +323,11 @@ function chapterReviewCard() {
   const available=availableReviewChapters();
   const completed=reviews.filter(item=>item.done).length;
   return `<section class="panel stack chapter-study" aria-labelledby="chapter-review-heading">
-    <div class="chapter-study-header">
-      <span class="tile-icon">${icon('rotate-ccw')}</span>
-      <div><h2 id="chapter-review-heading" tabindex="-1">المراجعة</h2><p class="bodycopy">اختر من الشابترات اللي خلصت مذاكرتها.</p></div>
-    </div>
-    ${reviews.length?`
-      <div class="chapter-study-status" role="status"><strong>تقدّم المراجعة</strong><span class="bodycopy">راجعت ${num(completed)} من أصل ${num(reviews.length)}</span></div>
-      ${animatedProgress(completed,reviews.length,'تقدّم المراجعة')}
-      <div class="chapter-checklist">${reviews.map(({text,done},index)=>`
+    <h2 id="chapter-review-heading" tabindex="-1">المراجعة</h2>
+    ${taskProgress(completed,reviews.length,'تقدّم المراجعة')}
+    ${reviews.length?`<div class="chapter-checklist task-glass-list">${reviews.map(({text,done},index)=>`
       <div class="chapter-review-row"><label class="chapter-check-row"><span>${esc(text)}</span>
-        ${styledCheckbox(`data-review-check="${index}" ${done?'checked':''}`)}
+        ${styledCheckbox(`data-review-check="${index}" ${done?'checked':''}`,'check')}
       </label><button type="button" class="plain" data-action="removeChapterReview" data-value="${index}" aria-label="حذف من المراجعة: ${esc(text)}">${icon('x')}</button></div>`).join('')}</div>`:''}
     ${available.length?`<button id="chapter-review-picker" type="button" class="secondary chapter-picker-trigger" data-action="openChapterReviewPicker" aria-haspopup="dialog">
         <span>اختر شابتر للمراجعة</span>${icon('chevron-down')}
@@ -817,8 +811,7 @@ function completionMark(style,done) {
   const symbol = ['star','diamond','heart'].includes(style) ? style : style==='check' && done ? 'check' : '';
   return `<span aria-hidden="true" class="completion-mark" data-style="${style}" data-done="${Boolean(done)}">${symbol?icon(symbol):''}</span>`;
 }
-function styledCheckbox(attributes) {
-  const style=selectedCompletionStyle();
+function styledCheckbox(attributes,style=selectedCompletionStyle()) {
   return `<span class="platform-checkbox"><input type="checkbox" ${attributes}>
     ${completionMark(style,false)}${completionMark(style,true)}</span>`;
 }
@@ -1429,15 +1422,27 @@ function setupNoteDatePicker(picker,calendar) {
   picker.querySelector('[data-note-wheels]').innerHTML=appointmentDateWheels(date,calendar==='hijri');
   initAppointmentWheels(picker);
 }
+function noteIconPicker(selected='notebook-pen') {
+  return `<fieldset class="note-icon-picker"><legend>أيقونة الملاحظة</legend>
+    ${Object.entries(noteIcons).map(([key,label])=>`<label>
+      <input type="radio" name="icon" value="${key}" ${key===selected?'checked':''}>
+      <span>${icon(key)}${label}</span>
+    </label>`).join('')}
+  </fieldset>`;
+}
 function textNotesPage() {
   const entries=textNotes||[];
   const complete=entries.filter(note=>note.done).length;
-  const summary=`أنجزت ${num(complete)} من أصل ${num(entries.length)}`;
-  const cards=entries.map(note=>`<article class="text-note note-check-row">
-    <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${completionMark(selectedCompletionStyle(),note.done)}</button>
-    <div><p>${esc(note.body)}</p>${note.note_date?`<time datetime="${esc(note.note_date)}">${icon('calendar-days')} <bdi>${esc(note.note_date)}</bdi></time>`:''}</div></article>`).join('');
+  const cards=entries.map(note=>{
+    const symbol=Object.hasOwn(noteIcons,note.icon)?note.icon:'notebook-pen';
+    return `<article class="text-note note-check-row">
+      <button type="button" class="note-icon-button" data-action="editTextNoteIcon" data-value="${esc(note.id)}" aria-label="تغيير أيقونة الملاحظة" aria-haspopup="dialog">${icon(symbol)}</button>
+      <div class="note-content"><p>${esc(note.body)}</p>${note.note_date?`<time datetime="${esc(note.note_date)}"><bdi>${esc(note.note_date)}</bdi></time>`:''}</div>
+      <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${completionMark('check',note.done)}</button>
+    </article>`;
+  }).join('');
   return `<div class="inner stack text-notes-page" dir="rtl">${heading('الملاحظات')}
-    ${entries.length?`<section class="panel notes-progress"><span>${summary}</span>${animatedProgress(complete,entries.length,'تقدّم الإنجاز')}</section>`:''}
+    <section class="panel notes-progress">${taskProgress(complete,entries.length,'تقدّم الإنجاز')}</section>
     ${button('newTextNote','أضف ملاحظة','primary wide','plus')}
     ${textNotesError?button('reloadTextNotes','تعذّر التحميل · إعادة المحاولة'):''}
     <section class="panel notes-collection"><header class="notes-collection-head"><h2>ملاحظاتي</h2>
@@ -1454,7 +1459,7 @@ function textNotesPage() {
 }
 dialog.addEventListener('submit',async event=>{
   const form=event.target;
-  if(form.id!=='text-note-form')return;
+  if (!['text-note-form','text-note-icon-form'].includes(form.id)) return;
   event.preventDefault();
   const submit=form.querySelector('[type=submit]');
   if(submit.disabled)return;
@@ -1462,7 +1467,10 @@ dialog.addEventListener('submit',async event=>{
   const data=new FormData(form);
   try {
     if(!socket?.connected)throw new Error('الاتصال غير متاح.');
-    const result=await socket.timeout(7000).emitWithAck('textNoteSave',{body:data.get('body'),date:data.get('noteDate')});
+    const icon=data.get('icon');
+    const result=form.id==='text-note-icon-form'
+      ? await socket.timeout(7000).emitWithAck('textNoteIcon',{note:form.dataset.note,icon})
+      : await socket.timeout(7000).emitWithAck('textNoteSave',{body:data.get('body'),date:data.get('noteDate'),icon});
     if(result.error)throw new Error(result.error);
     dialog.close();
     await loadTextNotes();
@@ -1732,8 +1740,18 @@ document.addEventListener('click',event=>{
     }).catch(()=>toast('تعذّر تحديث الملاحظات.')).finally(()=>{b.disabled=false;});
   }
   else if(action==='reloadTextNotes')loadTextNotes();
+  else if(action==='editTextNoteIcon'){
+    const note=textNotes?.find(entry=>entry.id===value);
+    if (!note || dialog.open) return;
+    modal('تغيير أيقونة الملاحظة','',`<form id="text-note-icon-form" class="stack" data-note="${esc(note.id)}">
+      ${noteIconPicker(Object.hasOwn(noteIcons,note.icon)?note.icon:undefined)}
+      <p class="bodycopy" role="status"></p>
+      <button type="submit" class="primary wide">حفظ الأيقونة</button>
+    </form>`);
+  }
   else if(action==='newTextNote')modal('إضافة ملاحظة','',`<form id="text-note-form" class="stack">
     <label class="field">الملاحظة<textarea name="body" rows="5" maxlength="4000" placeholder="اكتب اللي في بالك…" required></textarea></label>
+    ${noteIconPicker()}
     <div class="note-date-row"><span>أضف تاريخ</span><output id="note-date-label">اختياري</output><button type="button" class="secondary" data-action="textNoteDate" aria-label="اختيار تاريخ الملاحظة" aria-haspopup="dialog">${icon('calendar-days')}</button></div>
     <input name="noteDate" type="hidden">
     <dialog class="note-date-picker" dir="rtl" aria-labelledby="note-date-title">

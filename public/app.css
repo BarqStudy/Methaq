@@ -1616,3 +1616,39 @@ html.mode-reveal::view-transition-new(root){z-index:1}
   opacity:1; color:var(--muted); border-color:var(--line);
   background:color-mix(in srgb,#808080 16%,var(--panel)); box-shadow:none;
 }
+
+.task-progress { display:grid; justify-items:center; gap:4px; text-align:center; }
+.task-progress-percent { font-size:clamp(64px,19vw,100px); line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.065em; }
+.chapter-study:has(.task-progress),.text-notes-page .notes-progress,.text-notes-page .notes-collection {
+  background:linear-gradient(155deg,var(--glass-rim),transparent 65%),color-mix(in srgb,var(--themed-panel) 55%,transparent);
+  backdrop-filter:var(--liquid-frost);
+  -webkit-backdrop-filter:var(--liquid-frost);
+}
+.chapter-study .task-glass-list { border:0; border-radius:0; gap:8px; overflow:visible; }
+.chapter-study .task-glass-list > *, .text-notes-page .notes-collection .text-note {
+  border:1px solid var(--glass-edge); border-radius:22px;
+  background:color-mix(in srgb,var(--themed-panel) 55%,transparent);
+  box-shadow:inset 0 1px 0 var(--glass-rim);
+}
+.chapter-study .task-glass-list > label:has(input:checked) { background:var(--accent-soft); }
+.text-notes-page .notes-collection .note-check-row {
+  grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; gap:8px; margin-block-start:8px; padding:6px 8px;
+}
+.text-notes-page .note-check-row:has(.note-check[aria-pressed=true]) .note-content p {
+  color:var(--muted); text-decoration:line-through;
+}
+.note-icon-button {
+  display:grid; place-items:center; inline-size:44px; block-size:44px; padding:0;
+  border:1px solid var(--glass-edge); border-radius:50%; background:var(--accent-soft); color:var(--accent);
+}
+.note-icon-picker { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; min-inline-size:0; margin:0; padding:0; border:0; }
+.note-icon-picker legend { margin-block-end:8px; }
+.note-icon-picker label { position:relative; cursor:pointer; min-inline-size:0; }
+.note-icon-picker input { position:absolute; opacity:0; }
+.note-icon-picker label span {
+  display:grid; justify-items:center; align-content:center; gap:6px; min-block-size:56px; border-radius:14px;
+  padding:4px; border:1px solid var(--glass-edge); background:var(--surface); font-size:12px;
+}
+.note-icon-picker input:checked + span { color:var(--accent); border-color:var(--accent); background:var(--accent-soft); }
+.note-icon-picker input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
+#text-note-icon-form { width:100%; }

@@ -82,3 +82,14 @@ export const durations = [5,25,50,90,120,180];
 export const referralPoints = 100;
 
 export const breakMinutes = {25:5, 50:10, 90:12, 120:15, 180:20};
+
+export const noteIcons = {
+  'notebook-pen':'ملاحظة',
+  'book-open':'مذاكرة',
+  'calendar-days':'موعد',
+  'lightbulb':'فكرة',
+  'bookmark':'مرجع',
+  'star':'مهم',
+  'target':'هدف',
+  'list-checks':'مهمة'
+};
