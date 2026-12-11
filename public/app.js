@@ -198,101 +198,31 @@ function dial(text,label,progress=0,interactive=false) {
   <span class="satellite one">${icon('user-round')}</span><span class="satellite two">${icon('user-round')}</span></div>`;
 }
 function studyTabs() {
-  return `<nav class="study-tabs" aria-label="المذاكرة">
-    <button type="button" data-tab="home" aria-current="${tab==='home'?'page':'false'}">${icon('timer')} مؤقت المذاكرة</button>
+  return `<nav class="study-tabs" aria-label="مؤقت التركيز والغرف">
+    <button type="button" data-tab="home" aria-current="${tab==='home'?'page':'false'}">${icon('timer')} مؤقت التركيز</button>
     <button type="button" data-tab="rooms" aria-current="${tab==='rooms'?'page':'false'}">${icon('door-open')} انضم لغرفة</button>
   </nav>`;
 }
 function dashboard() {
-  const service = (target,symbol,label,description) => `<button type="button" class="dashboard-hero dashboard-slide" ${decorationStyle()} ${target==='absenceCalculator'?'data-action':'data-tab'}="${target}">
-    <span class="tile-icon">${icon(symbol)}</span>
-    <span class="dashboard-slide-copy"><strong>${label}</strong><small>${description}</small></span>
-    ${icon('chevron-left')}
+  const service = (target, symbol, label) => `<button type="button" data-tab="${target}">
+    <span>${icon(symbol)}</span>${label}
   </button>`;
   return `<div class="inner focus-home student-dashboard">
-    <div class="dashboard-intro"><h1>مساحتك الدراسية</h1><p>جامعة نجران</p></div>
-    <section aria-label="خدمات طلاب جامعة نجران">
-      <div class="dashboard-card-stack">
-        <nav class="dashboard-slides" aria-label="أقسام ميثاق">
-          ${service('home','timer','المذاكرة','ابدأ جلسة مذاكرة فردية أو ثنائية')}
-          ${service('university','calendar-days','تقويم الجامعة','تصفّح المواعيد الأكاديمية')}
-          ${service('appointments','calendar-clock','مواعيدي','رتّب اختباراتك وتسليماتك')}
-          ${service('absenceCalculator','calculator','احسب غيابي','احسب نسبة غيابك لكل مادة')}
-        </nav>
-      </div>
-      <div class="dashboard-slide-controls">
-        <button type="button" class="secondary" data-action="moveDashboardSlide" data-value="-1" aria-label="البطاقة السابقة" disabled>${icon('chevron-right')}</button>
-        <button type="button" class="secondary" data-action="moveDashboardSlide" data-value="1" aria-label="البطاقة التالية">${icon('chevron-left')}</button>
-      </div>
+    <section class="dashboard-hero" ${decorationStyle()} aria-label="خدمات طلاب جامعة نجران">
+      ${decorationIcon()}
+      <div class="dashboard-intro"><h1>مساحتك الدراسية</h1><p>جامعة نجران</p></div>
+      <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
+        ${service('chapters','book-open','المذاكرة')}
+        ${service('university','calendar-days','تقويم الجامعة')}
+        ${service('appointments','calendar-clock','مواعيدي وملاحظاتي')}
+        ${service('home','timer','مؤقت التركيز')}
+      </nav>
     </section>
     <nav class="directory-entries" aria-label="أقسام إضافية">
-      ${directoryRow('book-open','مذاكرة الشابترات','ذاكر على راحتك وتابع تقدمك','data-tab="chapters"')}
       ${directoryRow('users','قروبات الجامعة','','data-tab="groups"')}
     </nav>
   </div>`;
 }
-function showDashboardSlide(slides,index) {
-  slides.dataset.index=index;
-  [...slides.children].forEach((card,position)=>{
-    card.dataset.depth=(position-index+slides.childElementCount)%slides.childElementCount;
-    card.inert=position!==index;
-  });
-  const controls=slides.parentElement.nextElementSibling;
-  controls.querySelector('[data-value="-1"]').disabled=index===0;
-  controls.querySelector('[data-value="1"]').disabled=index===slides.childElementCount-1;
-}
-function moveDashboardSlide(slides,direction,dragOffset=0) {
-  const current=Number(slides.dataset.index);
-  const next=current+direction;
-  if (!slides.children[next]) return;
-  slides.querySelectorAll('.is-leaving').forEach(card=>card.classList.remove('is-leaving'));
-  const outgoing=slides.children[current];
-  outgoing.getAnimations().forEach(animation=>animation.cancel());
-  showDashboardSlide(slides,next);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  outgoing.classList.add('is-leaving');
-  outgoing.animate(
-    [{transform:`translateX(${dragOffset}px)`,opacity:1},{transform:`translateX(${direction*58}%) rotate(${direction*8}deg)`,opacity:0}],
-    {duration:320,easing:'cubic-bezier(.32,.72,0,1)'}
-  ).finished.catch(()=>{}).finally(()=>outgoing.classList.remove('is-leaving'));
-}
-let dashboardSwipe;
-let suppressDashboardClick=false;
-page.addEventListener('pointerdown',event=>{
-  suppressDashboardClick=false;
-  const card=event.target.closest('.dashboard-slide[data-depth="0"]');
-  if (!card || !event.isPrimary || event.button!==0) return;
-  dashboardSwipe={card,id:event.pointerId,x:event.clientX,y:event.clientY,offset:0};
-  card.setPointerCapture(event.pointerId);
-});
-page.addEventListener('pointermove',event=>{
-  if (dashboardSwipe?.id!==event.pointerId) return;
-  const {card,x,y}=dashboardSwipe;
-  const delta=event.clientX-x;
-  if (Math.abs(delta)<8 || Math.abs(delta)<=Math.abs(event.clientY-y)) return;
-  suppressDashboardClick=true;
-  const slides=card.parentElement;
-  const direction=Math.sign(delta);
-  if (!slides.children[Number(slides.dataset.index)+direction] || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  dashboardSwipe.offset=delta*.4;
-  card.style.transform=`translateX(${dashboardSwipe.offset}px)`;
-});
-function finishDashboardSwipe(event) {
-  if (dashboardSwipe?.id!==event.pointerId) return;
-  const {card,x,y,offset}=dashboardSwipe;
-  dashboardSwipe=null;
-  card.style.transform='';
-  const delta=event.clientX-x;
-  if (event.type==='pointerup' && Math.abs(delta)>42 && Math.abs(delta)>Math.abs(event.clientY-y)) {
-    suppressDashboardClick=true;
-    moveDashboardSlide(card.parentElement,Math.sign(delta),offset);
-  }
-}
-page.addEventListener('pointerup',finishDashboardSwipe);
-page.addEventListener('pointercancel',finishDashboardSwipe);
-page.addEventListener('click',event=>{
-  if (event.detail && suppressDashboardClick && event.target.closest('.dashboard-slides')) event.stopPropagation();
-},true);
 let soloSession;
 function saveSoloSession() {
   const key = 'methaq.solo.' + (tg?.initDataUnsafe?.user?.id ?? guestId);
@@ -721,41 +651,6 @@ function universityPage() {
     ${showPastUniversityEvents?timeline(past,true):''}`:''}
   </div>`;
 }
-const absenceRules = {75:{rate:192,limit:13},100:{rate:256,limit:10}};
-function openAbsenceCalculator() {
-  modal('احسب غيابي','الحسبة لمادة تُدرّس 3 أيام بالأسبوع، والحدود تقريبية.',`
-    <form id="absence-calculator" class="stack">
-      <label class="field">مدة المحاضرة
-        <select name="duration">
-          <option value="75">ساعة و15 دقيقة</option>
-          <option value="100">ساعة و40 دقيقة</option>
-        </select>
-      </label>
-      <label class="field">عدد المحاضرات التي غبت عنها
-        <input name="absences" type="number" inputmode="numeric" min="0" max="999" step="1" value="0" required>
-      </label>
-      <output aria-live="polite"></output>
-    </form>${button('close','إغلاق','secondary')}`);
-  updateAbsenceResult(dialog.querySelector('#absence-calculator'));
-}
-function updateAbsenceResult(form) {
-  const count = form.elements.absences.valueAsNumber;
-  const {rate,limit} = absenceRules[form.elements.duration.value];
-  const output = form.querySelector('output');
-  if (!form.elements.absences.validity.valid) {
-    output.textContent = 'أدخل عددًا صحيحًا من 0 إلى 999.';
-    return;
-  }
-  const percent = Math.min(100,count*rate/100).toFixed(2);
-  output.textContent = `نسبة الغياب ${percent}% · الحد التقريبي ${limit} مرات · ${count > limit ? 'تجاوزت العدد التقريبي' : `المتبقي ${limit-count}`}`;
-}
-dialog.addEventListener('input',event=>{
-  const form = event.target.closest('#absence-calculator');
-  if(form) updateAbsenceResult(form);
-});
-dialog.addEventListener('submit',event=>{
-  if(event.target.id==='absence-calculator') event.preventDefault();
-});
 const appointmentDayFormatter = new Intl.DateTimeFormat('en-CA',{calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Riyadh'});
 function appointmentDayKey(value) {
   const parts = Object.fromEntries(appointmentDayFormatter.formatToParts(Number(value)).map(({type,value})=>[type,value]));
@@ -793,9 +688,20 @@ function wheelValue(form,name) {
   const wheel=form.querySelector(`[data-wheel="${name}"]`);
   return Number(wheel.children[Math.min(wheel.children.length-1,Math.max(0,Math.round(wheel.scrollTop/36)))].dataset.wheelValue);
 }
-function appointmentForm(){const tomorrow = new Date(Date.now()+86400000);
-  const gregorian = appointmentDayKey(tomorrow);
-  return `<form id="appointment-dialog-form" class="appointment-form appointment-dialog-form"><div class="calendar-choice" role="radiogroup" aria-label="نوع التاريخ"><label><input type="radio" name="calendar" value="gregorian" checked><span>${icon('calendar-days')} ميلادي</span></label><label><input type="radio" name="calendar" value="hijri"><span>${icon('moon')} هجري</span></label></div><label class="field appointment-full">اسم الموعد<input name="title" maxlength="80" placeholder="مثال: اختبار الأحياء" required></label><div class="appointment-full picker-fields"><span>التاريخ</span><div class="appointment-wheels" data-date-wheels>${appointmentDateWheels(gregorian,false)}</div><span>الوقت</span><div class="appointment-wheels" dir="ltr">${appointmentWheel('hour','الساعة',wheelRange(1,12),9)}${appointmentWheel('minute','الدقيقة',wheelRange(0,59),0,padWheel)}${appointmentWheel('period','الفترة',[0,1],0,value=>value?'PM':'AM')}</div><small class="muted"><bdi>AM</bdi> صباحًا · <bdi>PM</bdi> مساءً</small></div><label class="field appointment-details appointment-full">تفاصيل اختيارية<textarea name="details" maxlength="240" placeholder="المكان أو المطلوب تحضيره"></textarea></label><div class="actions appointment-full"><button class="primary">${icon('calendar-plus')} حفظ الموعد</button>${button('close','إلغاء','secondary')}</div></form>`;}
+function appointmentForm() {
+  const tomorrow=appointmentDayKey(Date.now()+86400000);
+  return `<form id="appointment-dialog-form" class="appointment-form appointment-dialog-form">
+    <label class="field appointment-full">اسم الموعد<input name="title" maxlength="80" placeholder="مثال: اختبار الأحياء" required></label>
+    <div class="appointment-full picker-fields">
+      ${plannerDateField(tomorrow,true)}
+      <span>الوقت</span>
+      <div class="appointment-wheels" dir="ltr">${appointmentWheel('hour','الساعة',wheelRange(1,12),9)}${appointmentWheel('minute','الدقيقة',wheelRange(0,59),0,padWheel)}${appointmentWheel('period','الفترة',[0,1],0,value=>value?'PM':'AM')}</div>
+      <small class="muted"><bdi>AM</bdi> صباحًا · <bdi>PM</bdi> مساءً</small>
+    </div>
+    <label class="field appointment-details appointment-full">تفاصيل اختيارية<textarea name="details" maxlength="240" placeholder="المكان أو المطلوب تحضيره"></textarea></label>
+    <div class="actions appointment-full"><button class="primary">${icon('calendar-plus')} حفظ الموعد</button>${button('close','إلغاء','secondary')}</div>
+  </form>`;
+}
 let appointmentsLoadFailed = false;
 let appointmentsSynced = false;
 const appointmentsCacheKey = id => 'methaq.appointments.v1.'+id;
@@ -898,7 +804,14 @@ function completionGallery() {
       </button>`).join('')}
     </div></section>`;
 }
-function appointmentsPage(){const marker=selectedCompletionStyle();const entries=appointmentsData||[],upcoming=entries.filter(item=>!item.completed),completed=entries.filter(item=>item.completed);const rows=list=>list.map((item,index)=>`<article data-tone="${index%4}" class="panel appointment-card ${item.completed?'is-completed':''}"><button type="button" class="appointment-check" aria-pressed="${Boolean(item.completed)}" data-action="toggleAppointment" data-value="${item.id}" aria-label="${item.completed?'إعادة الموعد':'إنجاز الموعد'}">${completionMark(marker,item.completed)}</button><div><strong>${esc(item.title)}</strong><time>${icon('calendar-clock')} ${appointmentDate(item.due_at)}</time>${item.details?`<p>${esc(item.details)}</p>`:''}</div><div class="event-countdown">${item.completed?'':countdown(Number(item.due_at))}${button('confirmDeleteAppointment','حذف','plain','trash-2',item.id)}</div></article>`).join('');return `<div class="inner appointments-page">${heading('مواعيدي','مواعيدك الشخصية والوقت المتبقي عليها.')}${liquidCalendar(entries)}<button type="button" class="primary wide add-appointment" data-action="newAppointment">${icon('calendar-plus')} أضف موعد</button>${appointmentsData===null?(appointmentsLoadFailed?`<section class="panel stack"><p>تعذّر تحميل المواعيد.</p>${button('retryAppointments','إعادة المحاولة','secondary','rotate-ccw')}</section>`:'<section class="panel" role="status">جارٍ تحميل مواعيدك…</section>'):`<section class="appointments-group"><div class="appointments-title"><h2>القادمة</h2><span>${num(upcoming.length)}</span></div><div class="appointments-list">${rows(upcoming)||'<div class="panel appointments-empty">'+icon('calendar-check')+'<p>لا توجد مواعيد قادمة.</p></div>'}</div></section>${completed.length?`<details class="completed-appointments"><summary>المواعيد المنجزة (${num(completed.length)})</summary><div class="appointments-list">${rows(completed)}</div></details>`:''}`}</div>`;}
+function plannerHeader() {
+  return `${heading('مواعيدي وملاحظاتي')}
+    <nav class="study-tabs planner-tabs" aria-label="مواعيدي وملاحظاتي">
+      <button type="button" data-tab="appointments" aria-current="${tab==='appointments'?'page':'false'}">${icon('calendar-clock')} مواعيدي</button>
+      <button type="button" data-tab="notes" aria-current="${tab==='notes'?'page':'false'}">${icon('notebook-tabs')} ملاحظاتي</button>
+    </nav>`;
+}
+function appointmentsPage(){const marker=selectedCompletionStyle();const entries=appointmentsData||[],upcoming=entries.filter(item=>!item.completed),completed=entries.filter(item=>item.completed);const rows=list=>list.map((item,index)=>`<article data-tone="${index%4}" class="panel appointment-card ${item.completed?'is-completed':''}"><button type="button" class="appointment-check" aria-pressed="${Boolean(item.completed)}" data-action="toggleAppointment" data-value="${item.id}" aria-label="${item.completed?'إعادة الموعد':'إنجاز الموعد'}">${completionMark(marker,item.completed)}</button><div><strong>${esc(item.title)}</strong><time>${icon('calendar-clock')} ${appointmentDate(item.due_at)}</time>${item.details?`<p>${esc(item.details)}</p>`:''}</div><div class="event-countdown">${item.completed?'':countdown(Number(item.due_at))}${button('confirmDeleteAppointment','حذف','plain','trash-2',item.id)}</div></article>`).join('');return `<div class="inner appointments-page">${plannerHeader()}${liquidCalendar(entries)}<button type="button" class="primary wide add-appointment" data-action="newAppointment">${icon('calendar-plus')} أضف موعد</button>${appointmentsData===null?(appointmentsLoadFailed?`<section class="panel stack"><p>تعذّر تحميل المواعيد.</p>${button('retryAppointments','إعادة المحاولة','secondary','rotate-ccw')}</section>`:'<section class="panel" role="status">جارٍ تحميل مواعيدك…</section>'):`<section class="appointments-group"><div class="appointments-title"><h2>القادمة</h2><span>${num(upcoming.length)}</span></div><div class="appointments-list">${rows(upcoming)||'<div class="panel appointments-empty">'+icon('calendar-check')+'<p>لا توجد مواعيد قادمة.</p></div>'}</div></section>${completed.length?`<details class="completed-appointments"><summary>المواعيد المنجزة (${num(completed.length)})</summary><div class="appointments-list">${rows(completed)}</div></details>`:''}`}</div>`;}
 async function loadNotes(){if(notesBusy||!socket?.connected)return;notesBusy=true;try{const result=await socket.timeout(8000).emitWithAck('notesList',{});if(result.error)throw new Error(result.error);notesData={notes:result.notes||[],folders:result.folders||[]};}catch(error){toast(error.message||'تعذّر تحميل الملاحظات.');notesData={notes:[],folders:[]};}finally{notesBusy=false;if(tab==='notes')render(true);}}
 function notesPage(){
   const groups=new Map(),folderIds=new Map(),notes=notesData?.notes||[],folders=notesData?.folders||[];for(const folder of folders){if(!groups.has(folder.subject))groups.set(folder.subject,new Map());groups.get(folder.subject).set(folder.chapter,[]);folderIds.set(folder.subject+'\0'+folder.chapter,folder.id);}for(const note of notes){if(!groups.has(note.subject))groups.set(note.subject,new Map());const chapters=groups.get(note.subject);if(!chapters.has(note.chapter))chapters.set(note.chapter,[]);chapters.get(note.chapter).push(note);}
@@ -1158,14 +1071,8 @@ dialog.addEventListener('keydown',event=>{
   event.preventDefault();
   selectWheel(event.target,Number(event.target.dataset.selected)+(event.key==='ArrowDown'?1:-1),true);
 });
-dialog.addEventListener('change',event=>{
-  const form=event.target.closest('#appointment-dialog-form');
-  if (!form || event.target.name!=='calendar') return;
-  form.querySelector('[data-date-wheels]').innerHTML=appointmentDateWheels(appointmentDayKey(Date.now()+86400000),event.target.value==='hijri');
-  initAppointmentWheels(form.querySelector('[data-date-wheels]'));
-});
 dialog.addEventListener('submit',async event=>{
-  if(event.target.id!=='appointment-dialog-form')return;event.preventDefault();if(appointmentsBusy)return;const formElement=event.target,data=new FormData(formElement),calendar=data.get('calendar'),hour=wheelValue(formElement,'hour')%12+12*wheelValue(formElement,'period'),time=padWheel(hour)+':'+padWheel(wheelValue(formElement,'minute'));const year=wheelValue(formElement,'year'),month=wheelValue(formElement,'month'),day=wheelValue(formElement,'day'),date=year+'-'+padWheel(month)+'-'+padWheel(day);const dueAt=calendar==='hijri'?hijriDateToTimestamp(year,month,day,time):Date.parse(date+'T'+time+':00+03:00');if(!Number.isFinite(dueAt)||(calendar==='gregorian'&&appointmentDayKey(dueAt)!==date))return toast('تحقق من اليوم والتاريخ المختار.');appointmentsBusy=true;const submit=event.submitter;submit.disabled=true;try{const result=await socket.timeout(8000).emitWithAck('appointmentAdd',{title:data.get('title'),details:data.get('details'),dueAt});if(result.error)throw new Error(result.error);appointmentsData=[...(appointmentsData||[]),result.appointment].sort((a,b)=>a.completed-b.completed||a.due_at-b.due_at);saveAppointmentsCache();calendarSelected=appointmentDayKey(dueAt);const [year,month]=calendarSelected.split('-').map(Number);calendarCursor={year,month};dialog.close();render(true);toast('تمت إضافة الموعد.');}catch(error){toast(error.message||'تعذّرت إضافة الموعد.');submit.disabled=false;}finally{appointmentsBusy=false;}
+  if(event.target.id!=='appointment-dialog-form')return;event.preventDefault();if(appointmentsBusy)return;const formElement=event.target,data=new FormData(formElement),hour=wheelValue(formElement,'hour')%12+12*wheelValue(formElement,'period'),time=padWheel(hour)+':'+padWheel(wheelValue(formElement,'minute'));const date=data.get('noteDate');const dueAt=Date.parse(date+'T'+time+':00+03:00');if(!Number.isFinite(dueAt)||appointmentDayKey(dueAt)!==date)return toast('تحقق من اليوم والتاريخ المختار.');appointmentsBusy=true;const submit=event.submitter;submit.disabled=true;try{const result=await socket.timeout(8000).emitWithAck('appointmentAdd',{title:data.get('title'),details:data.get('details'),dueAt});if(result.error)throw new Error(result.error);appointmentsData=[...(appointmentsData||[]),result.appointment].sort((a,b)=>a.completed-b.completed||a.due_at-b.due_at);saveAppointmentsCache();calendarSelected=appointmentDayKey(dueAt);const [year,month]=calendarSelected.split('-').map(Number);calendarCursor={year,month};dialog.close();render(true);toast('تمت إضافة الموعد.');}catch(error){toast(error.message||'تعذّرت إضافة الموعد.');submit.disabled=false;}finally{appointmentsBusy=false;}
 });
 
 async function toggleEquip(item) {
@@ -1251,7 +1158,7 @@ function render(force=false) {
   document.querySelectorAll('[data-tab]').forEach(b => {
     if (room?.phase==='active' && b.dataset.tab!=='home') b.setAttribute('aria-disabled','true');
     else b.removeAttribute('aria-disabled');
-    if (b.dataset.tab===tab || (tab==='rooms' && b.closest('.dock') && b.dataset.tab==='home')) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+    if (b.dataset.tab===tab || (b.closest('.dock') && ((tab==='rooms' && b.dataset.tab==='home') || (tab==='notes' && b.dataset.tab==='appointments')))) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
   positionDockIndicator();
   const phase = !revisited && room?.phase;
@@ -1269,11 +1176,7 @@ function render(force=false) {
           if (fill) previousWidths.set(bar.getAttribute('aria-label'),{variant:bar.dataset.variant,width:getComputedStyle(fill).inlineSize});
         });
       }
-      const previousSlides=page.querySelector('.dashboard-slides');
-      const previousSlideIndex=Number(previousSlides?.dataset.index)||0;
       page.innerHTML = content;
-      const slides=page.querySelector('.dashboard-slides');
-      if (slides) showDashboardSlide(slides,key===viewKey?previousSlideIndex:0);
       page.dataset.content = content;
       if (previousWidths.size) {
         page.querySelectorAll('.animated-progress[role="progressbar"]').forEach(bar=>{
@@ -1436,6 +1339,17 @@ async function loadTextNotes() {
   } catch { textNotesError=true; }
   finally { if(tab==='notes')render(true); }
 }
+function plannerDateField(date='',required=false) {
+  return `<div class="note-date-row"><span>${required?'تاريخ الموعد':'أضف تاريخ'}</span><output id="note-date-label">${date||'اختياري'}</output><button type="button" class="secondary" data-action="textNoteDate" aria-label="اختيار التاريخ" aria-haspopup="dialog">${icon('calendar-days')}</button></div>
+    <input name="noteDate" type="hidden" value="${date}">
+    <dialog class="note-date-picker" dir="rtl" aria-labelledby="note-date-title">
+      <div class="stack"><h2 id="note-date-title">تحديد التاريخ</h2>
+      <div class="actions">${button('noteCalendar','ميلادي','secondary','calendar-days','gregorian')}${button('noteCalendar','هجري','secondary','moon','hijri')}</div>
+      <div class="appointment-wheels" data-note-wheels></div>
+      <p class="bodycopy" role="alert"></p>
+      <div class="actions">${button('applyNoteDate','تأكيد','primary','check')}${required?'':button('clearNoteDate','بدون تاريخ','secondary')}${button('closeNoteDate','إلغاء','plain')}</div></div>
+    </dialog>`;
+}
 function setupNoteDatePicker(picker,calendar) {
   picker.dataset.calendar=calendar;
   picker.querySelectorAll('[data-action=noteCalendar]').forEach(control=>{
@@ -1465,7 +1379,7 @@ function textNotesPage() {
       <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${completionMark('check',note.done)}</button>
     </article>`;
   }).join('');
-  return `<div class="inner stack text-notes-page" dir="rtl">${heading('الملاحظات')}
+  return `<div class="inner stack text-notes-page" dir="rtl">${plannerHeader()}
     <section class="panel notes-progress">${taskProgress(complete,entries.length,'تقدّم الإنجاز')}</section>
     ${button('newTextNote','أضف ملاحظة','primary wide','plus')}
     ${textNotesError?button('reloadTextNotes','تعذّر التحميل · إعادة المحاولة'):''}
@@ -1601,10 +1515,7 @@ document.addEventListener('click',event=>{
   const b = event.target.closest('[data-action]');
   if (!b) return;
   const {action,value}=b.dataset;
-  if(action==='moveDashboardSlide'){
-    const slides=page.querySelector('.dashboard-slides');
-    moveDashboardSlide(slides,Number(value));
-  } else if(action==='tourNext'){
+  if(action==='tourNext'){
     if(tourIndex>=tourSteps.length-1)endTour(true);else{tourIndex++;showTourStep();}
   } else if(action==='tourPrevious'){tourIndex=Math.max(0,tourIndex-1);showTourStep();}
   else if(action==='tourSkip')endTour(true);
@@ -1750,15 +1661,7 @@ document.addEventListener('click',event=>{
   else if(action==='newTextNote')modal('إضافة ملاحظة','',`<form id="text-note-form" class="stack">
     <label class="field">الملاحظة<textarea name="body" rows="5" maxlength="4000" placeholder="اكتب اللي في بالك…" required></textarea></label>
     ${noteIconPicker()}
-    <div class="note-date-row"><span>أضف تاريخ</span><output id="note-date-label">اختياري</output><button type="button" class="secondary" data-action="textNoteDate" aria-label="اختيار تاريخ الملاحظة" aria-haspopup="dialog">${icon('calendar-days')}</button></div>
-    <input name="noteDate" type="hidden">
-    <dialog class="note-date-picker" dir="rtl" aria-labelledby="note-date-title">
-      <div class="stack"><h2 id="note-date-title">تحديد التاريخ</h2>
-      <div class="actions">${button('noteCalendar','ميلادي','secondary','calendar-days','gregorian')}${button('noteCalendar','هجري','secondary','moon','hijri')}</div>
-      <div class="appointment-wheels" data-note-wheels></div>
-      <p class="bodycopy" role="alert"></p>
-      <div class="actions">${button('applyNoteDate','تأكيد','primary','check')}${button('clearNoteDate','بدون تاريخ','secondary')}${button('closeNoteDate','إلغاء','plain')}</div></div>
-    </dialog>
+    ${plannerDateField()}
     <p role="status" class="bodycopy"></p>
     <div class="actions"><button type="submit" class="primary">حفظ الملاحظة</button>${button('close','إلغاء')}</div></form>`);
   else if(action==='textNoteDate'){
@@ -1784,7 +1687,6 @@ document.addEventListener('click',event=>{
     dialog.querySelector('#note-date-label').textContent=input.value||'اختياري';
     picker.close();
   }
-  else if(action==='absenceCalculator')openAbsenceCalculator();
   else if (action==='duration') {
     chosen=+value; render(true);
   } else if(action==='headerBack'){
