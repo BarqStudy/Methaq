@@ -10,7 +10,7 @@ test('expires cosmetics and Pro, preserves Special, and records each verified ch
   await membership.grantCosmetic('101','owl');assert.deepEqual(await membership.cosmetics('101'),{owl:now+cosmeticDuration});
   now+=cosmeticDuration;assert.deepEqual(await membership.cosmetics('101'),{});
   await membership.grantCosmetic('101','owl');assert.equal((await membership.cosmetics('101')).owl,now+cosmeticDuration);
-  assert.deepEqual(await membership.appearance('101'),{mode:'light',palette:'emerald',transparency:24});
+  assert.deepEqual(await membership.appearance('101'),{mode:'dark',palette:'obsidian',transparency:24});
   await membership.setAppearance('101','dark','blue',42);await membership.setAppearance('101','light','blue');
   assert.deepEqual({...await membership.appearance('101')},{mode:'light',palette:'blue',transparency:42});
   const pro=await membership.newInvoice('101','pro');const payment={user:101,amount:50,currency:'XTR',charge:'first-charge'};

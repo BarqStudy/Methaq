@@ -1,4 +1,4 @@
-import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties,noteIcons } from './catalog.js?v=20261212-4';
+import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties,noteIcons } from './catalog.js?v=20261212-7';
 import { readRoomInvite,readReferralInvite,telegramInviteUrl } from './invite.js';
 import {UNIVERSITY_GROUPS_DATA,normalizeGroupLink} from './university-directory.js?v=3';
 let directorySearch='';
@@ -1178,7 +1178,7 @@ function applyAppearance() {
   dialog.querySelectorAll('.settings-mode [data-action=mode]').forEach(control=>{
     control.setAttribute('aria-pressed',String(control.dataset.value===mode));
   });
-  const background = mode==='dark' ? '#121417' : '#ffffff';
+  const background = mode==='dark' ? (palette==='obsidian' && !theme?'#101011':'#121417') : '#ffffff';
   const meta=document.querySelector('meta[name="theme-color"]');
   if (meta.content!==background) {
     meta.content = background;

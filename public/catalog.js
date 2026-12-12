@@ -43,9 +43,10 @@ export const premiumOnly = new Set(['eraser','owl','steadfast','frame','timekeep
   ...Object.keys(specialties)]);
 
 export const glassRange = { min:12, max:46, defaultValue:24 };
-export const defaultAppearance = { mode:'light', palette:'emerald', transparency:glassRange.defaultValue };
+export const defaultAppearance = { mode:'dark', palette:'obsidian', transparency:glassRange.defaultValue };
 
 export const palettes = {
+  obsidian: { label:'أسود', swatch:'#101011' },
   emerald: { label:'زمردي', swatch:'#55dbae' },
   blue: { label:'أزرق', swatch:'#7cb9f7' },
   violet: { label:'بنفسجي', swatch:'#b59aff', premium:true },

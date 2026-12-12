@@ -460,3 +460,21 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
 }
 .quick-sheet-actions button > i { color:var(--muted); }
 .quick-sheet-actions .tile-icon { width:44px; height:44px; border-radius:14px; }
+
+:root[data-palette="obsidian"]:not([data-specialty]) {
+  --accent:#343438;
+  --accent-ink:#fff;
+  --accent-soft:#34343819;
+  --accent-line:#34343855;
+}
+:root[data-mode="dark"][data-palette="obsidian"]:not([data-specialty]) {
+  --accent:#dedee3;
+  --accent-ink:#101011;
+  --accent-soft:#dedee325;
+  --accent-line:#dedee35c;
+  --ios-canvas:#101011;
+  --ios-sheet:#1c1c1e;
+  --ios-card:#242426;
+  --panel:#19191b;
+  --surface:#141416;
+}
