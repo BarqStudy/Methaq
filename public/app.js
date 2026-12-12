@@ -1717,8 +1717,6 @@ document.addEventListener('click',event=>{
     directoryCategory=value;
     render(true);
     window.scrollTo({top:0,behavior:'instant'});
-  } else if(action==='groupGuide'){
-    modal('دليلك للمجموعات','اختر فئة أو ابحث باسم القروب. زر الانضمام يتفعّل عند توفر رابط القروب.',button('close','إغلاق','secondary'));
   } else if(action==='dockQuick'){
     if(dialog.open)return;
     dialog.innerHTML=`<section class="quick-sheet stack" aria-labelledby="quick-sheet-title">
@@ -2177,7 +2175,7 @@ function directoryPage() {
   return `<div class="inner directory-page" dir="rtl">${heading(title)}
     <label class="liquid-glass directory-search">${icon('search')}<input type="search" id="directory-search" aria-label="بحث في جميع القروبات" placeholder="بحث عن قروب، كلية، أو مسار…" value="${esc(directorySearch)}"></label>
     <div id="directory-results" aria-live="polite">${directoryResults()}</div>
-    ${button('groupGuide','دليلك للمجموعات 🏔️','secondary wide group-guide','info')}</div>`;
+  </div>`;
 }
 page.addEventListener('input',event=>{
   if(event.target.id!=='directory-search')return;

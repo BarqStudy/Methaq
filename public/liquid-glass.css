@@ -312,7 +312,6 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
 }
 [data-group-tone] .directory-icon{background:color-mix(in srgb,var(--group-tone) 22%,var(--surface));color:var(--text)}
 .group-list .directory-join{white-space:nowrap;min-height:44px}
-.group-guide{margin-block:14px;border-radius:999px}
 @media(prefers-reduced-motion:no-preference){
   .group-hub .directory-row,.group-list .directory-join{transition:scale .3s cubic-bezier(.32,.72,0,1)}
   .group-list{animation:group-enter .38s cubic-bezier(.32,.72,0,1)}
