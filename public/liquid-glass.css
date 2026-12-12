@@ -318,3 +318,95 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   .group-list{animation:group-enter .38s cubic-bezier(.32,.72,0,1)}
 }
 @keyframes group-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* Compact iPhone-style surfaces for the app and its sheets. */
+:root[data-mode] {
+  --ios-sheet:color-mix(in srgb,var(--theme-primary) 6%,#f2f2f7);
+  --ios-card:color-mix(in srgb,var(--theme-secondary) 5%,#fff);
+  --ios-hairline:color-mix(in srgb,var(--text) 11%,transparent);
+  --ios-canvas:color-mix(in srgb,var(--theme-primary) 6%,#f2f2f7);
+  background:var(--ios-canvas);
+}
+:root[data-mode="dark"] {
+  --ios-sheet:color-mix(in srgb,var(--theme-primary) 8%,#1c1c1e);
+  --ios-card:color-mix(in srgb,var(--theme-secondary) 7%,#242426);
+  --ios-canvas:color-mix(in srgb,var(--theme-primary) 5%,#111113);
+}
+:root[data-mode] .ios-content {
+  background:radial-gradient(ellipse at 90% 0%,color-mix(in srgb,var(--theme-primary) 16%,transparent),transparent 320px),
+    var(--ios-canvas);
+}
+:root[data-mode] .profile-bar { padding-block:8px; }
+:root[data-mode] .profile-bar :is(#account,#header-back,#settings-top) {
+  background:color-mix(in srgb,var(--ios-card) 88%,transparent);
+  border-color:var(--ios-hairline);
+  box-shadow:0 4px 12px #0000000d;
+}
+:root[data-mode] :is(.student-dashboard .dashboard-hero,.directory-entries .directory-row) {
+  background:var(--ios-card);
+  border:1px solid var(--ios-hairline);
+  box-shadow:0 7px 20px #0000000c;
+}
+:root[data-mode] .student-dashboard .dashboard-shortcuts button {
+  background:var(--ios-sheet);
+  border-color:var(--ios-hairline);
+}
+:root[data-mode] dialog.bottom-sheet:not(:has(.appointment-reminder)) {
+  width:min(100%,430px);
+  border:1px solid var(--ios-hairline);
+  border-block-end:0;
+  border-radius:30px 30px 0 0;
+  background:var(--ios-sheet);
+  color:var(--text);
+  box-shadow:0 -14px 45px #0003;
+}
+:root[data-mode] dialog.bottom-sheet::backdrop {
+  background:#0006;
+  -webkit-backdrop-filter:blur(3px);
+  backdrop-filter:blur(3px);
+}
+.sheet-grabber::before { width:40px; height:4px; }
+:root[data-mode] dialog.bottom-sheet :is(.field input,.field textarea,.appointment-wheels,.settings-mode) {
+  background:var(--ios-card);
+  border-color:var(--ios-hairline);
+}
+:root[data-mode] dialog.bottom-sheet .settings-page .panel {
+  background:var(--ios-card);
+  border-color:var(--ios-hairline);
+  box-shadow:none;
+}
+:root[data-mode] .dock.dock-dual .dock-links {
+  background:color-mix(in srgb,var(--ios-card) 92%,transparent);
+  border-color:var(--ios-hairline);
+  box-shadow:0 8px 24px #0002;
+}
+@media (min-width:620px) {
+  :root[data-mode] {
+    --ios-frame-inset:12px;
+    background:radial-gradient(ellipse at 50% 16%,#3c4048,#202227 70%);
+  }
+  :root[data-mode] body { max-width:430px; padding-block:20px; background:var(--ios-canvas); }
+  .ios-content { min-height:calc(100dvh - 40px); }
+  :root[data-mode] body::after {
+    content:"";
+    position:fixed;
+    z-index:90;
+    pointer-events:none;
+    inset-block:var(--ios-frame-inset);
+    inset-inline:calc((100% - 446px) / 2);
+    border:8px solid #17181b;
+    border-radius:46px;
+    box-shadow:0 0 0 1px #ffffff28,0 18px 55px #0007,0 0 0 16px #25272d;
+  }
+  :root[data-mode] .profile-bar { top:24px; }
+  :root[data-mode] .dock.dock-dual { bottom:34px; }
+  :root[data-mode] dialog.bottom-sheet {
+    bottom:20px;
+    max-height:calc(100dvh - 56px);
+  }
+  :root[data-mode] dialog.bottom-sheet:not(:has(.appointment-reminder)) {
+    width:414px;
+    border-radius:30px 30px 28px 28px;
+    border-block-end:1px solid var(--ios-hairline);
+  }
+}
