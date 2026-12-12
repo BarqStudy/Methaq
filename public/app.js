@@ -1,4 +1,4 @@
-import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties,noteIcons } from './catalog.js?v=20261212-3';
+import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties,noteIcons } from './catalog.js?v=20261212-4';
 import { readRoomInvite,readReferralInvite,telegramInviteUrl } from './invite.js';
 import {UNIVERSITY_GROUPS_DATA,normalizeGroupLink} from './university-directory.js?v=3';
 let directorySearch='';
@@ -174,11 +174,11 @@ const dialProgress = (minutes) => minutes<=25 ? Math.max(0,minutes) : Math.min(1
 const durationDialProgress = (minutes) => Math.max(0,Math.min(100,(Number(minutes)-5)*100/175));
 function decorationStyle() {
   const key = profile?.equipped?.decoration;
-  return key ? 'data-decoration="'+key+'" style="--decoration:'+storeArt[key]+'"' : '';
+  return specialties[key] ? 'data-decoration="'+key+'" style="--decoration:'+storeArt[key]+'"' : '';
 }
 function decorationIcon() {
   const key = profile?.equipped?.decoration;
-  return key ? '<span class="decoration-art" aria-hidden="true">'+icon(items[key][3])+'</span>' : '';
+  return specialties[key] ? '<span class="decoration-art" aria-hidden="true">'+icon(items[key][3])+'</span>' : '';
 }
 function pendingInvite() {
   if (!incomingInvite || isInvite()) return '';

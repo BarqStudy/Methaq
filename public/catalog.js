@@ -1,22 +1,15 @@
 export const sections = ['الحماية والوقت','الألقاب والشارات','التفاعلات','الثيمات'];
 export const sectionGroups = [0,2,3,4];
 export const specialties = {
-  medic: ['أخضر هادئ','leaf','#62a58e','#8aa5a5'],
-  engineer: ['ذهبي دافئ','flame','#c89558','#a77762'],
-  artist: ['بنفسجي غباري','gem','#9b83bd','#ad8fa9'],
-  coder: ['أزرق ملكي','diamond','#6f91be','#788ba4'],
-  pharmacy: ['أخضر زيتوني','sprout','#87975c','#b1a57a'],
-  dentistry: ['أزرق فضي','shell','#91aeb7','#a3a9be'],
-  nursing: ['وردي دافئ','sun','#c18779','#bfa08a'],
-  law: ['بني نحاسي','circle','#b58561','#a29277'],
-  business: ['رمادي مزرق','layers','#8293ae','#8a809d'],
-  architecture: ['بني طيني','mountain','#b57e69','#c1a181'],
-  education: ['بنفسجي فاتح','flower-2','#a092ba','#9aacc2'],
-  psychology: ['وردي بنفسجي','moon','#ab7895','#9283a4'],
-  chemistry: ['أزرق فيروزي','waves','#5f9da3','#7794ad'],
-  languages: ['وردي غباري','flower','#b98b99','#b89e91'],
-  accounting: ['أخضر غابي','trees','#7e9a76','#a1a68a'],
-  eternal: ['ذهبي بنفسجي','sparkles','#c5a46c','#9a86b3']
+  medic: ['زمرد','leaf','#62a58e','#8aa5a5'],
+  engineer: ['ذهب','flame','#c89558','#a77762'],
+  artist: ['بنفسج','gem','#9b83bd','#ad8fa9'],
+  coder: ['بحر','diamond','#6f91be','#788ba4'],
+  dentistry: ['فضة','shell','#91aeb7','#a3a9be'],
+  nursing: ['ورد','sun','#c18779','#bd8ea4'],
+  law: ['نحاس','circle','#a66f5e','#916f64'],
+  business: ['فحم','layers','#787b89','#8a809d'],
+  chemistry: ['فيروز','waves','#5f9da3','#7794ad']
 };
 export const items = {
   shield: [0,'درع الطوارئ',100,'shield','يحمي سلسلة التزامك عند الانسحاب أو انقطاع الاتصال.'],
@@ -46,8 +39,6 @@ export const items = {
 
 export const rewards = { achievement:45, steadfast:25, withdrawal:20 };
 export const successReward = rewards.achievement;
-export const specialOnly = new Set(['eternal']);
-// 29 of the 36 visible products (about 80%) require an active membership.
 export const premiumOnly = new Set(['eraser','owl','steadfast','frame','timekeeper','deepwork','duo_leader','honor_badge','focus_star','elite','diamond_mind','legend','horn',
   ...Object.keys(specialties)]);
 
