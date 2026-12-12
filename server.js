@@ -6,7 +6,7 @@ import { Telegraf, Markup } from 'telegraf';
 import { items,glassRange,defaultAppearance,palettes,rewards,successReward,referralPoints,noteIcons } from './public/catalog.js';
 import { createMembership } from './membership.js';
 import { roomInviteUrl } from './public/invite.js';
-import { UNIVERSITY_GROUP_IDS, normalizeGroupLink } from './public/university-directory.js';
+import { UNIVERSITY_GROUP_IDS, UNIVERSITY_GROUPS_DATA, normalizeGroupLink } from './public/university-directory.js';
 import { createDatabase } from './database.js';
 
 const { BOT_TOKEN, BOT_USERNAME, APP_SHORT_NAME, PUBLIC_URL } = process.env;
@@ -38,6 +38,7 @@ await db.exec(`
   CREATE INDEX IF NOT EXISTS referrals_inviter ON referrals(inviter);
   CREATE TABLE IF NOT EXISTS referral_codes(player TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE);
   CREATE TABLE IF NOT EXISTS telegram_students(id TEXT PRIMARY KEY,name TEXT NOT NULL,handle TEXT);
+  CREATE TABLE IF NOT EXISTS university_groups(id TEXT PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL, created_at BIGINT NOT NULL);
   CREATE TABLE IF NOT EXISTS university_group_links(id TEXT PRIMARY KEY, url TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS delegated_admins(id TEXT PRIMARY KEY);
   CREATE TABLE IF NOT EXISTS banned_students(id TEXT PRIMARY KEY, banned_by TEXT NOT NULL, banned_at BIGINT NOT NULL);
@@ -449,8 +450,23 @@ io.on('connection', async(socket) => {
       return {...row,role,banned:Boolean(restriction),removed:Boolean(restriction?.removed)};
     }))};
   });
+  adminAction('adminAddUniversityGroup', async({title,category,url}) => {
+    const name=typeof title==='string'?title.trim():'';
+    const link=normalizeGroupLink(url);
+    if (!name || name.length>80) fail('أدخل اسمًا للقروب لا يتجاوز 80 حرفًا.');
+    if (typeof category!=='string' || (category!=='' && !Object.hasOwn(UNIVERSITY_GROUPS_DATA,category))) fail('اختر قسمًا صالحًا.');
+    if (!link) fail('أدخل رابط تليجرام صالحًا يبدأ بـ t.me.');
+    const group='custom-'+randomUUID();
+    await transaction(async()=>{
+      await run('INSERT INTO university_groups(id,title,category,created_at) VALUES(?,?,?,?)',group,name,category,clock.now());
+      await run('INSERT INTO university_group_links(id,url) VALUES(?,?)',group,link);
+    });
+    io.emit('universityGroupLinkChanged',{group,url:link});
+    return {ok:true};
+  });
   adminAction('adminSaveGroupLink', async({group,url}) => {
-    if (!UNIVERSITY_GROUP_IDS.has(group) || typeof url!=='string') fail('اختر قروبًا أو قناة من القائمة.');
+    if (typeof group!=='string' || typeof url!=='string' ||
+        (!UNIVERSITY_GROUP_IDS.has(group) && !await query('SELECT id FROM university_groups WHERE id=?',group))) fail('اختر قروبًا أو قناة من القائمة.');
     const link = normalizeGroupLink(url);
     if (url.trim() && !link) fail('أدخل رابط تليجرام صالحًا يبدأ بـ t.me.');
     if (link) {
@@ -752,6 +768,10 @@ io.on('connection', async(socket) => {
   });
 });
 
+app.get('/api/university-groups',async(_req,res)=>{
+  res.set('Cache-Control','no-store');
+  res.json(await db.all('SELECT id,title,category FROM university_groups ORDER BY created_at DESC,id'));
+});
 app.get('/api/university-group-links',async(_req,res)=>{
   res.set('Cache-Control','no-store');
   const rows = await db.all('SELECT id,url FROM university_group_links');

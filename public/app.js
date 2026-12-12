@@ -3,7 +3,7 @@ import { readRoomInvite,readReferralInvite,telegramInviteUrl } from './invite.js
 import {UNIVERSITY_GROUPS_DATA,normalizeGroupLink} from './university-directory.js?v=3';
 let directorySearch='';
 let directoryCategory=null;
-let groupLinks={}, groupLinksRequest=0;
+let groupLinks={}, customUniversityGroups=[], groupLinksRequest=0;
 
 const telegramLaunch = /(?:^#|[&?])tgWebApp/.test(location.hash) || new URLSearchParams(location.search).has('tgWebAppStartParam')
   || sessionStorage.getItem('__telegram__initParams');
@@ -905,14 +905,37 @@ dialog.addEventListener('submit',event=>{
   purchase(form.dataset.item, Number(form.dataset.quantity),skip);
 });
 
+function universityGroupCategories() {
+  return Object.entries(UNIVERSITY_GROUPS_DATA).map(([key,category])=>{
+    const entries=customUniversityGroups.filter(group=>group.category===key);
+    return [key,{...category,sections:entries.length?[...category.sections,{title:'قروبات مضافة',entries}]:category.sections}];
+  });
+}
+function groupLinkOptions() {
+  const independent=customUniversityGroups.filter(group=>!group.category);
+  const categories=universityGroupCategories().map(([,category])=>category);
+  if (independent.length) categories.push({title:'قروبات مستقلة',sections:[{entries:independent}]});
+  return '<option value="">اختر من الدليل</option>'+categories.map(category=>`<optgroup label="${esc(category.title)}">
+    ${category.sections.flatMap(section=>section.entries.map(group=>`<option value="${esc(group.id)}">${esc(group.title)}</option>`)).join('')}
+  </optgroup>`).join('');
+}
+function adminAddGroupForm() {
+  return `<section class="panel stack"><h2>إضافة قروب جامعة</h2>
+    <form id="admin-add-group-form" class="stack">
+      <label class="field">اسم القروب<input name="title" maxlength="80" required></label>
+      <label class="field">مكان العرض<select name="category">
+        <option value="">مستقل في صفحة القروبات</option>
+        ${Object.entries(UNIVERSITY_GROUPS_DATA).map(([key,category])=>`<option value="${key}">${esc(category.title)}</option>`).join('')}
+      </select></label>
+      <label class="field">رابط تليجرام<input name="url" dir="ltr" inputmode="url" maxlength="250" placeholder="https://t.me/…" required></label>
+      <button type="submit" class="primary">${icon('plus')} أضف القروب</button>
+    </form></section>`;
+}
 function adminGroupLinkForm() {
   return `<section class="panel stack"><h2>روابط قروبات الجامعة</h2>
     <form id="admin-group-link-form" class="stack">
       <label class="field">القروب أو القناة<select name="group" required>
-        <option value="">اختر من الدليل</option>
-        ${Object.values(UNIVERSITY_GROUPS_DATA).map(category=>`<optgroup label="${esc(category.title)}">
-          ${category.sections.flatMap(section=>section.entries.map(group=>`<option value="${group.id}">${esc(group.title)}</option>`)).join('')}
-        </optgroup>`).join('')}
+        ${groupLinkOptions()}
       </select></label>
       <label class="field">رابط تليجرام<input name="url" dir="ltr" inputmode="url" maxlength="250" placeholder="https://t.me/…" autocomplete="off" disabled></label>
       <p class="bodycopy">اترك الرابط فارغًا واحفظ لإلغاء رابط الانضمام.</p>
@@ -928,15 +951,25 @@ function fillGroupLinkForm(form) {
 async function loadGroupLinks() {
   const request=++groupLinksRequest;
   try {
-    const response=await fetch('/api/university-group-links',{cache:'no-store'});
-    if (!response.ok) return;
-    const links=await response.json();
+    const [linkResponse,groupResponse]=await Promise.all([
+      fetch('/api/university-group-links',{cache:'no-store'}),
+      fetch('/api/university-groups',{cache:'no-store'})
+    ]);
+    if (!linkResponse.ok) return;
+    const [links,groups]=await Promise.all([linkResponse.json(),groupResponse.ok?groupResponse.json():customUniversityGroups]);
     if (request!==groupLinksRequest) return;
     const form=page.querySelector('#admin-group-link-form');
     const url=form?.elements.url;
     const pristine=url && url.value===(groupLinks[form.elements.group.value]||'');
     groupLinks=links;
-    if (pristine && !form.querySelector('select').disabled) fillGroupLinkForm(form);
+    customUniversityGroups=groups;
+    if (form && !form.elements.group.disabled) {
+      const select=form.elements.group;
+      const selected=select.value;
+      select.innerHTML=groupLinkOptions();
+      select.value=selected;
+      if (pristine) fillGroupLinkForm(form);
+    }
     if (tab==='groups') {
       const results=page.querySelector('#directory-results');
       if(results) results.innerHTML=directoryResults();
@@ -947,7 +980,7 @@ function adminPage() {
   if (!profile?.admin) return '';
   const {students=[]} = adminData || {};
   return `<div class="inner admin-page">${heading('لوحة الإدارة','إدارة الحسابات وروابط الجامعة')}
-    <div class="stack">${adminGroupLinkForm()}<section class="panel stack"><h2>الطلاب</h2>
+    <div class="stack">${adminAddGroupForm()}${adminGroupLinkForm()}<section class="panel stack"><h2>الطلاب</h2>
       <form id="admin-search-form" class="join-code"><label class="field">ابحث عن طالب<input name="search" value="${esc(adminSearch)}" placeholder="الاسم أو @username أو معرّف تليجرام"></label>
       <button class="secondary">${icon('search')} بحث</button></form>
       ${students.map(student=>{
@@ -1935,6 +1968,22 @@ page.addEventListener('submit',event=>{
     window.scrollTo({top:0,behavior:'instant'});
     return;
   }
+  if (formElement.id==='admin-add-group-form') {
+    event.preventDefault();
+    const submit=formElement.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
+    const data=new FormData(formElement);
+    if (!normalizeGroupLink(data.get('url'))) return toast('أدخل رابط تليجرام صالحًا يبدأ بـ t.me.');
+    if (!socket?.connected) return toast('الاتصال غير متاح.');
+    submit.disabled=true;
+    socket.timeout(5000).emitWithAck('adminAddUniversityGroup',Object.fromEntries(data)).then(result=>{
+      if (result.error) throw new Error(result.error);
+      formElement.reset();
+      toast('تمت إضافة القروب.');
+      return loadGroupLinks();
+    }).catch(error=>toast(error.message||'تعذّرت إضافة القروب.')).finally(()=>{submit.disabled=false;});
+    return;
+  }
   if (formElement.id==='admin-group-link-form') {
     event.preventDefault();
     saveGroupLink(formElement);
@@ -2146,11 +2195,13 @@ function normalizeDirectoryText(value) {
 }
 function directoryResults() {
   const query=normalizeDirectoryText(directorySearch).trim();
-  const categories=Object.entries(UNIVERSITY_GROUPS_DATA);
-  if(!query&&!directoryCategory) return `<div class="group-hub">${categories.map(([key,category])=>{
+  const categories=universityGroupCategories();
+  const atRoot=!query&&!directoryCategory;
+  const hub=atRoot?`<div class="group-hub">${categories.map(([key,category])=>{
     const count=category.sections.reduce((total,section)=>total+section.entries.length,0);
     return directoryRow(category.icon,category.title,`${count} مجموعة وقناة${category.subtitle?' · '+category.subtitle:''}`,`data-action="groupCategory" data-value="${key}" data-group-tone="${key}"`);
-  }).join('')}</div>`;
+  }).join('')}</div>`:'';
+  categories.push(['',{title:'قروبات مستقلة',icon:'users',sections:[{entries:customUniversityGroups.filter(group=>!group.category)}]}]);
   const words=query.split(/\s+/);
   const lists=categories.flatMap(([key,category])=>{
     if(!query&&key!==directoryCategory)return [];
@@ -2163,12 +2214,12 @@ function directoryResults() {
       return `<section class="panel directory-list group-list" data-group-tone="${key}"><h2>${esc(section.title||category.title)}</h2>${rows.map(group=>{
         const link=normalizeGroupLink(groupLinks[group.id]);
         return `<div class="directory-row"><span class="directory-icon">${icon(section.icon||category.icon)}</span>
-          <span class="directory-copy"><strong>${esc(group.title)}</strong><small>${esc(group.subtitle)}</small></span>
+          <span class="directory-copy"><strong>${esc(group.title)}</strong>${group.subtitle?`<small>${esc(group.subtitle)}</small>`:''}</span>
           ${link?`<a class="secondary directory-join" href="${esc(link)}" target="_blank" rel="noopener noreferrer">انضمام</a>`:'<button type="button" class="secondary directory-join" disabled aria-label="رابط الانضمام غير متاح">انضمام</button>'}</div>`;
       }).join('')}</section>`;
     });
   }).join('');
-  return lists||'<p class="panel bodycopy">لا توجد نتائج.</p>';
+  return hub+lists||'<p class="panel bodycopy">لا توجد نتائج.</p>';
 }
 function directoryPage() {
   const title=UNIVERSITY_GROUPS_DATA[directoryCategory]?.title||'قروبات الجامعة';

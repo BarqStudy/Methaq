@@ -85,6 +85,17 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   assert.deepEqual(await directoryLinks(),{[group]:'https://t.me/+Study_Invite-7'});
   assert.deepEqual(await command(host,'adminSaveGroupLink',{group,url:''}),{ok:true});
   assert.deepEqual(await directoryLinks(),{});
+  const newGroup={title:'قروب الاختبارات',category:'colleges',url:'t.me/exams_group'};
+  assert.ok((await command(recipient,'adminAddUniversityGroup',newGroup)).error);
+  assert.ok((await command(host,'adminAddUniversityGroup',{...newGroup,category:'invalid'})).error);
+  assert.deepEqual(await command(host,'adminAddUniversityGroup',newGroup),{ok:true});
+  assert.deepEqual(await command(host,'adminAddUniversityGroup',{...newGroup,title:'قروب مستقل',category:''}),{ok:true});
+  const groupResponse=await fetch('http://127.0.0.1:'+http.address().port+'/api/university-groups');
+  assert.equal(groupResponse.status,200);
+  const customGroups=await groupResponse.json();
+  assert.deepEqual(customGroups.map(item=>item.category).sort(),['','colleges']);
+  assert.deepEqual(Object.values(await directoryLinks()),['https://t.me/exams_group','https://t.me/exams_group']);
+
   const promoted = once(recipient,'profile');
   assert.deepEqual(await command(host,'adminSetRole',{student:'102',enabled:true}),{ok:true});
   assert.equal((await promoted)[0].adminRole,'admin');
