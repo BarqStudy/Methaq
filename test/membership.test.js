@@ -6,7 +6,11 @@ test('expires cosmetics and Pro, preserves Special, and records each verified ch
   const [{createMembership,cosmeticDuration},{createDatabase}]=await Promise.all([import('../membership.js'),import('../database.js')]);
   const db=await createDatabase();
   await db.exec(`CREATE TABLE players(id TEXT PRIMARY KEY,inventory TEXT);INSERT INTO players VALUES ('101','{"owl":1,"coffee":1}');`);
+  await db.exec(`CREATE TABLE appearances(player TEXT PRIMARY KEY,mode TEXT NOT NULL,palette TEXT NOT NULL,transparency INTEGER NOT NULL);
+    INSERT INTO appearances VALUES ('legacy','light','emerald',24),('customized','light','blue',24);`);
   let now=Date.now();const membership=await createMembership(db,()=>now);
+  assert.deepEqual({...await membership.appearance('legacy')},{mode:'dark',palette:'obsidian',transparency:24});
+  assert.deepEqual({...await membership.appearance('customized')},{mode:'light',palette:'blue',transparency:24});
   await membership.grantCosmetic('101','owl');assert.deepEqual(await membership.cosmetics('101'),{owl:now+cosmeticDuration});
   now+=cosmeticDuration;assert.deepEqual(await membership.cosmetics('101'),{});
   await membership.grantCosmetic('101','owl');assert.equal((await membership.cosmetics('101')).owl,now+cosmeticDuration);

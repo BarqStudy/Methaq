@@ -1,4 +1,4 @@
-import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties,noteIcons } from './catalog.js?v=20261212-7';
+import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties,noteIcons } from './catalog.js?v=20261212-8';
 import { readRoomInvite,readReferralInvite,telegramInviteUrl } from './invite.js';
 import {UNIVERSITY_GROUPS_DATA,normalizeGroupLink} from './university-directory.js?v=3';
 let directorySearch='';
@@ -837,7 +837,10 @@ async function openNoteViewer(noteId){const selected=notesData?.notes.find(note=
 async function pdfImage(data){const image=new Image();image.src=data;await image.decode();const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0);return {data:canvas.toDataURL('image/jpeg',.86),width:canvas.width,height:canvas.height};}
 async function prepareSubjectPdf(subject){try{await Promise.all((notesData?.notes||[]).filter(note=>note.subject===subject).map(fetchNoteImage));return subjectPdf(subject);}catch{return toast('تعذّر تحميل صور ملف PDF.');}}
 async function subjectPdf(subject){const entries=(notesData?.notes||[]).filter(note=>note.subject===subject).sort((a,b)=>a.created_at-b.created_at);if(!entries.length)return toast('لا توجد صور لهذه المادة.');const PDF=window.jspdf?.jsPDF;if(!PDF)return toast('تعذّر تشغيل عارض PDF.');const preview=window.open('','_blank');try{const pdf=new PDF({unit:'mm',format:'a4',compress:true});for(let index=0;index<entries.length;index++){if(index)pdf.addPage();const image=await pdfImage(entries[index].image_data);const ratio=Math.min(190/image.width,277/image.height);const width=image.width*ratio,height=image.height*ratio;pdf.addImage(image.data,'JPEG',(210-width)/2,(297-height)/2,width,height,undefined,'FAST');}const url=pdf.output('bloburl');if(preview)preview.location.href=url;else pdf.save(subject+'.pdf');setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(error){preview?.close();toast('تعذّر إنشاء ملف PDF.');}}
-function settingsPage(){const cards=Object.entries(specialties).map(([key,[label,symbol,first,second]])=>{const selected=profile?.equipped?.decoration===key;return `<button type="button" class="theme-gallery-card specialty-choice" data-action="equip" data-value="${key}" aria-pressed="${selected}" style="--theme-a:${first};--theme-b:${second}"><span class="theme-status"></span><span class="theme-mini specialty-mini">${icon(symbol)}</span><strong>${label}</strong></button>`;}).join('');return `<div class="inner settings-page">${heading('الإعدادات')}<div data-settings-admin>${settingsAdminAccess()}</div><section class="panel gallery-section"><div class="gallery-title"><h2>الثيمات</h2></div><div class="theme-gallery-grid specialty-gallery">${cards}</div></section>${completionGallery()}${progressGallery()}<section class="panel appearance-overview settings-share"><h2>شارك ميثاق</h2><button class="share-morph" type="button" data-action="copyPlatform" aria-label="نسخ رابط ميثاق"><span class="share-morph-icon" aria-hidden="true">${icon('copy')}${icon('check')}</span><span class="share-morph-label" aria-hidden="true"><span>نسخ الرابط</span><span>تم النسخ</span></span></button></section></div>`;}
+function settingsPage(){const cards=Object.entries(specialties).map(([key,[label,symbol,first,second]])=>{const selected=profile?.equipped?.decoration===key;return `<button type="button" class="theme-gallery-card specialty-choice" data-action="equip" data-value="${key}" aria-pressed="${selected}" style="--theme-a:${first};--theme-b:${second}"><span class="theme-status"></span><span class="theme-mini specialty-mini">${icon(symbol)}</span><strong>${label}</strong></button>`;}).join('');return `<div class="inner settings-page">${heading('الإعدادات')}<div data-settings-admin>${settingsAdminAccess()}</div><section class="panel gallery-section"><div class="gallery-title"><h2>الثيمات</h2></div><div class="theme-gallery-grid specialty-gallery">
+  <button type="button" class="theme-gallery-card specialty-choice" data-action="selectBlackTheme" aria-pressed="${isBlackTheme()}" style="--theme-a:#77777d;--theme-b:#48484f">
+    <span class="theme-status"></span><span class="theme-mini specialty-mini">${icon('moon')}</span><strong>أسود</strong>
+  </button>${cards}</div></section>${completionGallery()}${progressGallery()}<section class="panel appearance-overview settings-share"><h2>شارك ميثاق</h2><button class="share-morph" type="button" data-action="copyPlatform" aria-label="نسخ رابط ميثاق"><span class="share-morph-icon" aria-hidden="true">${icon('copy')}${icon('check')}</span><span class="share-morph-label" aria-hidden="true"><span>نسخ الرابط</span><span>تم النسخ</span></span></button></section></div>`;}
 function shopItems(groupIndex) {
   const p = profile;
   return `<p class="bodycopy section-rule">${icon('layers')} ${[1,2,4,5].includes(groupIndex)?'في هذا القسم يُفعّل منتج واحد فقط.':'في هذا القسم يُستخدم منتج واحد في كل مرة.'}</p>
@@ -1145,15 +1148,21 @@ async function toggleEquip(item) {
   }catch(error){visualUpdatePending=false;profile.equipped=previous;applyAppearance();render(true);toast(error.message||'تعذّر تفعيل الثيم.');}
 }
 
+function isBlackTheme() {
+  const {mode,palette}=profile?.appearance||defaultAppearance;
+  return mode==='dark' && palette==='obsidian' && !specialties[profile?.equipped?.decoration];
+}
+
 function applyAppearance() {
   document.documentElement.style.setProperty('--glass-transparency',(profile?.appearance?.transparency ?? glassRange.defaultValue)+'%');
   const {mode,palette} = profile?.appearance || defaultAppearance;
   dialog.querySelectorAll('.settings-mode [data-action="mode"]').forEach(button=>{
     button.setAttribute('aria-pressed',String(button.dataset.value===mode));
   });
-  dialog.querySelectorAll('.settings-sheet .specialty-choice').forEach(button=>{
+  dialog.querySelectorAll('.settings-sheet .specialty-choice[data-action=equip]').forEach(button=>{
     button.setAttribute('aria-pressed',String(button.dataset.value===profile?.equipped?.decoration));
   });
+  dialog.querySelector('[data-action=selectBlackTheme]')?.setAttribute('aria-pressed',String(isBlackTheme()));
   document.documentElement.dataset.mode = mode;
   document.documentElement.dataset.palette = palette;
   const specialty = profile?.equipped?.decoration;
@@ -1790,6 +1799,16 @@ document.addEventListener('click',event=>{
     </div>`;
     openBottomSheet(dialog);
   } else if (action==='mode' && !document.documentElement.classList.contains('mode-reveal')) animateModeChange(value,b);
+  else if(action==='selectBlackTheme'){
+    if (isBlackTheme()) return;
+    if (!socket?.connected) return toast('الاتصال غير متاح.');
+    b.disabled=true;
+    socket.timeout(5000).emitWithAck('resetAppearance',{}).then(result=>{
+      if (result.error) throw new Error(result.error);
+      animateAppearanceSurfaces();
+      toast('تم تفعيل الثيم الأسود.');
+    }).catch(error=>toast(error.message||'تعذّر تفعيل الثيم الأسود.')).finally(()=>{b.disabled=false;});
+  }
   else if(action==='equip')toggleEquip(value);
   else if(action==='useInventory'){
     if(value==='shield'||value==='eraser')emit('protect',{item:value});

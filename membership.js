@@ -12,12 +12,19 @@ export async function createMembership(db,now) {
   await db.exec(`
     CREATE TABLE IF NOT EXISTS memberships (player TEXT PRIMARY KEY,pro_until BIGINT NOT NULL DEFAULT 0,special INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS cosmetic_expiry (player TEXT NOT NULL,item TEXT NOT NULL,expires_at BIGINT NOT NULL,PRIMARY KEY(player,item));
+    CREATE TABLE IF NOT EXISTS appearance_migrations (name TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS appearances (player TEXT PRIMARY KEY,mode TEXT NOT NULL,palette TEXT NOT NULL,transparency INTEGER NOT NULL DEFAULT ${glassRange.defaultValue});
     CREATE TABLE IF NOT EXISTS custom_palettes (player TEXT PRIMARY KEY,fill TEXT NOT NULL,first_color TEXT NOT NULL,second_color TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS membership_codes (code TEXT PRIMARY KEY,plan TEXT NOT NULL,created_by TEXT NOT NULL,created BIGINT NOT NULL,redeemed_by TEXT,redeemed_at BIGINT);
     CREATE TABLE IF NOT EXISTS membership_invoices (payload TEXT PRIMARY KEY,player TEXT NOT NULL,plan TEXT NOT NULL,amount INTEGER NOT NULL,created BIGINT NOT NULL,charge TEXT UNIQUE);
     CREATE TABLE IF NOT EXISTS membership_trials (player TEXT PRIMARY KEY,started_at BIGINT NOT NULL,expires_at BIGINT NOT NULL);
   `);
+  await db.transaction(async()=>{
+    const migration=await db.run('INSERT INTO appearance_migrations(name) VALUES(?) ON CONFLICT(name) DO NOTHING','obsidian-default');
+    if (!migration.changes) return;
+    await db.run('UPDATE appearances SET mode=?,palette=? WHERE mode=? AND palette=? AND transparency=?',
+      defaultAppearance.mode,defaultAppearance.palette,'light','emerald',glassRange.defaultValue);
+  });
   const grant=async(player,plan)=>{
     const existing=await db.query('SELECT pro_until,special FROM memberships WHERE player=?',player);
     const special=plan==='special';
