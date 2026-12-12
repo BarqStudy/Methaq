@@ -205,19 +205,19 @@ function studyTabs() {
 }
 function dashboard() {
   const service = (target, symbol, label) => `<button type="button" data-tab="${target}">
-    <span>${icon(symbol)}</span>${label}
+    <span class="dashboard-shortcut-icon">${icon(symbol)}</span><strong>${label}</strong>
   </button>`;
   return `<div class="inner focus-home student-dashboard">
     <section class="dashboard-hero" ${decorationStyle()} aria-label="خدمات طلاب جامعة نجران">
       ${decorationIcon()}
       <div class="dashboard-intro"><h1>مساحتك الدراسية</h1><p>جامعة نجران</p></div>
-      <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
+    </section>
+    <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
         ${service('chapters','book-open','المذاكرة')}
         ${service('university','calendar-days','تقويم الجامعة')}
         ${service('appointments','calendar-clock','مواعيدي وملاحظاتي')}
         ${service('home','timer','مؤقت التركيز')}
-      </nav>
-    </section>
+    </nav>
     <nav class="directory-entries" aria-label="أقسام إضافية">
       ${directoryRow('users','قروبات الجامعة','','data-tab="groups"')}
     </nav>
@@ -1768,11 +1768,16 @@ document.addEventListener('click',event=>{
     modal('دليلك للمجموعات','اختر فئة أو ابحث باسم القروب. زر الانضمام يتفعّل عند توفر رابط القروب.',button('close','إغلاق','secondary'));
   } else if(action==='dockQuick'){
     if(dialog.open)return;
-    modal('إضافة سريعة','',`<div class="stack">
-      ${button('newAppointment','أضف موعد','secondary wide','calendar-plus')}
-      ${button('newTextNote','أضف ملاحظة','secondary wide','notebook-tabs')}
-      ${button('close','إغلاق','plain wide','x')}
-    </div>`);
+    dialog.innerHTML=`<section class="quick-sheet stack" aria-labelledby="quick-sheet-title">
+      <h2 id="quick-sheet-title">إضافة سريعة</h2>
+      <div class="quick-sheet-actions">
+        ${[['newAppointment','أضف موعد','calendar-plus'],['newTextNote','أضف ملاحظة','notebook-tabs']].map(([action,label,symbol])=>`
+          <button type="button" data-action="${action}"><span class="tile-icon">${icon(symbol)}</span><span>${label}</span>${icon('chevron-left')}</button>
+        `).join('')}
+      </div>
+      ${button('close','إغلاق','plain wide')}
+    </section>`;
+    openBottomSheet(dialog);
   } else if(action==='settingsSheet'){
     if(dialog.open)return;
     const mode=(profile?.appearance||defaultAppearance).mode;

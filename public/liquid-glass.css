@@ -410,3 +410,53 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
     border-block-end:1px solid var(--ios-hairline);
   }
 }
+
+:root[data-mode] .student-dashboard .dashboard-hero {
+  position:relative;
+  isolation:isolate;
+  display:flex;
+  align-items:end;
+  min-block-size:190px;
+  padding:24px;
+  overflow:hidden;
+  color:#fff;
+  background:
+    radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--theme-secondary) 53%,transparent),transparent 62%),
+    linear-gradient(145deg,color-mix(in srgb,var(--theme-primary) 44%,#10211d),#111717 82%);
+  border-color:#ffffff26;
+  box-shadow:0 14px 28px #0002;
+}
+.student-dashboard .dashboard-hero::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  background:repeating-radial-gradient(circle at 8% 18%,transparent 0 22px,#ffffff1c 23px 24px,transparent 25px 36px);
+  mask-image:linear-gradient(to right,#000,transparent 66%);
+  pointer-events:none;
+}
+.student-dashboard .dashboard-hero .dashboard-intro { padding:0; background:none; }
+.student-dashboard .dashboard-hero .dashboard-intro p { color:#f7faf3cf; }
+.student-dashboard .dashboard-shortcuts { margin-block:14px; }
+:root[data-mode] .student-dashboard .dashboard-shortcuts button {
+  min-block-size:108px;
+  border-radius:22px;
+  background:var(--ios-card);
+  box-shadow:0 5px 14px #0000000c;
+}
+:root[data-mode] .student-dashboard .dashboard-shortcuts button .dashboard-shortcut-icon {
+  width:42px; height:42px;
+  border-radius:14px;
+  background:var(--accent-soft);
+  color:var(--accent);
+}
+.quick-sheet h2 { text-align:center; margin-block:4px 8px; }
+.quick-sheet-actions { display:grid; gap:10px; }
+.quick-sheet-actions button {
+  display:grid; grid-template-columns:44px 1fr auto; align-items:center; gap:12px;
+  min-height:64px; padding:8px 12px;
+  border:1px solid var(--ios-hairline); border-radius:20px;
+  background:var(--ios-card); color:var(--text); text-align:start;
+}
+.quick-sheet-actions button > i { color:var(--muted); }
+.quick-sheet-actions .tile-icon { width:44px; height:44px; border-radius:14px; }
