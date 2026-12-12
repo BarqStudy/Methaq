@@ -1,22 +1,22 @@
 export const sections = ['الحماية والوقت','الألقاب والشارات','التفاعلات','الثيمات'];
 export const sectionGroups = [0,2,3,4];
 export const specialties = {
-  medic: ['يشم','leaf','#62a58e','#8aa5a5'],
-  engineer: ['عنبر','flame','#c89558','#a77762'],
-  artist: ['جمشت','gem','#9b83bd','#ad8fa9'],
-  coder: ['ياقوت أزرق','diamond','#6f91be','#788ba4'],
-  pharmacy: ['زيتون','sprout','#87975c','#b1a57a'],
-  dentistry: ['لؤلؤ','shell','#91aeb7','#a3a9be'],
-  nursing: ['مرجان','sun','#c18779','#bfa08a'],
-  law: ['نحاس','circle','#b58561','#a29277'],
-  business: ['أردواز','layers','#8293ae','#8a809d'],
-  architecture: ['تيراكوتا','mountain','#b57e69','#c1a181'],
-  education: ['خزامى','flower-2','#a092ba','#9aacc2'],
-  psychology: ['توت','moon','#ab7895','#9283a4'],
-  chemistry: ['فيروز','waves','#5f9da3','#7794ad'],
-  languages: ['ورد معتّق','flower','#b98b99','#b89e91'],
-  accounting: ['طحلب','trees','#7e9a76','#a1a68a'],
-  eternal: ['الأبدي','sparkles','#c5a46c','#9a86b3']
+  medic: ['أخضر هادئ','leaf','#62a58e','#8aa5a5'],
+  engineer: ['ذهبي دافئ','flame','#c89558','#a77762'],
+  artist: ['بنفسجي غباري','gem','#9b83bd','#ad8fa9'],
+  coder: ['أزرق ملكي','diamond','#6f91be','#788ba4'],
+  pharmacy: ['أخضر زيتوني','sprout','#87975c','#b1a57a'],
+  dentistry: ['أزرق فضي','shell','#91aeb7','#a3a9be'],
+  nursing: ['وردي دافئ','sun','#c18779','#bfa08a'],
+  law: ['بني نحاسي','circle','#b58561','#a29277'],
+  business: ['رمادي مزرق','layers','#8293ae','#8a809d'],
+  architecture: ['بني طيني','mountain','#b57e69','#c1a181'],
+  education: ['بنفسجي فاتح','flower-2','#a092ba','#9aacc2'],
+  psychology: ['وردي بنفسجي','moon','#ab7895','#9283a4'],
+  chemistry: ['أزرق فيروزي','waves','#5f9da3','#7794ad'],
+  languages: ['وردي غباري','flower','#b98b99','#b89e91'],
+  accounting: ['أخضر غابي','trees','#7e9a76','#a1a68a'],
+  eternal: ['ذهبي بنفسجي','sparkles','#c5a46c','#9a86b3']
 };
 export const items = {
   shield: [0,'درع الطوارئ',100,'shield','يحمي سلسلة التزامك عند الانسحاب أو انقطاع الاتصال.'],
