@@ -472,20 +472,32 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   --accent-ink:#101011;
   --accent-soft:#dedee325;
   --accent-line:#dedee35c;
-  --ios-canvas:#101011;
+  --ios-canvas:#09090a;
   --ios-sheet:#1c1c1e;
-  --ios-card:#242426;
+  --ios-card:#18181a;
   --panel:#19191b;
   --surface:#141416;
 }
-
-:root[data-mode="dark"][data-palette="obsidian"]:not([data-specialty]) {
-  --ios-canvas:#09090a;
-  --ios-card:#18181a;
-}
 :root[data-mode="light"][data-palette="obsidian"]:not([data-specialty]) {
-  --ios-canvas:#fff;
-  --ios-card:#fff;
+  --text:#202124;
+  --muted:#595c64;
+  --line:#dedfe3;
+  --bg:#f4f5f7;
+  --surface:#f7f7f9;
+  --panel:#fff;
+  --accent:#35363b;
+  --accent-soft:#eeeef1;
+  --accent-line:#a5a7af;
+  --action-fill:#292a2e;
+  --liquid-base:var(--bg);
+  --liquid-material:#fffffff0;
+  --liquid-edge:var(--line);
+  --liquid-rim:#fff;
+  --glass-fill:#f9f9fb;
+  --glass-edge:var(--line);
+  --glass-rim:#fff;
+  --ios-canvas:var(--bg);
+  --ios-card:var(--panel);
   --ios-sheet:#f5f5f7;
 }
 :root[data-palette="obsidian"]:not([data-specialty]) .ios-content {
@@ -495,4 +507,21 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   background-color:#151719;
   background-image:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--theme-secondary) 34%,transparent),transparent 58%),
     linear-gradient(145deg,#27292e,#0a0a0b 80%);
+}
+
+:root[data-mode="light"][data-palette="obsidian"]:not([data-specialty]) .student-dashboard .dashboard-hero {
+  color:var(--text);
+  background:#fff;
+  border-color:var(--line);
+  box-shadow:0 10px 24px #20212410;
+}
+:root[data-mode="light"][data-palette="obsidian"]:not([data-specialty]) .dashboard-hero::before {
+  background:repeating-radial-gradient(circle at 8% 18%,transparent 0 22px,#dedfe380 23px 24px,transparent 25px 36px);
+}
+:root[data-mode="light"][data-palette="obsidian"]:not([data-specialty]) .dashboard-hero .dashboard-intro p {
+  color:var(--muted);
+}
+:root[data-mode="light"][data-palette="obsidian"]:not([data-specialty]) .dock.dock-dual {
+  --dock-selected:#292a2e;
+  --dock-inactive:#595c64;
 }
