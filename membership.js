@@ -20,10 +20,10 @@ export async function createMembership(db,now) {
     CREATE TABLE IF NOT EXISTS membership_trials (player TEXT PRIMARY KEY,started_at BIGINT NOT NULL,expires_at BIGINT NOT NULL);
   `);
   await db.transaction(async()=>{
-    const migration=await db.run('INSERT INTO appearance_migrations(name) VALUES(?) ON CONFLICT(name) DO NOTHING','obsidian-default');
+    const migration=await db.run('INSERT INTO appearance_migrations(name) VALUES(?) ON CONFLICT(name) DO NOTHING','obsidian-default-v2');
     if (!migration.changes) return;
-    await db.run('UPDATE appearances SET mode=?,palette=? WHERE mode=? AND palette=? AND transparency=?',
-      defaultAppearance.mode,defaultAppearance.palette,'light','emerald',glassRange.defaultValue);
+    await db.run('UPDATE appearances SET mode=?,palette=? WHERE mode=? AND palette=?',
+      defaultAppearance.mode,defaultAppearance.palette,'light','emerald');
   });
   const grant=async(player,plan)=>{
     const existing=await db.query('SELECT pro_until,special FROM memberships WHERE player=?',player);

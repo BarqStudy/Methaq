@@ -1012,7 +1012,8 @@ function changeAppearance(next) {
   const request=++appearanceRequest;
   visualUpdatePending=true;
   snapAppearance();
-  profile.appearance={...profile.appearance,...next};
+  const palette=profile.appearance.palette==='emerald'?'obsidian':profile.appearance.palette;
+  profile.appearance={...profile.appearance,palette,...next};
   applyAppearance();
   tg?.HapticFeedback?.selectionChanged();
   clearTimeout(appearanceSaveTimer);
@@ -1792,7 +1793,7 @@ document.addEventListener('click',event=>{
     const mode=(profile?.appearance||defaultAppearance).mode;
     dialog.innerHTML=`<div class="settings-sheet stack">
       <div class="settings-mode" role="group" aria-label="وضع العرض">
-        ${[['light','نهاري','sun'],['dark','ليلي','moon']].map(([key,label,symbol])=>`<button type="button" data-action="mode" data-value="${key}" aria-pressed="${key===mode}">${icon(symbol)} ${label}</button>`).join('')}
+        ${[['dark','أسود','moon'],['light','أبيض','sun']].map(([key,label,symbol])=>`<button type="button" data-action="mode" data-value="${key}" aria-pressed="${key===mode}">${icon(symbol)} ${label}</button>`).join('')}
       </div>
       ${settingsPage()}
       ${button('close','إغلاق','secondary wide','x')}
@@ -2060,6 +2061,9 @@ const telegramUser=tg?.initDataUnsafe?.user;
 if(telegramUser){
   user={id:String(telegramUser.id),name:[telegramUser.first_name,telegramUser.last_name].filter(Boolean).join(' '),photo:telegramUser.photo_url,handle:telegramUser.username?.toLowerCase()};
   try{profile=JSON.parse(localStorage.getItem('methaq.profile.'+user.id)||'null');}catch{/* Ignore an invalid local snapshot. */}
+  if (profile?.appearance?.mode==='light' && profile.appearance.palette==='emerald') {
+    profile.appearance={...profile.appearance,mode:defaultAppearance.mode,palette:defaultAppearance.palette};
+  }
   try {
     const cached = JSON.parse(localStorage.getItem(appointmentsCacheKey(user.id)) || 'null');
     if (Array.isArray(cached)) appointmentsData = cached;

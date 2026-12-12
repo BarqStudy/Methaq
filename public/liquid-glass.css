@@ -478,3 +478,21 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   --panel:#19191b;
   --surface:#141416;
 }
+
+:root[data-mode="dark"][data-palette="obsidian"]:not([data-specialty]) {
+  --ios-canvas:#09090a;
+  --ios-card:#18181a;
+}
+:root[data-mode="light"][data-palette="obsidian"]:not([data-specialty]) {
+  --ios-canvas:#fff;
+  --ios-card:#fff;
+  --ios-sheet:#f5f5f7;
+}
+:root[data-palette="obsidian"]:not([data-specialty]) .ios-content {
+  background:var(--ios-canvas);
+}
+:root[data-mode] .student-dashboard .dashboard-hero {
+  background-color:#151719;
+  background-image:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--theme-secondary) 34%,transparent),transparent 58%),
+    linear-gradient(145deg,#27292e,#0a0a0b 80%);
+}
