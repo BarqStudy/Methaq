@@ -1612,3 +1612,11 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 :root[data-mode] .dock.dock-dual [data-tab=appointments][aria-current=page] span {
   white-space:normal; line-height:1.15; text-align:center;
 }
+
+
+.specialty-choice .specialty-mini i {
+  background:linear-gradient(145deg,color-mix(in srgb,var(--theme-a) 76%,white),color-mix(in srgb,var(--theme-b) 80%,white));
+}
+:root[data-mode=light] .specialty-choice .specialty-mini i {
+  background:linear-gradient(145deg,color-mix(in srgb,var(--theme-a) 62%,#15171b),color-mix(in srgb,var(--theme-b) 60%,#15171b));
+}

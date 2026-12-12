@@ -1,22 +1,22 @@
-export const sections = ['الحماية والوقت','الألقاب والشارات','التفاعلات','الثيمات والتخصصات'];
+export const sections = ['الحماية والوقت','الألقاب والشارات','التفاعلات','الثيمات'];
 export const sectionGroups = [0,2,3,4];
 export const specialties = {
-  medic: ['الطب','stethoscope','#48c7b8','#91d5e9'],
-  engineer: ['الهندسة','drafting-compass','#eeb36f','#c998ef'],
-  artist: ['الفنون','palette','#c5a3ff','#f5a2cc'],
-  coder: ['البرمجة','terminal','#87aefa','#70d8c4'],
-  pharmacy: ['الصيدلة','pill','#87d897','#c6d87b'],
-  dentistry: ['طب الأسنان','smile','#8eddec','#adacfa'],
-  nursing: ['التمريض','heart-pulse','#f89caa','#ffc482'],
-  law: ['القانون','scale','#d6a778','#a8a9d7'],
-  business: ['إدارة الأعمال','briefcase','#87b9fb','#af9af4'],
-  architecture: ['العمارة','building-2','#edb29a','#e1c17a'],
-  education: ['التربية','book-open','#bfa2ff','#8eceef'],
-  psychology: ['علم النفس','brain','#efa7d2','#c2a3fd'],
-  chemistry: ['الكيمياء','flask-conical','#8bd7c8','#9aaeff'],
-  languages: ['اللغات','languages','#ffc48c','#f399b6'],
-  accounting: ['المحاسبة','calculator','#a4d18b','#e8cf83'],
-  eternal: ['سبيشل الأبدي','gem','#f0c36c','#a890ff']
+  medic: ['يشم','leaf','#62a58e','#8aa5a5'],
+  engineer: ['عنبر','flame','#c89558','#a77762'],
+  artist: ['جمشت','gem','#9b83bd','#ad8fa9'],
+  coder: ['ياقوت أزرق','diamond','#6f91be','#788ba4'],
+  pharmacy: ['زيتون','sprout','#87975c','#b1a57a'],
+  dentistry: ['لؤلؤ','shell','#91aeb7','#a3a9be'],
+  nursing: ['مرجان','sun','#c18779','#bfa08a'],
+  law: ['نحاس','circle','#b58561','#a29277'],
+  business: ['أردواز','layers','#8293ae','#8a809d'],
+  architecture: ['تيراكوتا','mountain','#b57e69','#c1a181'],
+  education: ['خزامى','flower-2','#a092ba','#9aacc2'],
+  psychology: ['توت','moon','#ab7895','#9283a4'],
+  chemistry: ['فيروز','waves','#5f9da3','#7794ad'],
+  languages: ['ورد معتّق','flower','#b98b99','#b89e91'],
+  accounting: ['طحلب','trees','#7e9a76','#a1a68a'],
+  eternal: ['الأبدي','sparkles','#c5a46c','#9a86b3']
 };
 export const items = {
   shield: [0,'درع الطوارئ',100,'shield','يحمي سلسلة التزامك عند الانسحاب أو انقطاع الاتصال.'],
@@ -41,7 +41,7 @@ export const items = {
   horn: [3,'بوق الفوز',120,'megaphone','احتفل مع شريكك بعد النجاح.'],
   coffee: [3,'كوب قهوة',40,'coffee','أرسل بطاقة قهوة لشريكك أثناء الجلسة.'],
   ...Object.fromEntries(Object.entries(specialties).map(([id,[name,icon]]) =>
-    [id,[4,name,95,icon,'أجواء '+name+' وزخارفه على كامل المنصة.']]))
+    [id,[4,name,95,icon,'ألوان ثيم '+name+' على كامل المنصة.']]))
 };
 
 export const rewards = { achievement:45, steadfast:25, withdrawal:20 };
