@@ -54,7 +54,7 @@ let activityDay;
 let adminData, adminSearch = '', adminBusy = false, blocked = '';
 let appointmentsData=null,appointmentsBusy=false;
 let calendarCursor=null,calendarSelected=null;
-let appearanceRequest = 0, appearanceSaveTimer, visualUpdatePending = false;
+let visualUpdatePending = false;
 let tourIndex=-1,tourPositionTimer;
 const guestId = sessionStorage.getItem('methaq-guest') || Array.from(crypto.getRandomValues(new Uint8Array(18)), b=>b.toString(16).padStart(2,'0')).join('');
 sessionStorage.setItem('methaq-guest',guestId);
@@ -838,9 +838,10 @@ async function pdfImage(data){const image=new Image();image.src=data;await image
 async function prepareSubjectPdf(subject){try{await Promise.all((notesData?.notes||[]).filter(note=>note.subject===subject).map(fetchNoteImage));return subjectPdf(subject);}catch{return toast('تعذّر تحميل صور ملف PDF.');}}
 async function subjectPdf(subject){const entries=(notesData?.notes||[]).filter(note=>note.subject===subject).sort((a,b)=>a.created_at-b.created_at);if(!entries.length)return toast('لا توجد صور لهذه المادة.');const PDF=window.jspdf?.jsPDF;if(!PDF)return toast('تعذّر تشغيل عارض PDF.');const preview=window.open('','_blank');try{const pdf=new PDF({unit:'mm',format:'a4',compress:true});for(let index=0;index<entries.length;index++){if(index)pdf.addPage();const image=await pdfImage(entries[index].image_data);const ratio=Math.min(190/image.width,277/image.height);const width=image.width*ratio,height=image.height*ratio;pdf.addImage(image.data,'JPEG',(210-width)/2,(297-height)/2,width,height,undefined,'FAST');}const url=pdf.output('bloburl');if(preview)preview.location.href=url;else pdf.save(subject+'.pdf');setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(error){preview?.close();toast('تعذّر إنشاء ملف PDF.');}}
 function settingsPage(){const cards=Object.entries(specialties).map(([key,[label,symbol,first,second]])=>{const selected=profile?.equipped?.decoration===key;return `<button type="button" class="theme-gallery-card specialty-choice" data-action="equip" data-value="${key}" aria-pressed="${selected}" style="--theme-a:${first};--theme-b:${second}"><span class="theme-status"></span><span class="theme-mini specialty-mini">${icon(symbol)}</span><strong>${label}</strong></button>`;}).join('');return `<div class="inner settings-page">${heading('الإعدادات')}<div data-settings-admin>${settingsAdminAccess()}</div><section class="panel gallery-section"><div class="gallery-title"><h2>الثيمات</h2></div><div class="theme-gallery-grid specialty-gallery">
-  <button type="button" class="theme-gallery-card specialty-choice" data-action="selectBlackTheme" aria-pressed="${isBlackTheme()}" style="--theme-a:#77777d;--theme-b:#48484f">
-    <span class="theme-status"></span><span class="theme-mini specialty-mini">${icon('moon')}</span><strong>أسود</strong>
-  </button>${cards}</div></section>${completionGallery()}${progressGallery()}<section class="panel appearance-overview settings-share"><h2>شارك ميثاق</h2><button class="share-morph" type="button" data-action="copyPlatform" aria-label="نسخ رابط ميثاق"><span class="share-morph-icon" aria-hidden="true">${icon('copy')}${icon('check')}</span><span class="share-morph-label" aria-hidden="true"><span>نسخ الرابط</span><span>تم النسخ</span></span></button></section></div>`;}
+  ${[['dark','أسود','moon','#77777d','#48484f'],['light','أبيض','sun','#b7b7c2','#898993']].map(([mode,label,symbol,first,second])=>`
+    <button type="button" class="theme-gallery-card specialty-choice" data-action="selectNeutralTheme" data-value="${mode}" aria-pressed="${isNeutralTheme(mode)}" style="--theme-a:${first};--theme-b:${second}">
+      <span class="theme-status"></span><span class="theme-mini specialty-mini">${icon(symbol)}</span><strong>${label}</strong>
+    </button>`).join('')}${cards}</div></section>${completionGallery()}${progressGallery()}<section class="panel appearance-overview settings-share"><h2>شارك ميثاق</h2><button class="share-morph" type="button" data-action="copyPlatform" aria-label="نسخ رابط ميثاق"><span class="share-morph-icon" aria-hidden="true">${icon('copy')}${icon('check')}</span><span class="share-morph-label" aria-hidden="true"><span>نسخ الرابط</span><span>تم النسخ</span></span></button></section></div>`;}
 function shopItems(groupIndex) {
   const p = profile;
   return `<p class="bodycopy section-rule">${icon('layers')} ${[1,2,4,5].includes(groupIndex)?'في هذا القسم يُفعّل منتج واحد فقط.':'في هذا القسم يُستخدم منتج واحد في كل مرة.'}</p>
@@ -964,13 +965,6 @@ function adminPage() {
     </div></div>`;
 }
 
-let appearanceSnapFrame = 0;
-function snapAppearance(){
-  const root=document.documentElement;
-  const request=++appearanceSnapFrame;
-  root.classList.add('appearance-snap');
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(request===appearanceSnapFrame)root.classList.remove('appearance-snap');}));
-}
 function animateAppearanceSurfaces() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const surfaces=[document.querySelector('.ios-content'),dialog.open && dialog.querySelector('.settings-sheet')];
@@ -980,53 +974,6 @@ function animateAppearanceSurfaces() {
       {duration:360,easing:'cubic-bezier(.22,1,.36,1)'}
     );
   }
-}
-function animateModeChange(mode, control) {
-  const root = document.documentElement;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    changeAppearance({mode});
-    return;
-  }
-  if (!document.startViewTransition || dialog.open || matchMedia('(pointer: coarse)').matches) {
-    changeAppearance({mode});
-    animateAppearanceSurfaces();
-    return;
-  }
-  const rect = control.getBoundingClientRect();
-  const x = rect.left + rect.width / 2;
-  const y = rect.top + rect.height / 2;
-  const radius = Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
-  root.classList.add('mode-reveal');
-  const transition = document.startViewTransition(()=>changeAppearance({mode}));
-  transition.ready.then(()=>{
-    root.animate(
-      {clipPath:[`circle(0 at ${x}px ${y}px)`,`circle(${radius}px at ${x}px ${y}px)`]},
-      {duration:420,easing:'cubic-bezier(.2,.75,.25,1)',pseudoElement:'::view-transition-new(root)'}
-    );
-  }).catch(()=>{});
-  transition.finished.catch(()=>{}).finally(()=>root.classList.remove('mode-reveal'));
-}
-function changeAppearance(next) {
-  if(!profile?.appearance)return;
-  const previous={...profile.appearance};
-  const request=++appearanceRequest;
-  visualUpdatePending=true;
-  snapAppearance();
-  const palette=profile.appearance.palette==='emerald'?'obsidian':profile.appearance.palette;
-  profile.appearance={...profile.appearance,palette,...next};
-  applyAppearance();
-  tg?.HapticFeedback?.selectionChanged();
-  clearTimeout(appearanceSaveTimer);
-  appearanceSaveTimer=setTimeout(async()=>{
-    try{
-      const response=await socket.timeout(5000).emitWithAck('appearance',{mode:profile.appearance.mode,palette:profile.appearance.palette});
-      if(response.error)throw new Error(response.error);
-      if(request===appearanceRequest)visualUpdatePending=false;
-    }catch(error){
-      if(request===appearanceRequest){visualUpdatePending=false;snapAppearance();profile.appearance=previous;applyAppearance();}
-      toast(error.message||'تعذّر حفظ المظهر.');
-    }
-  },120);
 }
 async function adminRequest(event,payload={}) {
   if (!profile?.admin || !socket?.connected || adminBusy) return;
@@ -1149,21 +1096,20 @@ async function toggleEquip(item) {
   }catch(error){visualUpdatePending=false;profile.equipped=previous;applyAppearance();render(true);toast(error.message||'تعذّر تفعيل الثيم.');}
 }
 
-function isBlackTheme() {
+function isNeutralTheme(targetMode) {
   const {mode,palette}=profile?.appearance||defaultAppearance;
-  return mode==='dark' && palette==='obsidian' && !specialties[profile?.equipped?.decoration];
+  return mode===targetMode && palette==='obsidian' && !specialties[profile?.equipped?.decoration];
 }
 
 function applyAppearance() {
   document.documentElement.style.setProperty('--glass-transparency',(profile?.appearance?.transparency ?? glassRange.defaultValue)+'%');
   const {mode,palette} = profile?.appearance || defaultAppearance;
-  dialog.querySelectorAll('.settings-mode [data-action="mode"]').forEach(button=>{
-    button.setAttribute('aria-pressed',String(button.dataset.value===mode));
-  });
   dialog.querySelectorAll('.settings-sheet .specialty-choice[data-action=equip]').forEach(button=>{
     button.setAttribute('aria-pressed',String(button.dataset.value===profile?.equipped?.decoration));
   });
-  dialog.querySelector('[data-action=selectBlackTheme]')?.setAttribute('aria-pressed',String(isBlackTheme()));
+  dialog.querySelectorAll('[data-action=selectNeutralTheme]').forEach(control=>{
+    control.setAttribute('aria-pressed',String(isNeutralTheme(control.dataset.value)));
+  });
   document.documentElement.dataset.mode = mode;
   document.documentElement.dataset.palette = palette;
   const specialty = profile?.equipped?.decoration;
@@ -1185,9 +1131,6 @@ function applyAppearance() {
     document.documentElement.style.setProperty('--custom-color',custom.first);
     document.documentElement.style.setProperty('--custom-fill',customFill(custom));
   }
-  dialog.querySelectorAll('.settings-mode [data-action=mode]').forEach(control=>{
-    control.setAttribute('aria-pressed',String(control.dataset.value===mode));
-  });
   const background = mode==='dark' ? (palette==='obsidian' && !theme?'#101011':'#121417') : '#ffffff';
   const meta=document.querySelector('meta[name="theme-color"]');
   if (meta.content!==background) {
@@ -1790,25 +1733,20 @@ document.addEventListener('click',event=>{
     openBottomSheet(dialog);
   } else if(action==='settingsSheet'){
     if(dialog.open)return;
-    const mode=(profile?.appearance||defaultAppearance).mode;
     dialog.innerHTML=`<div class="settings-sheet stack">
-      <div class="settings-mode" role="group" aria-label="وضع العرض">
-        ${[['dark','أسود','moon'],['light','أبيض','sun']].map(([key,label,symbol])=>`<button type="button" data-action="mode" data-value="${key}" aria-pressed="${key===mode}">${icon(symbol)} ${label}</button>`).join('')}
-      </div>
       ${settingsPage()}
       ${button('close','إغلاق','secondary wide','x')}
     </div>`;
     openBottomSheet(dialog);
-  } else if (action==='mode' && !document.documentElement.classList.contains('mode-reveal')) animateModeChange(value,b);
-  else if(action==='selectBlackTheme'){
-    if (isBlackTheme()) return;
+  } else if(action==='selectNeutralTheme'){
+    if (isNeutralTheme(value)) return;
     if (!socket?.connected) return toast('الاتصال غير متاح.');
     b.disabled=true;
-    socket.timeout(5000).emitWithAck('resetAppearance',{}).then(result=>{
+    socket.timeout(5000).emitWithAck('resetAppearance',{mode:value}).then(result=>{
       if (result.error) throw new Error(result.error);
       animateAppearanceSurfaces();
-      toast('تم تفعيل الثيم الأسود.');
-    }).catch(error=>toast(error.message||'تعذّر تفعيل الثيم الأسود.')).finally(()=>{b.disabled=false;});
+      toast(value==='light'?'تم تفعيل الثيم الأبيض.':'تم تفعيل الثيم الأسود.');
+    }).catch(error=>toast(error.message||'تعذّر تفعيل الثيم.')).finally(()=>{b.disabled=false;});
   }
   else if(action==='equip')toggleEquip(value);
   else if(action==='useInventory'){

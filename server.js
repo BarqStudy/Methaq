@@ -550,12 +550,13 @@ io.on('connection', async(socket) => {
     await membership.setAppearance(id,mode,palette,transparency);
     await syncProfile();
   });
-  action('resetAppearance',async()=>{
+  action('resetAppearance',async({mode=defaultAppearance.mode})=>{
+    if (!['dark','light'].includes(mode)) fail('الثيم غير متاح.');
     const row=await query('SELECT equipped FROM players WHERE id=?',id);
     const equipped=JSON.parse(row?.equipped||'{}');
     delete equipped.decoration;
     await transaction(async()=>{
-      await membership.setAppearance(id,defaultAppearance.mode,defaultAppearance.palette,defaultAppearance.transparency);
+      await membership.setAppearance(id,mode,defaultAppearance.palette,defaultAppearance.transparency);
       await run('UPDATE players SET equipped=? WHERE id=?',JSON.stringify(equipped),id);
     });
     const room=current();const member=room?.members.find(entry=>entry.id===id);if(member)member.equipped={...equipped};
