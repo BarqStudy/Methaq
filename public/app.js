@@ -636,9 +636,9 @@ function universityPage() {
   }
   return `<div class="inner appointments-page academic-calendar">
     ${heading(esc(calendar?.name||defaultAcademicCalendar.name),esc(calendar?calendar.subtitle:academicDataLoaded?'':defaultAcademicCalendar.subtitle))}
-    ${academicData.calendars.length?`<label class="field">التقاويم<select id="academic-calendar-choice">
-      ${academicData.calendars.map(item=>`<option value="${esc(item.id)}" ${item.id===selectedAcademicCalendar?'selected':''}>${esc(item.name)}</option>`).join('')}
-    </select></label>`:''}
+    ${academicData.calendars.length?`<button type="button" id="academic-calendar-choice" class="academic-filter-control" data-action="openAcademicCalendar" aria-haspopup="dialog" aria-label="اختر التقويم: ${esc(calendar?.name||defaultAcademicCalendar.name)}">
+      ${icon('calendar-days')}<span>${esc(calendar?.name||defaultAcademicCalendar.name)}</span>${icon('chevron-down')}
+    </button>`:''}
     <nav class="academic-terms" aria-label="الفصول الدراسية">
       ${terms.map(([label],index)=>`<button type="button" data-action="universityTerm" data-value="${index}" aria-pressed="${index===selected}">${esc(label)}</button>`).join('')}
     </nav>
@@ -1781,6 +1781,32 @@ document.addEventListener('click',event=>{
       return loadAcademicCalendars();
     }).catch(error=>toast(error.message||'تعذّر الحذف.')).finally(()=>{b.disabled=false;});
   }
+  else if(action==='openAcademicCalendar'){
+    if (dialog.open) return;
+    dialog.innerHTML=`<section class="quick-sheet stack" aria-labelledby="academic-calendar-title">
+      <h2 id="academic-calendar-title">اختر التقويم</h2>
+      <div class="quick-sheet-actions academic-filter-options">
+        ${academicData.calendars.map(({id,name})=>`
+          <button type="button" data-action="chooseAcademicCalendar" data-value="${esc(id)}" aria-pressed="${id===selectedAcademicCalendar}">
+            <span class="tile-icon">${icon('calendar-days')}</span><span>${esc(name)}</span>${id===selectedAcademicCalendar?icon('check'):''}
+          </button>`).join('')}
+      </div>
+      ${button('close','إلغاء','plain wide')}
+    </section>`;
+    openBottomSheet(dialog);
+  }
+  else if(action==='chooseAcademicCalendar'){
+    if (!academicData.calendars.some(calendar=>calendar.id===value)) return;
+    dialog.close();
+    if (selectedAcademicCalendar!==value) {
+      selectedAcademicCalendar=value;
+      selectedUniversityTerm=undefined;
+      universityFilter='all';
+      showPastUniversityEvents=false;
+      render(true);
+    }
+    page.querySelector('#academic-calendar-choice')?.focus({preventScroll:true});
+  }
   else if(action==='openAcademicFilter'){
     if (dialog.open) return;
     dialog.innerHTML=`<section class="quick-sheet stack" aria-labelledby="academic-filter-title">
@@ -2110,15 +2136,6 @@ page.addEventListener('click',event=>{
   }
 },true);
 page.addEventListener('change',event=>{
-  if (event.target.id==='academic-calendar-choice') {
-    selectedAcademicCalendar=event.target.value;
-    selectedUniversityTerm=undefined;
-    universityFilter='all';
-    showPastUniversityEvents=false;
-    render(true);
-    page.querySelector('#academic-calendar-choice')?.focus({preventScroll:true});
-    return;
-  }
   const control=event.target;
   if (chapterStudy && control.matches('[data-chapter-check]')) {
     const chapter=Number(control.dataset.chapterCheck);
