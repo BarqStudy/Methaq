@@ -348,12 +348,15 @@ function parseChapterList(value) {
   }
   return [...chapters].sort((a,b)=>a-b);
 }
+function swipeDelete(content,action,value,label) {
+  return `<div class="chapter-subject-swipe">
+    <button type="button" class="chapter-subject-delete" data-action="${action}" data-value="${esc(value)}" aria-label="${esc(label)}">${icon('trash-2')}</button>
+    ${content}
+  </div>`;
+}
 function chaptersPage() {
   if (chapterStudy) return `<div class="inner focus-home">
-    <div class="chapter-subject-header">
-      ${heading(esc(chapterStudy.name))}
-      <button type="button" class="chapter-subject-delete" data-action="confirmDeleteChapterSubject" data-value="${esc(chapterStudy.id)}" aria-label="حذف المقرر">${icon('trash-2')}</button>
-    </div>
+    ${swipeDelete(`<div class="swipe-front" tabindex="0">${heading(esc(chapterStudy.name))}</div>`,'confirmDeleteChapterSubject',chapterStudy.id,'حذف المقرر')}
     ${chapterStudyCard()}
   </div>`;
   return `<div class="inner stack focus-home">${heading('مذاكرة الشابترات','أضف موادك وحدّد شابترات المذاكرة، وتابع تقدّمك في كل مادة.')}
@@ -749,7 +752,7 @@ async function loadAppointments() {
     else updateAccountHighlight();
   }
 }
-function liquidCalendar(entries){const today=appointmentDayKey(Date.now());if(!calendarCursor){const [year,month]=today.split('-').map(Number);calendarCursor={year,month};calendarSelected=today;}const {year,month}=calendarCursor,firstDay=new Date(Date.UTC(year,month-1,1)).getUTCDay(),days=new Date(Date.UTC(year,month,0)).getUTCDate(),monthDate=new Date(Date.UTC(year,month-1,15)),title=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),hijriTitle=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),events=new Map();for(const item of entries){const key=appointmentDayKey(item.due_at);if(!events.has(key))events.set(key,[]);events.get(key).push(item);}const selectedEvents=events.get(calendarSelected)||[],selectedLabel=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(calendarSelected+'T12:00:00Z'));return `<section class="liquid-calendar"><div class="calendar-glow one"></div><div class="calendar-glow two"></div><header class="calendar-head"><div><small>${hijriTitle}</small><h2>${title}</h2></div><nav aria-label="التنقل بين الأشهر"><button type="button" data-action="calendarMove" data-value="-1" aria-label="الشهر السابق">${icon('chevron-right')}</button><button type="button" data-action="calendarToday">اليوم</button><button type="button" data-action="calendarMove" data-value="1" aria-label="الشهر التالي">${icon('chevron-left')}</button></nav></header><div class="calendar-weekdays">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map(day=>`<span>${day.slice(0,2)}</span>`).join('')}</div><div class="calendar-grid">${'<i></i>'.repeat(firstDay)}${Array.from({length:days},(_,index)=>{const day=index+1,key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,count=events.get(key)?.length||0;return `<button type="button" data-action="calendarSelect" data-value="${key}" class="${key===today?'is-today ':''}${key===calendarSelected?'is-selected ':''}${count?'has-events':''}" aria-label="${day}${count?'، '+count+' مواعيد':''}"><span>${day}</span>${count?`<b>${count>3?'3+':count}</b>`:''}</button>`;}).join('')}</div><div class="calendar-agenda"><div class="agenda-head"><div><small>اليوم المحدد</small><strong>${selectedLabel}</strong></div><span>${num(selectedEvents.length)} موعد</span></div>${selectedEvents.length?`<div class="agenda-chips">${selectedEvents.map(item=>`<button type="button" data-action="confirmDeleteAppointment" data-value="${item.id}"><time>${new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Riyadh'}).format(new Date(Number(item.due_at)))}</time><strong>${esc(item.title)}</strong></button>`).join('')}</div>`:'<p class="agenda-empty">يوم هادئ — لا توجد مواعيد.</p>'}</div></section>`;}
+function liquidCalendar(entries){const today=appointmentDayKey(Date.now());if(!calendarCursor){const [year,month]=today.split('-').map(Number);calendarCursor={year,month};calendarSelected=today;}const {year,month}=calendarCursor,firstDay=new Date(Date.UTC(year,month-1,1)).getUTCDay(),days=new Date(Date.UTC(year,month,0)).getUTCDate(),monthDate=new Date(Date.UTC(year,month-1,15)),title=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),hijriTitle=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),events=new Map();for(const item of entries){const key=appointmentDayKey(item.due_at);if(!events.has(key))events.set(key,[]);events.get(key).push(item);}const selectedEvents=events.get(calendarSelected)||[],selectedLabel=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(calendarSelected+'T12:00:00Z'));return `<section class="liquid-calendar"><div class="calendar-glow one"></div><div class="calendar-glow two"></div><header class="calendar-head"><div><small>${hijriTitle}</small><h2>${title}</h2></div><nav aria-label="التنقل بين الأشهر"><button type="button" data-action="calendarMove" data-value="-1" aria-label="الشهر السابق">${icon('chevron-right')}</button><button type="button" data-action="calendarToday">اليوم</button><button type="button" data-action="calendarMove" data-value="1" aria-label="الشهر التالي">${icon('chevron-left')}</button></nav></header><div class="calendar-weekdays">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map(day=>`<span>${day.slice(0,2)}</span>`).join('')}</div><div class="calendar-grid">${'<i></i>'.repeat(firstDay)}${Array.from({length:days},(_,index)=>{const day=index+1,key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,count=events.get(key)?.length||0;return `<button type="button" data-action="calendarSelect" data-value="${key}" class="${key===today?'is-today ':''}${key===calendarSelected?'is-selected ':''}${count?'has-events':''}" aria-label="${day}${count?'، '+count+' مواعيد':''}"><span>${day}</span>${count?`<b>${count>3?'3+':count}</b>`:''}</button>`;}).join('')}</div><div class="calendar-agenda"><div class="agenda-head"><div><small>اليوم المحدد</small><strong>${selectedLabel}</strong></div><span>${num(selectedEvents.length)} موعد</span></div>${selectedEvents.length?`<div class="agenda-chips">${selectedEvents.map(item=>swipeDelete(`<div class="agenda-chip swipe-front" tabindex="0"><time>${new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Riyadh'}).format(new Date(Number(item.due_at)))}</time><strong>${esc(item.title)}</strong></div>`,'confirmDeleteAppointment',item.id,'حذف الموعد')).join('')}</div>`:'<p class="agenda-empty">يوم هادئ — لا توجد مواعيد.</p>'}</div></section>`;}
 const completionStyles = {ring:'نقطة',check:'تأكيد',fill:'ممتلئ',switch:'تبديل',classic:'مربع',star:'بريق',diamond:'مُعيّن',heart:'نبضة'};
 const completionStyleKey = () => 'methaq.completion-style.'+(user?.id ?? tg?.initDataUnsafe?.user?.id ?? guestId);
 function completionStyle() {
@@ -832,7 +835,7 @@ function plannerHeader() {
       <button type="button" data-tab="notes" aria-current="${tab==='notes'?'page':'false'}">${icon('notebook-tabs')} ملاحظاتي</button>
     </nav>`;
 }
-function appointmentsPage(){const marker=selectedCompletionStyle();const entries=appointmentsData||[],upcoming=entries.filter(item=>!item.completed),completed=entries.filter(item=>item.completed);const rows=list=>list.map((item,index)=>`<article data-tone="${index%4}" class="panel appointment-card ${item.completed?'is-completed':''}"><button type="button" class="appointment-check" aria-pressed="${Boolean(item.completed)}" data-action="toggleAppointment" data-value="${item.id}" aria-label="${item.completed?'إعادة الموعد':'إنجاز الموعد'}">${completionMark(marker,item.completed)}</button><div><strong>${esc(item.title)}</strong><time>${icon('calendar-clock')} ${appointmentDate(item.due_at)}</time>${item.details?`<p>${esc(item.details)}</p>`:''}</div><div class="event-countdown">${item.completed?'':countdown(Number(item.due_at))}${button('confirmDeleteAppointment','حذف','plain','trash-2',item.id)}</div></article>`).join('');return `<div class="inner appointments-page">${plannerHeader()}${liquidCalendar(entries)}<button type="button" class="primary wide add-appointment" data-action="newAppointment">${icon('calendar-plus')} أضف موعد</button>${appointmentsData===null?(appointmentsLoadFailed?`<section class="panel stack"><p>تعذّر تحميل المواعيد.</p>${button('retryAppointments','إعادة المحاولة','secondary','rotate-ccw')}</section>`:'<section class="panel" role="status">جارٍ تحميل مواعيدك…</section>'):`<section class="appointments-group"><div class="appointments-title"><h2>القادمة</h2><span>${num(upcoming.length)}</span></div><div class="appointments-list">${rows(upcoming)||'<div class="panel appointments-empty">'+icon('calendar-check')+'<p>لا توجد مواعيد قادمة.</p></div>'}</div></section>${completed.length?`<details class="completed-appointments"><summary>المواعيد المنجزة (${num(completed.length)})</summary><div class="appointments-list">${rows(completed)}</div></details>`:''}`}</div>`;}
+function appointmentsPage(){const marker=selectedCompletionStyle();const entries=appointmentsData||[],upcoming=entries.filter(item=>!item.completed),completed=entries.filter(item=>item.completed);const rows=list=>list.map((item,index)=>swipeDelete(`<article tabindex="0" data-tone="${index%4}" class="swipe-front panel appointment-card ${item.completed?'is-completed':''}"><button type="button" class="appointment-check" aria-pressed="${Boolean(item.completed)}" data-action="toggleAppointment" data-value="${item.id}" aria-label="${item.completed?'إعادة الموعد':'إنجاز الموعد'}">${completionMark(marker,item.completed)}</button><div><strong>${esc(item.title)}</strong><time>${icon('calendar-clock')} ${appointmentDate(item.due_at)}</time>${item.details?`<p>${esc(item.details)}</p>`:''}</div><div class="event-countdown">${item.completed?'':countdown(Number(item.due_at))}</div></article>`,'confirmDeleteAppointment',item.id,'حذف الموعد')).join('');return `<div class="inner appointments-page">${plannerHeader()}${liquidCalendar(entries)}<button type="button" class="primary wide add-appointment" data-action="newAppointment">${icon('calendar-plus')} أضف موعد</button>${appointmentsData===null?(appointmentsLoadFailed?`<section class="panel stack"><p>تعذّر تحميل المواعيد.</p>${button('retryAppointments','إعادة المحاولة','secondary','rotate-ccw')}</section>`:'<section class="panel" role="status">جارٍ تحميل مواعيدك…</section>'):`<section class="appointments-group"><div class="appointments-title"><h2>القادمة</h2><span>${num(upcoming.length)}</span></div><div class="appointments-list">${rows(upcoming)||'<div class="panel appointments-empty">'+icon('calendar-check')+'<p>لا توجد مواعيد قادمة.</p></div>'}</div></section>${completed.length?`<details class="completed-appointments"><summary>المواعيد المنجزة (${num(completed.length)})</summary><div class="appointments-list">${rows(completed)}</div></details>`:''}`}</div>`;}
 async function loadNotes(){if(notesBusy||!socket?.connected)return;notesBusy=true;try{const result=await socket.timeout(8000).emitWithAck('notesList',{});if(result.error)throw new Error(result.error);notesData={notes:result.notes||[],folders:result.folders||[]};}catch(error){toast(error.message||'تعذّر تحميل الملاحظات.');notesData={notes:[],folders:[]};}finally{notesBusy=false;if(tab==='notes')render(true);}}
 function notesPage(){
   const groups=new Map(),folderIds=new Map(),notes=notesData?.notes||[],folders=notesData?.folders||[];for(const folder of folders){if(!groups.has(folder.subject))groups.set(folder.subject,new Map());groups.get(folder.subject).set(folder.chapter,[]);folderIds.set(folder.subject+'\0'+folder.chapter,folder.id);}for(const note of notes){if(!groups.has(note.subject))groups.set(note.subject,new Map());const chapters=groups.get(note.subject);if(!chapters.has(note.chapter))chapters.set(note.chapter,[]);chapters.get(note.chapter).push(note);}
@@ -998,7 +1001,7 @@ function adminAcademicRow(kind,id,name,subtitle='',next='') {
   return `<div class="chapter-subject-swipe">
     <button type="button" class="chapter-subject-delete" data-action="confirmAcademicDelete" data-kind="${kind}" data-value="${esc(id)}" aria-label="حذف ${esc(name)}">${icon('trash-2')}</button>
     ${next?directoryRow('calendar-days',name,subtitle,`data-action="${next}" data-value="${esc(id)}"`):
-      `<button type="button" class="directory-row academic-swipe-label" data-action="revealAcademicDelete" aria-label="${esc(name)}، إظهار خيار الحذف"><span class="directory-copy"><strong>${esc(name)}</strong></span></button>`}
+      `<button type="button" class="directory-row academic-swipe-label" aria-label="${esc(name)}، إظهار خيار الحذف"><span class="directory-copy"><strong>${esc(name)}</strong></span></button>`}
   </div>`;
 }
 function adminAcademicForm(kind,title,fields='',name='') {
@@ -1114,14 +1117,14 @@ function adminPage() {
       ${students.map(student=>{
         const status = student.role==='owner'?'مالك':student.role==='admin'?'مشرف':student.removed?'مُزال':student.banned?'محظور':'نشط';
         const canManageRole = profile.adminRole==='owner' && student.role!=='owner' && !student.banned;
-        return `<details class="admin-student"><summary><span><strong>${esc(student.name)}</strong><small dir="ltr">${esc(student.handle?'@'+student.handle+' · ':'')}${esc(student.id)}</small></span><span class="admin-student-status">${status} ${icon('chevron-down')}</span></summary>
+        const content=`<details class="admin-student swipe-front"><summary><span><strong>${esc(student.name)}</strong><small dir="ltr">${esc(student.handle?'@'+student.handle+' · ':'')}${esc(student.id)}</small></span><span class="admin-student-status">${status} ${icon('chevron-down')}</span></summary>
         <div class="admin-student-details">
         <form class="actions admin-student-form" data-student="${esc(student.id)}">
           ${canManageRole?`<button class="secondary" value="${student.role==='admin'?'revoke':'grant'}">${icon('shield')} ${student.role==='admin'?'سحب الإشراف':'جعله مشرفًا'}</button>`:''}
           ${student.role==='owner'||(student.role==='admin'&&!canManageRole)?'<span class="bodycopy">حساب إدارة محمي</span>':''}
           ${!student.role?`<button class="${student.banned?'secondary':'danger'}" value="${student.banned?'unban':'ban'}">${student.removed?'استعادة الحساب':student.banned?'رفع الحظر':'حظر'}</button>`:''}
-          ${!student.role&&!student.removed?`<button class="danger" value="remove">${icon('circle-minus')} إزالة الحساب</button>`:''}
         </form></div></details>`;
+        return !student.role&&!student.removed?swipeDelete(content,'requestAdminRemoval',student.id,'إزالة الحساب'):content;
       }).join('') || '<p class="bodycopy">'+(adminData?'لم تظهر حسابات مطابقة.':'جارٍ تحميل الحسابات…')+'</p>'}</section>
     </div></div>`;
 }
@@ -1549,15 +1552,15 @@ function textNotesPage() {
     <section class="panel notes-progress">${taskProgress(complete,entries.length,'تقدّم الإنجاز')}</section>
     ${button('newTextNote','أضف ملاحظة','primary wide','plus')}
     ${textNotesError?button('reloadTextNotes','تعذّر التحميل · إعادة المحاولة'):''}
-    <section class="panel notes-collection"><header class="notes-collection-head"><h2>ملاحظاتي</h2>
+    <section class="panel notes-collection"><header class="notes-collection-head">
+      ${entries.length?swipeDelete('<div class="swipe-front" tabindex="0"><h2>ملاحظاتي</h2></div>','confirmDeleteTextNotes','','حذف كل الملاحظات'):'<h2>ملاحظاتي</h2>'}
       <details class="notes-options"><summary aria-label="خيارات الملاحظات">${icon('ellipsis')}</summary>
       <div class="notes-options-menu">
       ${[
         ['completeTextNotes','إنجاز الكل','check-check'],
         ['resetTextNotes','التراجع عن الإنجاز','rotate-ccw'],
-        ['shareTextNotes','مشاركة','share-2'],
-        ['confirmDeleteTextNotes','حذف','trash-2']
-      ].map(([action,label,symbol])=>`<button type="button" class="plain ${action==='confirmDeleteTextNotes'?'notes-delete':''}" data-action="${action}" ${entries.length?'':'disabled'}>
+        ['shareTextNotes','مشاركة','share-2']
+      ].map(([action,label,symbol])=>`<button type="button" class="plain" data-action="${action}" ${entries.length?'':'disabled'}>
         ${icon(symbol)}<span>${label}</span></button>`).join('')}</div></details></header>
     ${cards||(!textNotesError?`<p class="bodycopy">${textNotes?'ما عندك ملاحظات بعد.':'جارٍ تحميل الملاحظات…'}</p>`:'')}</section></div>`;
 }
@@ -1736,9 +1739,6 @@ document.addEventListener('click',event=>{
     render(true);
     page.querySelector('#admin-academic-title')?.scrollIntoView({block:'nearest'});
   }
-  else if(action==='revealAcademicDelete'){
-    b.closest('.chapter-subject-swipe')?.classList.toggle('is-revealed');
-  }
   else if(action==='openAdminAcademicDate'){
     if (dialog.open) return;
     adminDateField=b.closest('form').elements[value];
@@ -1897,7 +1897,6 @@ document.addEventListener('click',event=>{
   }
   else if(action==='confirmDeleteTextNotes'){
     if (!textNotes?.length || dialog.open) return;
-    b.closest('details').open=false;
     modal('حذف كل الملاحظات؟','سيتم حذف جميع الملاحظات من حسابك.',`
       ${button('close','إلغاء','secondary')}
       ${button('deleteTextNotes','حذف الكل','danger','trash-2')}`);
@@ -2066,6 +2065,17 @@ document.addEventListener('click',event=>{
   else if (action==='copyCode') {const field=document.querySelector('#invite-code');if(field)copyInvite('#invite-code','نُسخ رمز الغرفة.',b);else navigator.clipboard?.writeText(room?.code||'').then(()=>{showCopied(b);toast('نُسخ رمز الغرفة.');});}
   else if (action==='filter') { category=+value; render(true); }
   else if (action==='withdraw') modal('هل تريد الانسحاب؟','يُسجّل الانسحاب وتُخصم حتى 20 نقطة من رصيدك.',button('confirmWithdraw','تأكيد الانسحاب','danger')+button('close','متابعة التركيز','secondary'));
+  else if(action==='requestAdminRemoval'){
+    const student=value;
+    if (dialog.open) return;
+    const account = adminData?.students.find(entry=>entry.id===student);
+    if (!account) return;
+    dialog.innerHTML=`<div class="stack"><h2>إزالة ${esc(account.name)}؟</h2>
+      <p class="bodycopy">سيتوقف وصول الحساب للمنصة. يمكنك استعادته بالبحث عن معرّف تليجرام.</p>
+      ${button('confirmAdminRemoval','إزالة الحساب','danger wide','circle-minus',esc(student))}
+      ${button('close','إلغاء','secondary wide')}</div>`;
+    openBottomSheet(dialog);
+  }
   else if (action==='confirmAdminRemoval') {
     dialog.close();
     adminRequest('adminBan',{student:value,banned:true,removed:true});
@@ -2116,7 +2126,7 @@ let swipedSubjectRow;
 page.addEventListener('pointerdown',event=>{
   swipedSubjectRow=null;
   const row=event.target.closest('.chapter-subject-swipe');
-  if (!row || !event.isPrimary || event.button!==0 || !event.target.closest('.directory-row')) return;
+  if (!row || !event.isPrimary || event.button!==0 || !event.target.closest('.directory-row,.swipe-front')) return;
   subjectSwipe={row,id:event.pointerId,x:event.clientX,y:event.clientY};
 });
 page.addEventListener('pointercancel',event=>{
@@ -2132,8 +2142,17 @@ page.addEventListener('pointerup',event=>{
   row.classList.toggle('is-revealed',distance>0);
   swipedSubjectRow=row;
 });
+page.addEventListener('keydown',event=>{
+  const row=event.target.closest('.chapter-subject-swipe');
+  if (!row || !['ArrowRight','Escape'].includes(event.key)) return;
+  if (event.target.matches('input,textarea,select')) return;
+  event.preventDefault();
+  row.classList.toggle('is-revealed',event.key==='ArrowRight');
+  if (event.key==='ArrowRight') row.querySelector('.chapter-subject-delete')?.focus();
+  else row.querySelector('.directory-row,.swipe-front[tabindex],summary')?.focus();
+});
 page.addEventListener('click',event=>{
-  if (event.detail && swipedSubjectRow && event.target.closest('.directory-row') && swipedSubjectRow.contains(event.target)) {
+  if (event.detail && swipedSubjectRow && event.target.closest('.directory-row,.swipe-front') && swipedSubjectRow.contains(event.target)) {
     event.stopPropagation();
     swipedSubjectRow=null;
   }
@@ -2259,15 +2278,6 @@ page.addEventListener('submit',event=>{
       const operation = event.submitter?.value;
       if (operation==='grant' || operation==='revoke') {
         adminRequest('adminSetRole',{student,enabled:operation==='grant'});
-      } else if (operation==='remove') {
-        if (dialog.open) return;
-        const account = adminData?.students.find(entry=>entry.id===student);
-        if (!account) return;
-        dialog.innerHTML=`<div class="stack"><h2>إزالة ${esc(account.name)}؟</h2>
-          <p class="bodycopy">سيتوقف وصول الحساب للمنصة. يمكنك استعادته بالبحث عن معرّف تليجرام.</p>
-          ${button('confirmAdminRemoval','إزالة الحساب','danger wide','circle-minus',esc(student))}
-          ${button('close','إلغاء','secondary wide')}</div>`;
-        openBottomSheet(dialog);
       } else if (operation==='ban' || operation==='unban') {
         adminRequest('adminBan',{student,banned:operation==='ban'});
       }
