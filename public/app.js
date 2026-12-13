@@ -600,7 +600,7 @@ function countdown(target, label = 'المتبقي') {
   return `<span class="countdown-chip"><small>${label}</small><strong data-countdown="${target}">${countdownText(target)}</strong></span>`;
 }
 const universityEventTypes = [
-  ['holiday','إجازة','palmtree',/إجازة/],
+  ['holiday','إجازة','tree-palm',/إجازة/],
   ['exam','اختبارات','clipboard-list',/اختبارات/],
   ['deadline','موعد نهائي','clock-3',/آخر موعد/],
   ['registration','إجراءات أكاديمية','file-text',/تسجيل|إضافة|طلبات|تحويل|قيد|معادلة/],
