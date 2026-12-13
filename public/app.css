@@ -1609,3 +1609,18 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 :root[data-mode=light] .specialty-choice .specialty-mini i {
   background:linear-gradient(145deg,color-mix(in srgb,var(--theme-a) 62%,#15171b),color-mix(in srgb,var(--theme-b) 60%,#15171b));
 }
+
+.admin-academic .chapter-subject-swipe > .directory-row {
+  min-height:52px;
+  padding:10px 12px;
+  border:1px solid var(--glass-edge);
+  border-radius:16px;
+  background:var(--surface);
+  text-align:start;
+}
+.admin-academic .academic-swipe-label { display:flex; }
+.admin-academic details > form { margin-block-start:12px; }
+.academic-date-trigger { justify-content:flex-start; min-height:46px; }
+.admin-date-calendar { margin-block:0; }
+.admin-date-calendar .calendar-head h3 { margin:0; }
+.admin-date-calendar .calendar-grid > span { min-height:38px; }

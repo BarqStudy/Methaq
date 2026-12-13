@@ -119,6 +119,12 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
 
   const removeAcademic=(kind,entry)=>command(host,'adminDeleteAcademicEntry',{kind,entry});
   assert.ok((await command(recipient,'adminDeleteAcademicEntry',{kind:'calendar',entry:calendar.id})).error);
+  assert.equal((await command(host,'adminAddAcademicEntry',{kind:'eventTag',eventId:academicEvent.id,name:'تسجيل'})).ok,true);
+  assert.ok((await academic()).events.find(item=>item.id===academicEvent.id).tags.includes(newTags[0].id));
+  assert.equal((await command(host,'adminDeleteAcademicEntry',{kind:'eventTag',eventId:academicEvent.id,entry:newTags[0].id})).ok,true);
+  const afterUnlink=await academic();
+  assert.ok(!afterUnlink.events.find(item=>item.id===academicEvent.id).tags.includes(newTags[0].id));
+  assert.ok(afterUnlink.labels.some(item=>item.id===newTags[0].id));
   assert.equal((await removeAcademic('tag',newTags[0].id)).ok,true);
   assert.equal((await removeAcademic('category',category)).ok,true);
   const unlinked=await academic();

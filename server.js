@@ -472,7 +472,7 @@ io.on('connection', async(socket) => {
       return {...row,role,banned:Boolean(restriction),removed:Boolean(restriction?.removed)};
     }))};
   });
-  adminAction('adminAddAcademicEntry',async({kind,name,subtitle,calendar,term,start,end,category,tags,tagNames='',editCalendar})=>{
+  adminAction('adminAddAcademicEntry',async({kind,name,subtitle,calendar,term,start,end,category,tags,tagNames='',editCalendar,eventId})=>{
     const title=typeof name==='string'?name.trim():'';
     if (!title || title.length>100) fail('أدخل اسمًا لا يتجاوز 100 حرف.');
     const entry=randomUUID();
@@ -492,6 +492,18 @@ io.on('connection', async(socket) => {
     } else if (kind==='category' || kind==='tag') {
       if (await query('SELECT id FROM academic_labels WHERE kind=? AND lower(name)=lower(?)',kind,title)) fail('هذا الاسم مضاف مسبقًا.');
       await run('INSERT INTO academic_labels(id,kind,name) VALUES(?,?,?)',entry,kind,title);
+    } else if (kind==='eventTag') {
+      if (typeof eventId!=='string') fail('اختر موعدًا صالحًا.');
+      await transaction(async()=>{
+        const event=await query('SELECT tags FROM academic_events WHERE id=?',eventId);
+        if (!event) fail('الموعد غير موجود.');
+        const existing=await query('SELECT id FROM academic_labels WHERE kind=? AND lower(name)=lower(?)','tag',title);
+        const tagId=existing?.id||entry;
+        if (!existing) await run('INSERT INTO academic_labels(id,kind,name) VALUES(?,?,?)',tagId,'tag',title);
+        const tags=[...new Set([...JSON.parse(event.tags),tagId])];
+        if (tags.length>20) fail('تقدر تضيف حتى 20 وسمًا لكل موعد.');
+        await run('UPDATE academic_events SET tags=? WHERE id=?',JSON.stringify(tags),eventId);
+      });
     } else if (kind==='event') {
       const validDate=value=>{
         if (typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -527,7 +539,7 @@ io.on('connection', async(socket) => {
     io.emit('academicCalendarsChanged');
     return {ok:true};
   });
-  adminAction('adminDeleteAcademicEntry',async({kind,entry})=>{
+  adminAction('adminDeleteAcademicEntry',async({kind,entry,eventId})=>{
     if (typeof entry!=='string'||!entry||entry.length>80) fail('اختر عنصرًا صالحًا.');
     await transaction(async()=>{
       let deleted;
@@ -540,6 +552,13 @@ io.on('connection', async(socket) => {
         deleted=await run('DELETE FROM academic_terms WHERE id=?',entry);
       } else if (kind==='event') {
         deleted=await run('DELETE FROM academic_events WHERE id=?',entry);
+      } else if (kind==='eventTag') {
+        if (typeof eventId!=='string') fail('اختر موعدًا صالحًا.');
+        const event=await query('SELECT tags FROM academic_events WHERE id=?',eventId);
+        if (!event) fail('الموعد غير موجود.');
+        const current=JSON.parse(event.tags);
+        if (!current.includes(entry)) fail('الوسم غير مرتبط بهذا الموعد.');
+        deleted=await run('UPDATE academic_events SET tags=? WHERE id=?',JSON.stringify(current.filter(tag=>tag!==entry)),eventId);
       } else if (kind==='tag'||kind==='category') {
         deleted=await run('DELETE FROM academic_labels WHERE id=? AND kind=?',entry,kind);
         if (deleted.changes && kind==='category') {

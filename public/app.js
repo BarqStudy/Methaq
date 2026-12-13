@@ -989,63 +989,109 @@ async function loadGroupLinks() {
     }
   } catch { /* The next connection or update retries the directory fetch. */ }
 }
-function academicEntryList() {
-  const {calendars,terms,events,labels}=academicData;
-  if (!calendars.length && !labels.length) return '';
-  const remove=(kind,id,name)=>`<button type="button" class="chapter-subject-delete"
-    data-action="confirmAcademicDelete" data-kind="${kind}" data-value="${esc(id)}" aria-label="حذف ${esc(name)}">${icon('trash-2')}</button>`;
-  return `<details class="panel">
-    <summary>العناصر المضافة</summary>
-    <div class="stack">
-      ${calendars.map(calendar=>`<section class="panel stack">
-        <div class="chapter-subject-header"><strong>${esc(calendar.name)}</strong>${remove('calendar',calendar.id,calendar.name)}</div>
-        ${terms.filter(term=>term.calendar_id===calendar.id).map(term=>`<section class="stack">
-          <div class="chapter-subject-header"><strong>${esc(term.name)}</strong>${remove('term',term.id,term.name)}</div>
-          ${events.filter(event=>event.term_id===term.id).map(event=>`<div class="chapter-subject-header">
-            <span>${esc(event.title)} · <bdi>${esc(event.start_date)}</bdi></span>${remove('event',event.id,event.title)}
-          </div>`).join('')}
-        </section>`).join('')}
-      </section>`).join('')}
-      ${labels.map(label=>`<div class="chapter-subject-header"><span>${label.kind==='tag'?'وسم':'تصنيف'} · ${esc(label.name)}</span>${remove(label.kind,label.id,label.name)}</div>`).join('')}
-    </div>
-  </details>`;
+let adminCalendarId='', adminTermId='', adminEventId='';
+let adminDateField, adminDateMonth;
+function adminAcademicRow(kind,id,name,subtitle='',next='') {
+  return `<div class="chapter-subject-swipe">
+    <button type="button" class="chapter-subject-delete" data-action="confirmAcademicDelete" data-kind="${kind}" data-value="${esc(id)}" aria-label="حذف ${esc(name)}">${icon('trash-2')}</button>
+    ${next?directoryRow('calendar-days',name,subtitle,`data-action="${next}" data-value="${esc(id)}"`):
+      `<button type="button" class="directory-row academic-swipe-label" data-action="revealAcademicDelete" aria-label="${esc(name)}، إظهار خيار الحذف"><span class="directory-copy"><strong>${esc(name)}</strong></span></button>`}
+  </div>`;
+}
+function adminAcademicForm(kind,title,fields='',name='') {
+  return `<details class="panel"><summary>${title}</summary>
+    <form class="stack admin-academic-form" data-kind="${kind}">
+      <label class="field">${kind==='event'?'عنوان الموعد':'الاسم'}<input name="name" maxlength="100" value="${esc(name)}" required></label>
+      ${fields}
+      <button type="submit" class="primary">${kind==='event'?'حفظ الموعد':'حفظ'}</button>
+    </form></details>`;
+}
+function adminAcademicDateField(name,label,placeholder) {
+  return `<div class="field"><span>${label}</span><input type="hidden" name="${name}">
+    <button type="button" class="secondary wide academic-date-trigger" data-action="openAdminAcademicDate" data-value="${name}" data-placeholder="${placeholder}" aria-haspopup="dialog">
+      ${icon('calendar-days')}<span>${placeholder}</span>
+    </button></div>`;
 }
 function adminAcademicForms() {
-  const {calendars,terms,labels}=academicData;
-  const options=items=>items.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('');
-  const form=(kind,title,fields)=>`<details class="panel" ${kind==='event'?'open':''}><summary>${title}</summary>
-    <form class="stack admin-academic-form" data-kind="${kind}">
-      <label class="field">${kind==='event'?'عنوان اليوم':'الاسم'}<input name="name" maxlength="100" required></label>
-      ${fields}
-      <button type="submit" class="primary">${icon('plus')} ${kind==='event'?'حفظ الموعد':'حفظ'}</button>
-    </form></details>`;
-  return `<section class="panel stack" aria-labelledby="admin-academic-title">
-    <h2 id="admin-academic-title">إدارة التقويم</h2>
-    ${academicEntryList()}
-    ${terms.length?form('event','أضف موعدًا',`
-      <label class="field">الفصل<select name="term" required>${calendars.map(calendar=>`<optgroup label="${esc(calendar.name)}">${options(terms.filter(term=>term.calendar_id===calendar.id))}</optgroup>`).join('')}</select></label>
-      <label class="field">تاريخ البداية<input type="date" name="start" required></label>
-      <label class="field">تاريخ النهاية (اختياري)<input type="date" name="end"></label>
-      <label class="field">التصنيف<select name="category"><option value="">بدون تصنيف</option>
-        ${options([...universityEventTypes.map(([id,name])=>({id,name})),...labels.filter(label=>label.kind==='category')])}
-      </select></label>
-      <label class="field">الوسوم (اختياري)<input name="tagNames" list="academic-known-tags" maxlength="1000" placeholder="مثال: إجازة، أسبوع الاختبارات"></label>
-      <datalist id="academic-known-tags">${labels.filter(label=>label.kind==='tag').map(label=>`<option value="${esc(label.name)}"></option>`).join('')}</datalist>
-      <p class="bodycopy">افصل بين الوسوم بفاصلة. الوسم الجديد ينضاف عند حفظ الموعد.</p>
-    `):''}
-    ${calendars.length?`<details class="panel"><summary>عدّل تقويمًا</summary>
-      <form class="stack admin-academic-form" data-kind="editCalendar">
-        <label class="field">التقويم<select name="editCalendar" required>${options(calendars)}</select></label>
-        <label class="field">اسم التقويم<input name="name" maxlength="100" value="${esc(calendars[0].name)}" required></label>
-        <label class="field">العام أو الوصف<input name="subtitle" maxlength="100" value="${esc(calendars[0].subtitle)}"></label>
-        <button type="submit" class="primary">حفظ التعديل</button>
-      </form>
-    </details>`:''}
-    ${form('calendar','أضف تقويمًا','<label class="field">العام أو الوصف (اختياري)<input name="subtitle" maxlength="100"></label>')}
-    ${calendars.length?form('term','أضف فصلًا',`<label class="field">التقويم<select name="calendar" required>${options(calendars)}</select></label>`):''}
-    ${form('category','أضف تصنيفًا','')}
-    ${form('tag','أضف وسمًا','')}
+  const {calendars,terms,labels,events}=academicData;
+  const calendar=calendars.find(item=>item.id===adminCalendarId);
+  const term=calendar&&terms.find(item=>item.id===adminTermId&&item.calendar_id===calendar.id);
+  const event=term&&events.find(item=>item.id===adminEventId&&item.term_id===term.id);
+  const hidden=(name,value)=>`<input type="hidden" name="${name}" value="${esc(value)}">`;
+  const subtitle=value=>`<label class="field">العام أو الوصف (اختياري)<input name="subtitle" maxlength="100" value="${esc(value)}"></label>`;
+  const categoryOptions=[...universityEventTypes.map(([id,name])=>({id,name})),...labels.filter(label=>label.kind==='category')];
+  const tags=labels.filter(label=>label.kind==='tag');
+  const prev=event?'term':term?'calendar':'root';
+  return `<section class="panel stack admin-academic" aria-labelledby="admin-academic-title">
+    <div class="chapter-subject-header"><h2 id="admin-academic-title">إدارة التقويم</h2>
+      ${calendar?button('adminAcademicBack','رجوع','secondary','chevron-right',prev):''}
+    </div>
+    ${event?`
+      <h3>${esc(event.title)}</h3>
+      <p class="bodycopy"><bdi>${esc(event.start_date)}</bdi>${event.end_date?` – <bdi>${esc(event.end_date)}</bdi>`:''}</p>
+      <h3>وسوم الموعد</h3>
+      ${tags.filter(tag=>event.tags.includes(tag.id)).map(tag=>adminAcademicRow('eventTag',tag.id,tag.name)).join('')}
+      <form class="stack admin-academic-form" data-kind="eventTag">
+        ${hidden('eventId',event.id)}
+        <label class="field">أضف وسمًا<input name="name" maxlength="100" list="admin-academic-tags" required></label>
+        <button type="submit" class="primary">أضف وسمًا</button>
+      </form>`:term?`
+      <p class="bodycopy">${esc(calendar.name)}</p><h3>${esc(term.name)}</h3>
+      ${adminAcademicForm('event','أضف موعدًا',`
+        ${hidden('term',term.id)}
+        ${adminAcademicDateField('start','تاريخ البداية','اختر التاريخ')}
+        ${adminAcademicDateField('end','تاريخ النهاية','اختياري')}
+        <label class="field">التصنيف<select name="category"><option value="">بدون تصنيف</option>
+          ${categoryOptions.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('')}
+        </select></label>
+        <label class="field">الوسوم (اختياري)<input name="tagNames" list="admin-academic-tags" maxlength="1000" placeholder="مثال: إجازة، اختبار"></label>
+      `)}
+      <h3>المواعيد</h3>
+      ${events.filter(item=>item.term_id===term.id).map(item=>adminAcademicRow('event',item.id,item.title,item.start_date,'openAdminAcademicEvent')).join('')||'<p class="bodycopy">ما فيه مواعيد لهذا الفصل.</p>'}`:calendar?`
+      <h3>${esc(calendar.name)}</h3>
+      ${adminAcademicForm('editCalendar','عدّل التقويم',hidden('editCalendar',calendar.id)+subtitle(calendar.subtitle),calendar.name)}
+      ${adminAcademicForm('term','أضف فصلًا',hidden('calendar',calendar.id))}
+      <h3>الفصول</h3>
+      ${terms.filter(item=>item.calendar_id===calendar.id).map(item=>adminAcademicRow('term',item.id,item.name,'','openAdminAcademicTerm')).join('')||'<p class="bodycopy">ما فيه فصول لهذا التقويم.</p>'}`:`
+      ${adminAcademicForm('calendar','أضف تقويمًا',subtitle(''))}
+      ${calendars.map(item=>adminAcademicRow('calendar',item.id,item.name,item.subtitle,'openAdminAcademicCalendar')).join('')}
+      <details class="panel"><summary>الوسوم والتصنيفات العامة</summary>
+        <div class="stack">
+          ${adminAcademicForm('tag','أضف وسمًا')}
+          ${adminAcademicForm('category','أضف تصنيفًا')}
+          ${labels.map(item=>adminAcademicRow(item.kind,item.id,item.name)).join('')}
+        </div>
+      </details>`}
+    <datalist id="admin-academic-tags">${tags.map(item=>`<option value="${esc(item.name)}"></option>`).join('')}</datalist>
   </section>`;
+}
+function renderAdminAcademicDate() {
+  const [year,month]=adminDateMonth.split('-').map(Number);
+  const first=new Date(Date.UTC(year,month-1,1)).getUTCDay();
+  const days=new Date(Date.UTC(year,month,0)).getUTCDate();
+  const selected=adminDateField.value;
+  const today=appointmentDayKey(Date.now());
+  const title=universityMonth.format(new Date(adminDateMonth+'-01T12:00:00Z'));
+  const content=`<section class="quick-sheet stack" aria-labelledby="admin-date-title">
+    <h2 id="admin-date-title">اختر التاريخ</h2>
+    <div class="liquid-calendar admin-date-calendar">
+      <div class="calendar-head"><h3>${title}</h3><nav aria-label="التنقّل بين الأشهر">
+        <button type="button" data-action="moveAdminAcademicDate" data-value="-1" aria-label="الشهر السابق">${icon('chevron-right')}</button>
+        <button type="button" data-action="moveAdminAcademicDate" data-value="1" aria-label="الشهر التالي">${icon('chevron-left')}</button>
+      </nav></div>
+      <div class="calendar-weekdays">${['أحد','اثن','ثلا','أرب','خمي','جمع','سبت'].map(day=>`<span>${day}</span>`).join('')}</div>
+      <div class="calendar-grid">${'<span></span>'.repeat(first)}${Array.from({length:days},(_,index)=>{
+        const date=adminDateMonth+'-'+padWheel(index+1);
+        return `<button type="button" class="${date===selected?'is-selected ':''}${date===today?'is-today':''}" data-action="selectAdminAcademicDate" data-value="${date}" aria-pressed="${date===selected}">${index+1}</button>`;
+      }).join('')}</div>
+    </div>
+    ${adminDateField.name==='end'?button('selectAdminAcademicDate','إزالة تاريخ النهاية','plain wide'):''}
+    ${button('close','إلغاء','secondary wide')}
+  </section>`;
+  const previous=dialog.querySelector('.quick-sheet');
+  if (previous) previous.outerHTML=content;
+  else dialog.innerHTML=content;
+  if (!dialog.open) openBottomSheet(dialog);
 }
 function adminPage() {
   if (!profile?.admin) return '';
@@ -1667,6 +1713,45 @@ document.addEventListener('click',event=>{
   }
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
+  else if(['openAdminAcademicCalendar','openAdminAcademicTerm','openAdminAcademicEvent','adminAcademicBack'].includes(action)){
+    if (action==='openAdminAcademicCalendar') {
+      adminCalendarId=value;
+      adminTermId=adminEventId='';
+    } else if (action==='openAdminAcademicTerm') {
+      adminTermId=value;
+      adminEventId='';
+    } else if (action==='openAdminAcademicEvent') adminEventId=value;
+    else {
+      adminEventId='';
+      if (value!=='term') adminTermId='';
+      if (value==='root') adminCalendarId='';
+    }
+    render(true);
+    page.querySelector('#admin-academic-title')?.scrollIntoView({block:'nearest'});
+  }
+  else if(action==='revealAcademicDelete'){
+    b.closest('.chapter-subject-swipe')?.classList.toggle('is-revealed');
+  }
+  else if(action==='openAdminAcademicDate'){
+    if (dialog.open) return;
+    adminDateField=b.closest('form').elements[value];
+    adminDateMonth=(adminDateField.value||b.closest('form').elements.start.value||appointmentDayKey(Date.now())).slice(0,7);
+    renderAdminAcademicDate();
+  }
+  else if(action==='moveAdminAcademicDate'){
+    const [year,month]=adminDateMonth.split('-').map(Number);
+    adminDateMonth=new Date(Date.UTC(year,month-1+Number(value),1)).toISOString().slice(0,7);
+    renderAdminAcademicDate();
+    dialog.querySelector(`[data-action="moveAdminAcademicDate"][data-value="${value}"]`)?.focus();
+  }
+  else if(action==='selectAdminAcademicDate'){
+    if (!adminDateField?.isConnected) return dialog.close();
+    adminDateField.value=value;
+    const trigger=adminDateField.parentElement.querySelector('.academic-date-trigger');
+    trigger.querySelector('span').textContent=value?formatUniversityDate(value)+' '+value.slice(0,4):trigger.dataset.placeholder;
+    dialog.close();
+    trigger.focus();
+  }
   else if(action==='confirmAcademicDelete'){
     if (dialog.open) return;
     const kind=b.dataset.kind;
@@ -1675,6 +1760,7 @@ document.addEventListener('click',event=>{
       term:'سيُحذف الفصل وكل المواعيد التابعة له.',
       event:'سيُحذف الموعد من التقويم.',
       tag:'سيُحذف الوسم من المواعيد المرتبطة به.',
+      eventTag:'سيُزال الوسم من هذا الموعد فقط.',
       category:'سيُزال التصنيف من المواعيد المرتبطة به.'
     }[kind];
     if (!copy) return;
@@ -1684,7 +1770,7 @@ document.addEventListener('click',event=>{
   else if(action==='deleteAcademicEntry'){
     if (!socket?.connected) return toast('الاتصال غير متاح.');
     b.disabled=true;
-    socket.timeout(8000).emitWithAck('adminDeleteAcademicEntry',{kind:b.dataset.kind,entry:value}).then(result=>{
+    socket.timeout(8000).emitWithAck('adminDeleteAcademicEntry',{kind:b.dataset.kind,entry:value,eventId:adminEventId}).then(result=>{
       if (result.error) throw new Error(result.error);
       if (b.isConnected) dialog.close();
       toast('تم الحذف.');
@@ -2027,15 +2113,6 @@ page.addEventListener('change',event=>{
     showPastUniversityEvents=false;
     render(true);
     page.querySelector('#academic-calendar-choice')?.focus({preventScroll:true});
-    return;
-  }
-  if (event.target.name==='editCalendar') {
-    const form=event.target.form;
-    const calendar=academicData.calendars.find(item=>item.id===event.target.value);
-    if (calendar) {
-      form.elements.name.value=calendar.name;
-      form.elements.subtitle.value=calendar.subtitle;
-    }
     return;
   }
   const control=event.target;
