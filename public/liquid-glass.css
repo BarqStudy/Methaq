@@ -548,6 +548,7 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   background:none; color:var(--muted); text-align:start; font-size:12px; line-height:1.4;
 }
 .account-highlight[hidden] { display:none; }
+.account-highlight-window { min-inline-size:0; overflow:hidden; }
 .account-highlight-label { display:block; min-inline-size:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .account-highlight-badge {
   display:grid; place-items:center; flex:none; inline-size:13px; block-size:13px; border-radius:50%;

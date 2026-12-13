@@ -200,7 +200,7 @@ function updateAccountHighlight(advance=false) {
   control.removeAttribute('aria-current');
   label.textContent=text;
   if (advance && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    label.animate?.([{opacity:0,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'ease-out'});
+    label.animate?.([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:340,easing:'cubic-bezier(.22,1,.36,1)'});
   }
 }
 function account() {
@@ -208,7 +208,7 @@ function account() {
   const equipped = profile?.equipped;
   const content = `${avatar({...user,equipped})}<div class="account-profile-copy">
     <strong class="student-name">${esc(user?.name || 'ضيف ميثاق')}</strong>
-    <button type="button" class="account-highlight" hidden><span class="account-highlight-badge" aria-hidden="true">!</span><span class="account-highlight-label"></span></button>
+    <button type="button" class="account-highlight" hidden><span class="account-highlight-badge" aria-hidden="true">!</span><span class="account-highlight-window"><span class="account-highlight-label"></span></span></button>
   </div>`;
   if (accountElement.dataset.content !== content) {
     accountElement.innerHTML = content;
