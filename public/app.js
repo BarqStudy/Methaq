@@ -1035,9 +1035,9 @@ function adminAcademicForms() {
   const options=items=>items.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('');
   const form=(kind,title,fields)=>`<details class="panel"><summary>${title}</summary>
     <form class="stack admin-academic-form" data-kind="${kind}">
-      <label class="field">الاسم<input name="name" maxlength="100" required></label>
+      <label class="field">${kind==='event'?'عنوان اليوم':'الاسم'}<input name="name" maxlength="100" required></label>
       ${fields}
-      <button type="submit" class="primary">${icon('plus')} حفظ</button>
+      <button type="submit" class="primary">${icon('plus')} ${kind==='event'?'حفظ الموعد':'حفظ'}</button>
     </form></details>`;
   return `<section class="panel stack" aria-labelledby="admin-academic-title">
     <h2 id="admin-academic-title">إدارة التقويم</h2>
@@ -1052,7 +1052,9 @@ function adminAcademicForms() {
       <label class="field">التصنيف<select name="category"><option value="">بدون تصنيف</option>
         ${options([...universityEventTypes.map(([id,name])=>({id,name})),...labels.filter(label=>label.kind==='category')])}
       </select></label>
-      ${labels.some(label=>label.kind==='tag')?`<fieldset><legend>الوسوم</legend>${labels.filter(label=>label.kind==='tag').map(label=>`<label class="purchase-choice"><input type="checkbox" name="tags" value="${esc(label.id)}"> ${esc(label.name)}</label>`).join('')}</fieldset>`:''}
+      <label class="field">الوسوم (اختياري)<input name="tagNames" list="academic-known-tags" maxlength="1000" placeholder="مثال: إجازة، أسبوع الاختبارات"></label>
+      <datalist id="academic-known-tags">${labels.filter(label=>label.kind==='tag').map(label=>`<option value="${esc(label.name)}"></option>`).join('')}</datalist>
+      <p class="bodycopy">افصل بين الوسوم بفاصلة. الوسم الجديد ينضاف عند حفظ الموعد.</p>
     `):''}
   </section>`;
 }

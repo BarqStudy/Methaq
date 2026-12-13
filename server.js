@@ -454,7 +454,7 @@ io.on('connection', async(socket) => {
       return {...row,role,banned:Boolean(restriction),removed:Boolean(restriction?.removed)};
     }))};
   });
-  adminAction('adminAddAcademicEntry',async({kind,name,subtitle,calendar,term,start,end,category,tags})=>{
+  adminAction('adminAddAcademicEntry',async({kind,name,subtitle,calendar,term,start,end,category,tags,tagNames=''})=>{
     const title=typeof name==='string'?name.trim():'';
     if (!title || title.length>100) fail('أدخل اسمًا لا يتجاوز 100 حرف.');
     const entry=randomUUID();
@@ -476,14 +476,29 @@ io.on('connection', async(socket) => {
       };
       if (!validDate(start)||(end!==''&&(!validDate(end)||end<start))) fail('تحقّق من تاريخ البداية والنهاية.');
       if (typeof term!=='string'||!await query('SELECT id FROM academic_terms WHERE id=?',term)) fail('اختر فصلًا صالحًا.');
-      if (typeof category!=='string'||!Array.isArray(tags)||tags.length>20) fail('تحقّق من التصنيف والوسوم.');
-      const labels=await db.all('SELECT id,kind FROM academic_labels');
+      if (typeof category!=='string'||!Array.isArray(tags)||tags.length>20||typeof tagNames!=='string'||tagNames.length>1000) fail('تحقّق من التصنيف والوسوم.');
+      const names=new Map(tagNames.split(/[,،]/).map(name=>name.trim().normalize('NFC')).filter(Boolean)
+        .map(name=>[name.toLowerCase(),name]));
+      if (names.size+tags.length>20 || [...names.values()].some(name=>name.length>100)) fail('اختَر حتى 20 وسمًا، بحد أقصى 100 حرف لكل وسم.');
+      const labels=await db.all('SELECT id,kind,name FROM academic_labels');
       const builtin=['holiday','exam','deadline','registration','study'];
       if (category && !builtin.includes(category) && !labels.some(label=>label.id===category&&label.kind==='category')) fail('اختر تصنيفًا صالحًا.');
-      const selectedTags=[...new Set(tags)];
-      if (!selectedTags.every(tag=>labels.some(label=>label.kind==='tag'&&label.id===tag))) fail('اختر وسومًا صالحة.');
-      await run('INSERT INTO academic_events(id,term_id,title,start_date,end_date,category,tags) VALUES(?,?,?,?,?,?,?)',
-        entry,term,title,start,end||null,category||null,JSON.stringify(selectedTags));
+      const selectedTags=new Set(tags);
+      const existingTags=labels.filter(label=>label.kind==='tag');
+      if (![...selectedTags].every(tag=>existingTags.some(label=>label.id===tag))) fail('اختر وسومًا صالحة.');
+      const existingIds=new Map(existingTags.map(label=>[label.name.normalize('NFC').toLowerCase(),label.id]));
+      await transaction(async()=>{
+        for (const [key,tagName] of names) {
+          let tagId=existingIds.get(key);
+          if (!tagId) {
+            tagId=randomUUID();
+            await run('INSERT INTO academic_labels(id,kind,name) VALUES(?,?,?)',tagId,'tag',tagName);
+          }
+          selectedTags.add(tagId);
+        }
+        await run('INSERT INTO academic_events(id,term_id,title,start_date,end_date,category,tags) VALUES(?,?,?,?,?,?,?)',
+          entry,term,title,start,end||null,category||null,JSON.stringify([...selectedTags]));
+      });
     } else fail('نوع الإضافة غير متاح.');
     io.emit('academicCalendarsChanged');
     return {ok:true};

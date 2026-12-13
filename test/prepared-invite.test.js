@@ -91,6 +91,15 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   assert.equal(academicEvent.term_id,term.id);
   assert.equal(academicEvent.category,category);
   assert.deepEqual(academicEvent.tags,tags);
+  const combined={...eventEntry,name:'موعد بوسوم فورية',tags:[],tagNames:'إجازة، تسجيل، تسجيل'};
+  assert.ok((await command(host,'adminAddAcademicEntry',{...combined,start:'2027-02-30'})).error);
+  assert.ok(!(await academic()).labels.some(label=>label.name==='تسجيل'));
+  assert.equal((await command(host,'adminAddAcademicEntry',combined)).ok,true);
+  const savedAcademic=await academic();
+  const newTags=savedAcademic.labels.filter(label=>label.name==='تسجيل');
+  assert.equal(newTags.length,1);
+  assert.deepEqual(savedAcademic.events.find(item=>item.title===combined.name).tags,[tags[0],newTags[0].id]);
+
   const directoryLinks = async()=> {
     const response = await fetch('http://127.0.0.1:'+http.address().port+'/api/university-group-links');
     assert.equal(response.status,200);
