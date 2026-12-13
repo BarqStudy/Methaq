@@ -525,39 +525,46 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   --dock-inactive:#595c64;
 }
 
-.profile-bar #account {
+:root[data-mode] .profile-bar #account {
   position:relative;
   isolation:isolate;
   overflow:hidden;
-  border-color:color-mix(in srgb,var(--theme-primary) 24%,var(--ios-hairline));
+  border:1px solid transparent;
+  background:
+    linear-gradient(165deg,color-mix(in srgb,var(--theme-primary) 8%,var(--ios-card)),var(--ios-card) 72%) padding-box,
+    linear-gradient(145deg,var(--liquid-rim),color-mix(in srgb,var(--theme-primary) 48%,var(--line)),var(--ios-hairline)) border-box;
+  box-shadow:inset 0 1px 0 var(--glass-rim),0 5px 14px #0000000e;
 }
-.profile-bar #account::before {
+.profile-bar #account::after {
   content:"";
   position:absolute;
   z-index:-1;
-  inset:-70% -16%;
+  inset:0;
+  opacity:0;
   pointer-events:none;
-  background:
-    radial-gradient(ellipse at var(--profile-glow-x,26%) 48%,var(--theme-primary),transparent 46%),
-    radial-gradient(ellipse at 76% 66%,var(--theme-secondary),transparent 48%);
-  opacity:.17;
-  transform:translateX(calc(-1 * var(--profile-drift,9%))) rotate(var(--profile-tilt,5deg));
+  background:linear-gradient(112deg,transparent 32%,var(--glass-rim) 50%,transparent 68%);
 }
-:root[data-mode="dark"] .profile-bar #account::before { opacity:.23; }
-:root[data-specialty="medic"] { --profile-glow-x:18%; --profile-drift:13%; --profile-speed:8s; }
-:root[data-specialty="engineer"] { --profile-glow-x:38%; --profile-drift:16%; --profile-speed:11s; }
-:root[data-specialty="artist"] { --profile-tilt:-12deg; --profile-speed:10s; }
-:root[data-specialty="coder"] { --profile-tilt:9deg; --profile-drift:18%; --profile-speed:9s; }
-:root[data-specialty="dentistry"] { --profile-glow-x:48%; --profile-drift:6%; --profile-speed:12s; }
-:root[data-specialty="nursing"] { --profile-tilt:-7deg; --profile-glow-x:36%; --profile-speed:8s; }
-:root[data-specialty="law"] { --profile-glow-x:14%; --profile-tilt:12deg; --profile-speed:13s; }
-:root[data-specialty="business"] { --profile-drift:5%; --profile-speed:14s; }
-:root[data-specialty="chemistry"] { --profile-drift:15%; --profile-tilt:-9deg; --profile-speed:7s; }
 @media (prefers-reduced-motion:no-preference) {
-  .profile-bar #account::before {
-    animation:profile-glow-drift var(--profile-speed,12s) ease-in-out infinite alternate;
-  }
+  .profile-bar #account::after { animation:profile-edge-sheen .9s cubic-bezier(.22,1,.36,1) both; }
 }
-@keyframes profile-glow-drift {
-  to { transform:translateX(var(--profile-drift,9%)) rotate(calc(-1 * var(--profile-tilt,5deg))); }
+@keyframes profile-edge-sheen {
+  from { transform:translateX(85%); opacity:0; }
+  35% { opacity:.42; }
+  to { transform:translateX(-85%); opacity:0; }
 }
+
+:root[data-mode="light"] .student-dashboard .dashboard-hero {
+  color:#202124;
+  background:
+    radial-gradient(ellipse at 9% 12%,color-mix(in srgb,var(--theme-secondary) 23%,transparent),transparent 65%),
+    linear-gradient(145deg,var(--ios-card),color-mix(in srgb,var(--theme-primary) 10%,var(--ios-card)));
+  border-color:var(--ios-hairline);
+}
+:root[data-mode="light"] .student-dashboard .dashboard-hero .dashboard-intro p { color:#51545a; }
+:root[data-mode="dark"] .student-dashboard .dashboard-hero {
+  color:#fafafa;
+  background:
+    radial-gradient(ellipse at 10% 0%,color-mix(in srgb,var(--theme-secondary) 22%,transparent),transparent 65%),
+    linear-gradient(145deg,#24262a,#111214);
+}
+:root[data-mode="dark"] .student-dashboard .dashboard-hero .dashboard-intro p { color:#d2d3d7; }
