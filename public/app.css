@@ -1193,6 +1193,14 @@ body{font-size:17px}
 }
 .academic-filter-control i{width:14px;height:14px}
 .academic-filter-control span{min-width:0;color:var(--text);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.academic-calendar-control { display:flex; align-items:center; gap:10px; }
+.academic-calendar-control > span { flex:none; }
+.academic-calendar-control .academic-filter-control { gap:10px; }
+.academic-calendar-control .academic-calendar-chevron {
+  flex:none; width:7px; height:7px; margin-inline:2px;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
 .academic-filter-options button[aria-pressed=true]{border-color:var(--accent-line);background:var(--accent-soft)}
 .academic-filter-options button[aria-pressed=true]>i{color:var(--accent)}
 .academic-calendar .academic-month h3{padding:0 4px 6px;color:var(--text)}

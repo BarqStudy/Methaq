@@ -636,9 +636,12 @@ function universityPage() {
   }
   return `<div class="inner appointments-page academic-calendar">
     ${heading(esc(calendar?.name||defaultAcademicCalendar.name),esc(calendar?calendar.subtitle:academicDataLoaded?'':defaultAcademicCalendar.subtitle))}
-    ${academicData.calendars.length?`<button type="button" id="academic-calendar-choice" class="academic-filter-control" data-action="openAcademicCalendar" aria-haspopup="dialog" aria-label="اختر التقويم: ${esc(calendar?.name||defaultAcademicCalendar.name)}">
-      ${icon('calendar-days')}<span>${esc(calendar?.name||defaultAcademicCalendar.name)}</span>${icon('chevron-down')}
-    </button>`:''}
+    ${academicData.calendars.length?`<div class="academic-calendar-control">
+      <span>التقاويم</span>
+      <button type="button" id="academic-calendar-choice" class="academic-filter-control" data-action="openAcademicCalendar" aria-haspopup="dialog" aria-label="اختر التقويم: ${esc(calendar?.name||defaultAcademicCalendar.name)}">
+        <span>${esc(calendar?.name||defaultAcademicCalendar.name)}</span><span class="academic-calendar-chevron" aria-hidden="true"></span>
+      </button>
+    </div>`:''}
     <nav class="academic-terms" aria-label="الفصول الدراسية">
       ${terms.map(([label],index)=>`<button type="button" data-action="universityTerm" data-value="${index}" aria-pressed="${index===selected}">${esc(label)}</button>`).join('')}
     </nav>
