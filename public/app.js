@@ -344,7 +344,7 @@ function taskProgress(completed,total,label) {
   return `<div class="task-progress" role="status">
     <strong class="task-progress-percent" dir="ltr">${percent}%</strong>
     <span class="bodycopy">${num(completed)} من أصل ${num(total)}</span>
-  </div>${total?animatedProgress(completed,total,label):'<div class="animated-progress" aria-hidden="true"><span class="animated-progress-track"></span></div>'}`;
+  </div>${animatedProgress(completed,total,label)}`;
 }
 
 function chapterStudyCard() {
@@ -873,11 +873,12 @@ function applyProgressStyle() {
 function animatedProgress(value,max,label,preview) {
   const variant=preview ?? selectedProgressStyle();
   const percent=max>0?Math.min(100,Math.max(0,value/max*100)):0;
-  return `<div class="animated-progress" data-variant="${variant}" ${preview?'aria-hidden="true"':
+  const steps=max||6;
+  return `<div class="animated-progress" data-variant="${variant}" ${preview||!max?'aria-hidden="true"':
     `role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}"`}
-    style="--progress-value:${percent}%">
+    style="--progress-value:${percent}%;--progress-steps:${steps}">
     ${['squares','beads','steps'].includes(variant)
-      ? Array.from({length:max},(_,step)=>`<span class="progress-square" aria-hidden="true" data-filled="${step<value}" style="--step-height:${7+(step%4)*3}px"></span>`).join('')
+      ? Array.from({length:steps},(_,step)=>`<span class="progress-square" aria-hidden="true" data-filled="${step<value}" style="--step-height:${7+(step%4)*3}px"></span>`).join('')
       : '<span class="animated-progress-track"><span class="animated-progress-fill"></span></span>'}
   </div>`;
 }
@@ -1625,15 +1626,19 @@ async function loadTextNotes() {
   } catch { textNotesError=true; }
   finally { if(tab==='notes')render(true); else updateAccountHighlight(); }
 }
-function plannerDateField(date='',required=false) {
-  return `<div class="note-date-row"><span>${required?'تاريخ الموعد':'أضف تاريخ'}</span><output id="note-date-label">${date||'اختياري'}</output><button type="button" class="secondary" data-action="textNoteDate" aria-label="اختيار التاريخ" aria-haspopup="dialog">${icon('calendar-days')}</button></div>
-    <input name="noteDate" type="hidden" value="${date}">
+function plannerDateField() {
+  return `<button type="button" class="secondary wide note-date-trigger" data-action="textNoteDate" aria-haspopup="dialog">
+      <span class="tile-icon">${icon('calendar-days')}</span>
+      <span class="note-date-copy"><strong>اختر التاريخ</strong><span id="note-date-label">اختياري</span></span>
+      ${icon('chevron-left')}
+    </button>
+    <input name="noteDate" type="hidden">
     <dialog class="note-date-picker" dir="rtl" aria-labelledby="note-date-title">
       <div class="stack"><h2 id="note-date-title">تحديد التاريخ</h2>
       <div class="actions">${button('noteCalendar','ميلادي','secondary','calendar-days','gregorian')}${button('noteCalendar','هجري','secondary','moon','hijri')}</div>
       <div class="appointment-wheels" data-note-wheels></div>
       <p class="bodycopy" role="alert"></p>
-      <div class="actions">${button('applyNoteDate','تأكيد','primary','check')}${required?'':button('clearNoteDate','بدون تاريخ','secondary')}${button('closeNoteDate','إلغاء','plain')}</div></div>
+      <div class="actions">${button('applyNoteDate','تأكيد','primary','check')}${button('clearNoteDate','بدون تاريخ','secondary')}${button('closeNoteDate','إلغاء','plain')}</div></div>
     </dialog>`;
 }
 function setupNoteDatePicker(picker,calendar) {
@@ -2068,8 +2073,8 @@ document.addEventListener('click',event=>{
   }
   else if(action==='newTextNote')modal('إضافة ملاحظة','',`<form id="text-note-form" class="stack">
     <label class="field">الملاحظة<textarea name="body" rows="5" maxlength="4000" placeholder="اكتب اللي في بالك…" required></textarea></label>
-    ${noteIconPicker()}
     ${plannerDateField()}
+    ${noteIconPicker()}
     <p role="status" class="bodycopy"></p>
     <div class="actions"><button type="submit" class="primary">حفظ الملاحظة</button>${button('close','إلغاء')}</div></form>`);
   else if(action==='textNoteDate'){
