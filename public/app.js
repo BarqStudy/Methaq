@@ -1689,9 +1689,13 @@ document.addEventListener('click',event=>{
   } else if(action==='tourPrevious'){tourIndex=Math.max(0,tourIndex-1);showTourStep();}
   else if(action==='tourSkip')endTour(true);
   else if(action==='addChapterSubject'){
+    if (dialog.open) dialog.close();
+    tab='chapters';
+    chapterStudy=null;
     addingChapterSubject=true;
     render(true);
-    page.querySelector('#chapter-study-form input')?.focus();
+    window.scrollTo({top:0,behavior:'instant'});
+    page.querySelector('#chapter-study-form input')?.focus({preventScroll:true});
   }
   else if(action==='confirmDeleteChapterSubject'){
     const subject=chapterSubjects.find(item=>item.id===value);
@@ -1993,7 +1997,7 @@ document.addEventListener('click',event=>{
     dialog.innerHTML=`<section class="quick-sheet stack" aria-labelledby="quick-sheet-title">
       <h2 id="quick-sheet-title">إضافة سريعة</h2>
       <div class="quick-sheet-actions">
-        ${[['newAppointment','أضف موعد','calendar-plus'],['newTextNote','أضف ملاحظة','notebook-tabs']].map(([action,label,symbol])=>`
+        ${[['newAppointment','أضف موعد','calendar-plus'],['newTextNote','أضف ملاحظة','notebook-tabs'],['addChapterSubject','أضف مادة للمذاكرة','book-open']].map(([action,label,symbol])=>`
           <button type="button" data-action="${action}"><span class="tile-icon">${icon(symbol)}</span><span>${label}</span>${icon('chevron-left')}</button>
         `).join('')}
       </div>
