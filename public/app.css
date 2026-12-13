@@ -1633,8 +1633,6 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .admin-date-calendar .calendar-head h3 { margin:0; }
 .admin-date-calendar .calendar-grid > span { min-height:38px; }
 
-.notes-collection-head > .chapter-subject-swipe { flex:1; min-inline-size:0; }
-.notes-collection-head .swipe-front { padding:10px 0; }
 .chapter-subject-swipe .agenda-chip { min-height:44px; }
 
 .swipe-delete-hint {

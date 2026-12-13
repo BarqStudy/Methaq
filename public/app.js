@@ -1659,18 +1659,18 @@ function textNotesPage() {
   const complete=entries.filter(note=>note.done).length;
   const cards=entries.map(note=>{
     const symbol=Object.hasOwn(noteIcons,note.icon)?note.icon:'notebook-pen';
-    return `<article class="text-note note-check-row">
+    return swipeDelete(`<article class="text-note note-check-row swipe-front" tabindex="0">
       <button type="button" class="note-icon-button" data-action="editTextNoteIcon" data-value="${esc(note.id)}" aria-label="تغيير أيقونة الملاحظة" aria-haspopup="dialog">${icon(symbol)}</button>
       <div class="note-content"><p>${esc(note.body)}</p>${note.note_date?`<time datetime="${esc(note.note_date)}"><bdi>${esc(note.note_date)}</bdi></time>`:''}</div>
       <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${completionMark('check',note.done)}</button>
-    </article>`;
+    </article>`,'confirmDeleteTextNote',note.id,'حذف الملاحظة');
   }).join('');
   return `<div class="inner stack text-notes-page" dir="rtl">${plannerHeader()}
     <section class="panel notes-progress">${taskProgress(complete,entries.length,'تقدّم الإنجاز')}</section>
     ${button('newTextNote','أضف ملاحظة','primary wide','plus')}
     ${textNotesError?button('reloadTextNotes','تعذّر التحميل · إعادة المحاولة'):''}
     <section class="panel notes-collection"><header class="notes-collection-head">
-      ${entries.length?swipeDelete('<div class="swipe-front" tabindex="0"><h2>ملاحظاتي</h2></div>','confirmDeleteTextNotes','','حذف كل الملاحظات'):'<h2>ملاحظاتي</h2>'}
+      <h2>ملاحظاتي</h2>
       <details class="notes-options"><summary aria-label="خيارات الملاحظات">${icon('ellipsis')}</summary>
       <div class="notes-options-menu">
       ${[
@@ -1679,7 +1679,7 @@ function textNotesPage() {
         ['shareTextNotes','مشاركة','share-2']
       ].map(([action,label,symbol])=>`<button type="button" class="plain" data-action="${action}" ${entries.length?'':'disabled'}>
         ${icon(symbol)}<span>${label}</span></button>`).join('')}</div></details></header>
-    ${entries.length?swipeDeleteHint('اسحب عنوان «ملاحظاتي» لليمين لحذف كل الملاحظات.') : ''}
+    ${entries.length?swipeDeleteHint('اسحب الملاحظة لليمين واضغط السلة ثم أكّد حذفها.') : ''}
     ${cards||(!textNotesError?`<p class="bodycopy">${textNotes?'ما عندك ملاحظات بعد.':'جارٍ تحميل الملاحظات…'}</p>`:'')}</section></div>`;
 }
 dialog.addEventListener('submit',async event=>{
@@ -2027,21 +2027,21 @@ document.addEventListener('click',event=>{
     });
     else copyOrShow();
   }
-  else if(action==='confirmDeleteTextNotes'){
-    if (!textNotes?.length || dialog.open) return;
-    modal('حذف كل الملاحظات؟','سيتم حذف جميع الملاحظات من حسابك.',`
+  else if(action==='confirmDeleteTextNote'){
+    if (!textNotes?.some(note=>note.id===value) || dialog.open) return;
+    modal('حذف الملاحظة؟','سيتم حذف هذه الملاحظة من حسابك.',`
       ${button('close','إلغاء','secondary')}
-      ${button('deleteTextNotes','حذف الكل','danger','trash-2')}`);
+      ${button('deleteTextNote','حذف الملاحظة','danger','trash-2',esc(value))}`);
   }
-  else if(action==='deleteTextNotes'){
+  else if(action==='deleteTextNote'){
     if (!socket?.connected) return toast('الاتصال غير متاح.');
     b.disabled=true;
-    socket.timeout(7000).emitWithAck('textNotesDelete',{}).then(async result=>{
+    socket.timeout(7000).emitWithAck('textNoteDelete',{note:value}).then(async result=>{
       if (result.error) throw new Error(result.error);
       if (b.isConnected) dialog.close();
       await loadTextNotes();
-      toast('تم حذف الملاحظات.');
-    }).catch(()=>toast('تعذّر حذف الملاحظات.')).finally(()=>{b.disabled=false;});
+      toast('تم حذف الملاحظة.');
+    }).catch(()=>toast('تعذّر حذف الملاحظة.')).finally(()=>{b.disabled=false;});
   }
   else if(['toggleTextNote','completeTextNotes','resetTextNotes'].includes(action)){
     if(!socket?.connected)return toast('الاتصال غير متاح.');

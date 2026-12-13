@@ -84,6 +84,11 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   assert.ok((await command(recipient,'adminAddAcademicEntry',edit)).error);
   assert.equal((await command(host,'adminAddAcademicEntry',edit)).ok,true);
   assert.equal((await allAcademic()).calendars.find(item=>item.id===najran.id).name,edit.name);
+  const firstNote=await command(host,'textNoteSave',{body:'ملاحظة للحذف'});
+  const secondNote=await command(host,'textNoteSave',{body:'ملاحظة تبقى'});
+  assert.ok((await command(recipient,'textNoteDelete',{note:firstNote.note.id})).error);
+  assert.equal((await command(host,'textNoteDelete',{note:firstNote.note.id})).ok,true);
+  assert.deepEqual((await command(host,'textNotesList')).notes.map(note=>note.id),[secondNote.note.id]);
   const academic=async()=>{
     const data=await allAcademic();
     const calendars=data.calendars.filter(item=>item.id!==najran.id);

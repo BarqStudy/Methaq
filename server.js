@@ -371,8 +371,8 @@ io.on('connection', async(socket) => {
     if(note===null)await run('UPDATE text_notes SET done=? WHERE player=?',Number(done),id);
     else await run('UPDATE text_notes SET done=? WHERE player=? AND id=?',Number(done),id,note);
   });
-  action('textNotesDelete',async()=>{
-    await run('DELETE FROM text_notes WHERE player=?',id);
+  action('textNoteDelete',async({note})=>{
+    if (typeof note!=='string'||!(await run('DELETE FROM text_notes WHERE player=? AND id=?',id,note)).changes) fail('الملاحظة غير موجودة.');
   });
   action('textNoteIcon',async({note,icon})=>{
     if(typeof note!=='string'||typeof icon!=='string'||!Object.hasOwn(noteIcons,icon)) fail('اختر أيقونة من القائمة.');
