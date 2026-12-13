@@ -1,5 +1,5 @@
 import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties,noteIcons } from './catalog.js?v=20261212-8';
-import { readRoomInvite,readReferralInvite,telegramInviteUrl } from './invite.js';
+import { readReferralInvite,telegramInviteUrl } from './invite.js';
 import {UNIVERSITY_GROUPS_DATA,normalizeGroupLink} from './university-directory.js?v=3';
 let directorySearch='';
 let directoryCategory=null;
@@ -38,15 +38,15 @@ dialog.addEventListener('close',()=>{
   document.documentElement.style.setProperty('--glass-transparency',(profile?.appearance?.transparency ?? glassRange.defaultValue)+'%');
 });
 const launch = {startParam:tg?.initDataUnsafe?.start_param,hash:location.hash,search:location.search};
-let invite = readRoomInvite(launch);
+const invite = null;
 let referralLaunch = readReferralInvite(launch);
 const icon = (name) => '<i aria-hidden="true" data-icon="'+name+'" style="--icon:url(/icons/'+name+'.svg)"></i>';
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = (v) => Number(v || 0).toLocaleString('en-US');
 const remainingTime=(value,now=Date.now())=>{const minutes=Math.max(0,Math.ceil((value-now)/60000));const days=Math.floor(minutes/1440);const hours=Math.floor((minutes%1440)/60);const rest=minutes%60;return [days&&num(days)+' يوم',hours&&num(hours)+' ساعة',!days&&!hours&&num(rest)+' دقيقة'].filter(Boolean).join(' و ');};
-let room, socket, user, profile, bot, shortName, clockOffset = 0, chosen = 5, tab = invite?'rooms':'dashboard', category = 0, goal = '', pact = '', inviteDismissed = false;
+let room, socket, user, profile, bot, shortName, clockOffset = 0, chosen = 5, tab = 'dashboard', category = 0, pact = '', inviteDismissed = false;
 let viewKey, noticeTimeout, revisited;
-let preparingInvite = false, incomingInvite;
+let preparingInvite = false;
 let expiryTimer;
 
 let purchaseBusy = false;
@@ -80,10 +80,9 @@ const resumeNotice=()=>{if(!notice.classList.contains('is-held')||!notice.textCo
 notice.addEventListener('pointerup',resumeNotice);notice.addEventListener('pointercancel',resumeNotice);
 notice.addEventListener('click',event=>{if(event.target.closest('.notice-close'))clearNotice();});
 const tourSteps=[
-  {selector:'.student-profile',title:'حسابك في ميثاق',text:'هنا يظهر اسمك وصورتك.'},
+  {selector:'.student-profile',title:'حسابك في ميثاق',text:'هنا تظهر صورتك وتحديثات مهامك.'},
   {selector:'.home-timer',title:'حدّد وقت التركيز',text:'حرّك مقبض الدائرة مع عقارب الساعة، أو اختر مدة سريعة أسفلها.'},
-  {selector:'#create-session-form',title:'أنشئ غرفة تركيز',text:'الهدف اختياري. أنشئ الغرفة ثم أرسل رمزها أو دعوتها لشريكك.'},
-  {selector:'[data-tab="rooms"]',title:'انضم إلى شريكك',text:'استخدم صفحة الغرف لإدخال الرمز أو قبول دعوة مباشرة.'},
+  {selector:'[data-action="startSolo"]',title:'ابدأ المؤقت',text:'بعد تحديد المدة، اضغط ابدأ التركيز.'},
   {selector:'[data-tab="appointments"]',title:'مواعيدك أمامك',text:'أضف الاختبارات والتسليمات ورتبها حسب موعدها.'}
 ];
 const tourStorageKey=()=>`methaq.tour.v1.${user?.id||guestId}`;
@@ -231,28 +230,10 @@ function decorationIcon() {
   const key = profile?.equipped?.decoration;
   return specialties[key] ? '<span class="decoration-art" aria-hidden="true">'+icon(items[key][3])+'</span>' : '';
 }
-function pendingInvite() {
-  if (!incomingInvite || isInvite()) return '';
-  return `<section class="panel direct-banner"><p><strong>${esc(incomingInvite.name)}</strong> يدعوك لجلسة ${num(incomingInvite.minutes)} دقيقة.</p>
-    <div class="actions">${button('acceptInvite','انضمام','primary','user-round-plus')}${button('dismissInvite','تجاهل','plain')}</div></section>`;
-}
-function showIncomingInvite(data){
-  incomingInvite=data;
-  if(dialog.open)dialog.close();
-  dialog.innerHTML=`<section class="direct-invite-dialog"><button type="button" class="tour-close" data-action="dismissInvite" aria-label="إغلاق">×</button><div class="invite-avatar">${icon('user-round-plus')}</div><small>دعوة تركيز مباشرة</small><h2>${esc(data.name)} يدعوك</h2><p>جلسة ثنائية لمدة <strong>${num(data.minutes)} دقيقة</strong>. يمكنك الانضمام إلى غرفة الاستعداد الآن.</p><div class="direct-invite-actions"><button type="button" class="primary" data-action="acceptInvite">${icon('log-in')} انضم الآن</button><button type="button" class="plain" data-action="dismissInvite">ليس الآن</button></div></section>`;
-  openBottomSheet(dialog);
-  vibe();
-}
 const dialHandlePosition=progress=>{const angle=progress*3.6*Math.PI/180;return `left:${50+48*Math.sin(angle)}%;top:${50-48*Math.cos(angle)}%`;};
 function dial(text,label,progress=0,interactive=false) {
-  return `<div class="orbit"><div class="dial ${interactive?'interactive-dial':''}" style="--progress:${progress}" ${interactive?'role="slider" aria-label="مدة الجلسة" aria-valuemin="5" aria-valuemax="180" aria-valuenow="'+chosen+'" tabindex="0"':''}>${interactive?`<span class="dial-handle" style="${dialHandlePosition(progress)}" aria-hidden="true"></span>`:''}<div class="dial-content">${icon('lock-keyhole')}<strong class="digits" id="digits">${text}</strong>${label?`<small id="dial-label">${label}</small>`:''}</div></div>
-  <span class="satellite one">${icon('user-round')}</span><span class="satellite two">${icon('user-round')}</span></div>`;
-}
-function studyTabs() {
-  return `<nav class="study-tabs" aria-label="مؤقت التركيز والغرف">
-    <button type="button" data-tab="home" aria-current="${tab==='home'?'page':'false'}">${icon('timer')} مؤقت التركيز</button>
-    <button type="button" data-tab="rooms" aria-current="${tab==='rooms'?'page':'false'}">${icon('door-open')} انضم لغرفة</button>
-  </nav>`;
+  return `<div class="orbit"><div class="dial ${interactive?'interactive-dial':''}" style="--progress:${progress}" ${interactive?'role="slider" aria-label="مدة الجلسة" aria-valuemin="5" aria-valuemax="180" aria-valuenow="'+chosen+'" tabindex="0"':''}>${interactive?`<span class="dial-handle" style="${dialHandlePosition(progress)}" aria-hidden="true"></span>`:''}<div class="dial-content">${icon(interactive?'timer':'lock-keyhole')}<strong class="digits" id="digits">${text}</strong>${label?`<small id="dial-label">${label}</small>`:''}</div></div>
+  ${interactive?'':`<span class="satellite one">${icon('user-round')}</span><span class="satellite two">${icon('user-round')}</span>`}</div>`;
 }
 function dashboard() {
   const service = (target, symbol, label) => `<button type="button" data-tab="${target}">
@@ -288,7 +269,7 @@ function saveSoloSession() {
 }
 try {
   const saved = JSON.parse(localStorage.getItem('methaq.solo.' + (tg?.initDataUnsafe?.user?.id ?? guestId)));
-  if (Number.isFinite(saved?.endsAt) && typeof saved.goal==='string') soloSession=saved;
+  if (Number.isFinite(saved?.endsAt)) soloSession=saved;
 } catch { /* Leave the timer idle if storage is unavailable. */ }
 const maxStudyChapters = 100;
 const chapterStudyKey = 'methaq.chapter-study.' + (tg?.initDataUnsafe?.user?.id ?? 'local');
@@ -393,37 +374,21 @@ function chaptersPage() {
 }
 function home() {
   if (soloSession) return `<div class="inner focus-home">
-    ${studyTabs()}
     <section class="panel stack">
-      <h2>جلسة مذاكرة فردية</h2>
-      ${soloSession.goal ? `<p class="bodycopy">${esc(soloSession.goal)}</p>` : ''}
+      <h2>مؤقت التركيز</h2>
       <strong class="digits" id="solo-clock" dir="ltr">00:00</strong>
       <p class="bodycopy" id="solo-status" role="status">الوقت المتبقي</p>
       ${button('endSolo','إنهاء الجلسة','secondary','square')}
     </section>
   </div>`;
   return `<div class="inner focus-home">
-    ${studyTabs()}
     <section class="panel preview home-timer" ${decorationStyle()} aria-labelledby="focus-timer-title">
-      <div class="preview-top"><span class="tag"><span class="dot"></span> جلسة ثنائية</span></div>
+      <div class="preview-top"><h2 id="focus-timer-title">مؤقت التركيز</h2></div>
       ${decorationIcon()}
       ${dial(chosen+':00','',durationDialProgress(chosen),true)}
-      <p class="preview-note">${icon('users')} يبدأ المؤقت بعد موافقة الطرفين</p>
     </section>
     <section class="duration-picker" aria-label="اختيار سريع للمدة"><div class="duration-picker-head"><span>${icon('clock-3')} اختيار سريع</span><small>بالدقائق</small></div><div class="durations" role="group" aria-label="مدة الجلسة">${durations.map(m=>`<button type="button" class="duration ${m===chosen?'on':''}" data-action="duration" data-value="${m}" aria-pressed="${m===chosen}"><strong>${num(m)}</strong><span>دقيقة</span></button>`).join('')}</div></section>
-    <form class="panel form-main create-room-form" id="create-session-form">
-    <h2>ابدأ جلسة مذاكرة</h2>
-    <label class="field">هدف الجلسة <small class="optional">اختياري</small><input maxlength="160" name="goal" placeholder="ماذا ستنجز في هذه الجلسة؟" value="${esc(goal)}"></label>
-    <div class="study-session-actions">
-      ${button('startSolo','جلسة فردية','primary','user-round')}
-      <button type="submit" class="secondary">${icon('users')} جلسة ثنائية</button>
-    </div>
-    </form></div>`;
-}
-function roomsPage(){
-  const joining=isInvite();
-  return `<div class="inner rooms-page">${studyTabs()}${pendingInvite()}
-    ${joining?`<section class="panel join-invite-card"><span class="tile-icon">${icon('user-round-plus')}</span><h2>دعوة جاهزة للانضمام</h2><p class="bodycopy">اكتب هدفًا مختصرًا إن رغبت، ثم ادخل غرفة الاستعداد مباشرة.</p><form id="join-session-form"><label class="field">هدف الجلسة <small class="optional">اختياري</small><input maxlength="160" name="goal" placeholder="ماذا ستنجز؟" value="${esc(goal)}"></label><button class="primary wide">${icon('log-in')} الانضمام إلى الغرفة</button></form>${button('ignore','إلغاء الدعوة','plain','x')}</section>`:`<form id="join-code-form" class="panel room-code-join"><span class="room-join-icon">${icon('door-open')}</span><div><h2>انضم برمز الغرفة</h2><p class="bodycopy">اطلب الرمز المكوّن من 8 حروف وأرقام من شريكك.</p></div><label class="field"><input name="code" dir="ltr" maxlength="8" autocapitalize="characters" pattern="[A-Fa-f0-9]{8}" placeholder="رمز الغرفة" required></label><button class="primary wide">${icon('log-in')} دخول غرفة الاستعداد</button></form>`}
+    ${button('startSolo','ابدأ التركيز','primary wide','play')}
   </div>`;
 }
 function person(p, active=false) {
@@ -1262,7 +1227,7 @@ function render(force=false) {
   const phase = !revisited && room?.phase;
   const key = [tab,phase,room?.id,isInvite()].join('|');
   if (force || key!==viewKey || ['active','lobby','outcome'].includes(phase)) {
-    const content = blocked ? '<div class="inner">'+heading(esc(blocked),'تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='admin'?adminPage():tab==='rooms'?roomsPage():tab==='chapters'?chaptersPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='groups'?directoryPage():tab==='notes'?textNotesPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
+    const content = blocked ? '<div class="inner">'+heading(esc(blocked),'تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='admin'?adminPage():tab==='chapters'?chaptersPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='groups'?directoryPage():tab==='notes'?textNotesPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
     if (page.dataset.content !== content) {
       const previous = document.activeElement;
       const selector = previous?.dataset.action && '[data-action="'+previous.dataset.action+'"][data-value="'+previous.dataset.value+'"]';
@@ -1663,8 +1628,8 @@ document.addEventListener('click',event=>{
     render(true);
   }
   else if(action==='startSolo'){
-    if (soloSession || (room && room.phase!=='outcome')) return;
-    soloSession={endsAt:Date.now()+chosen*60000,goal:goal.trim()};
+    if (soloSession) return;
+    soloSession={endsAt:Date.now()+chosen*60000};
     saveSoloSession();
     render(true);
   }
@@ -1885,13 +1850,6 @@ document.addEventListener('click',event=>{
   else if (action==='invite') shareInvite(b);
   else if (action==='copyInvite') copyInvite('#invite-url','نُسخ رابط الدعوة.',b);
   else if (action==='copyCode') {const field=document.querySelector('#invite-code');if(field)copyInvite('#invite-code','نُسخ رمز الغرفة.',b);else navigator.clipboard?.writeText(room?.code||'').then(()=>{showCopied(b);toast('نُسخ رمز الغرفة.');});}
-  else if (action==='acceptInvite') {
-    if (!incomingInvite || (room && room.phase!=='outcome')) return;
-    if(dialog.open)dialog.close();
-    invite=incomingInvite.code; incomingInvite=null; inviteDismissed=false;
-    revisited=room?.phase==='outcome'; tab='rooms'; render(true);
-    window.scrollTo({top:0,behavior:'instant'});
-  } else if (action==='dismissInvite') { if(dialog.open)dialog.close();incomingInvite=null;render(true); }
   else if (action==='filter') { category=+value; render(true); }
   else if (action==='withdraw') modal('هل تريد الانسحاب؟','يُسجّل الانسحاب وتُخصم حتى 20 نقطة من رصيدك.',button('confirmWithdraw','تأكيد الانسحاب','danger')+button('close','متابعة التركيز','secondary'));
   else if (action==='confirmAdminRemoval') {
@@ -1979,9 +1937,7 @@ page.addEventListener('change',event=>{
   page.querySelector('#academic-filter')?.focus({preventScroll:true});
 });
 page.addEventListener('input',event=>{
-  if (event.target.name==='goal') goal=event.target.value;
   if (event.target.name==='pact') pact=event.target.value;
-  if (page.querySelector('#create-session-form')) page.dataset.content=home();
 });
 page.addEventListener('change',event=>{
   const form=event.target.closest('#admin-group-link-form');
@@ -2091,22 +2047,7 @@ page.addEventListener('submit',event=>{
     }
     return;
   }
-  if (event.target.id==='direct-invite-form' || event.target.id==='join-code-form') {
-    event.preventDefault();
-    const form = new FormData(event.target);
-    if(event.target.id==='direct-invite-form'){emit('directInvite',{handle:form.get('handle')});return;}
-    const code=form.get('code').trim().toUpperCase();
-    if (!/^[A-F0-9]{8}$/.test(code)) return toast('اكتب رمز الغرفة المكوّن من 8 حروف وأرقام.');
-    if(room?.phase==='lobby'&&room.code===code&&room.members.some(member=>member.id===user?.id)){
-      tab='home';inviteDismissed=true;render(true);window.scrollTo({top:0,behavior:'instant'});toast('هذه غرفتك، أعدناك إلى غرفة الانتظار.');return;
-    }
-    invite=code;inviteDismissed=false;emit('join',{code,goal:''});
-    return;
-  }
-  if (!['create-session-form','join-session-form'].includes(event.target.id)) return;
-  event.preventDefault();
-  if(event.target.id==='join-session-form')emit('join',{code:invite,goal});
-  else emit('create',{minutes:chosen,goal});
+
 });
 const telegramUser=tg?.initDataUnsafe?.user;
 if(telegramUser){
@@ -2176,30 +2117,6 @@ socket.on('hello', data=>{
   maybeStartTour();
 });
 socket.on('profile',updateProfile);
-socket.on('room', next=>{
-  if (invite && !inviteDismissed && next?.phase==='outcome' && next.id!==invite) return;
-  const previous=room;
-  room=next;
-  if (next) clockOffset=next.now-Date.now();
-  if (previous?.id!==next?.id) { revisited=false; tab='home'; if (next) inviteDismissed=true; }
-  if (previous?.phase!=='active' && next?.phase==='active') {
-    tab='home';
-  }
-  if (previous?.phase==='active' && next?.phase!=='active') {
-    if (dialog.open) dialog.close();
-    tab='home';
-  }
-  render();
-  if (tab==='home' && (previous?.id!==next?.id || previous?.phase!==next?.phase)) {
-    window.scrollTo({top:0,behavior:'instant'});
-  }
-});
-socket.on('directInvite', data=>{
-  if (!room || room.phase==='outcome') {
-    if (room?.phase==='outcome') revisited=true;
-    showIncomingInvite(data);
-  }
-});
 socket.on('signal',kind=>{
   if(kind==='nudge')return;
 });
