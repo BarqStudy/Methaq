@@ -1684,3 +1684,17 @@ html.mode-reveal::view-transition-new(root){z-index:1}
   color:var(--muted); font-size:12px; line-height:1.55; text-align:start;
 }
 .solo-timer-hint i { color:var(--accent); width:16px; height:16px; margin-block-start:1px; }
+
+.solo-swipe-guide {
+  display:grid; gap:8px; padding:10px 12px; margin-block:4px 0;
+  border:1px solid var(--accent-line); border-radius:16px; background:var(--surface);
+  color:var(--text); font-size:12px; text-align:center;
+}
+.solo-swipe-directions { display:flex; justify-content:center; gap:6px; flex-wrap:wrap; }
+.solo-swipe-directions span {
+  display:inline-flex; align-items:center; gap:5px; padding:5px 8px; border-radius:999px;
+  color:white; font-weight:600;
+}
+.solo-guide-right { background:#912939; }
+.solo-guide-left { background:#803a05; }
+.solo-swipe-directions i { width:13px; height:13px; }

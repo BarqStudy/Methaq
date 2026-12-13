@@ -117,7 +117,7 @@ function showTourStep(){
 function startTour(){
   if(room?.phase==='active')return toast('الجولة متاحة بعد انتهاء جلسة التركيز.');
   if(dialog.open)dialog.close();
-  tab='home';render(true);tourIndex=0;
+  tab='home';tourIndex=0;render(true);
   requestAnimationFrame(showTourStep);
 }
 function endTour(save=true){
@@ -127,6 +127,7 @@ function endTour(save=true){
     try{localStorage.setItem(tourStorageKey(),'done');}catch{/* Private mode. */}
     if(socket?.connected)socket.emit('completeTour',{},()=>{});
   }
+  showSoloSwipeGuide();
 }
 function maybeStartTour(){
   let completed=Boolean(profile?.tourSeen);try{completed ||= localStorage.getItem(tourStorageKey())==='done';}catch{/* Private mode. */}
@@ -413,6 +414,47 @@ function chaptersPage() {
       </div>`;
     }).join('')}</div>
   </div>`;
+}
+const seenSoloSwipeGuides=new Set();
+function showSoloSwipeGuide() {
+  if (tab!=='home'||blocked||dialog.open||tourIndex>=0) return;
+  const timer=page.querySelector('.home-timer');
+  const hint=timer?.querySelector('#solo-timer-hint');
+  const orbit=timer?.querySelector('.orbit');
+  if (!hint||!orbit) return;
+  const key='methaq.solo-swipe-guide.'+(tg?.initDataUnsafe?.user?.id??'local');
+  if (seenSoloSwipeGuides.has(key)) return;
+  try {
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key,'seen');
+  } catch { /* Keep it once per visit when storage is unavailable. */ }
+  seenSoloSwipeGuides.add(key);
+  const guide=document.createElement('div');
+  guide.className='solo-swipe-guide';
+  guide.innerHTML=`<strong>أثناء العدّ، اسحب الساعة</strong>
+    <div class="solo-swipe-directions">
+      <span class="solo-guide-right">${icon('arrow-right')} يمين للإلغاء</span>
+      <span class="solo-guide-left">${icon('arrow-left')} يسار للإيقاف المؤقت</span>
+    </div>`;
+  hint.before(guide);
+  const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const demonstration=motion?orbit.animate?.([
+    {transform:'translateX(0)',offset:0},
+    {transform:'translateX(16px)',offset:.23},
+    {transform:'translateX(16px)',offset:.32},
+    {transform:'translateX(0)',offset:.46},
+    {transform:'translateX(-16px)',offset:.69},
+    {transform:'translateX(-16px)',offset:.78},
+    {transform:'translateX(0)',offset:1}
+  ],{duration:2700,easing:'ease-in-out'}):null;
+  const dismiss=()=>{
+    clearTimeout(timerId);
+    demonstration?.cancel();
+    orbit.removeEventListener('pointerdown',dismiss);
+    guide.remove();
+  };
+  const timerId=setTimeout(dismiss,5300);
+  orbit.addEventListener('pointerdown',dismiss,{once:true});
 }
 function home() {
   return `<div class="inner focus-home">
@@ -1439,6 +1481,7 @@ function render(force=false) {
     viewKey = key;
   }
   updateClock();
+  showSoloSwipeGuide();
 }
 function formatClock(seconds) {
   return [Math.floor(seconds/60),seconds%60].map(value=>String(value).padStart(2,'0')).join(':');
