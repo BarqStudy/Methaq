@@ -234,10 +234,10 @@ function decorationIcon() {
 const dialHandlePosition=progress=>{const angle=progress*3.6*Math.PI/180;return `left:${50+48*Math.sin(angle)}%;top:${50-48*Math.cos(angle)}%`;};
 function dial(text,label,progress=0,interactive=false,solo=false) {
   return `<div class="orbit"><div class="dial ${interactive?'interactive-dial':''}" style="--progress:${progress}" ${interactive?'role="slider" aria-label="مدة الجلسة" aria-valuemin="5" aria-valuemax="180" aria-valuenow="'+chosen+'" tabindex="0"':''}>${interactive?`<span class="dial-handle" style="${dialHandlePosition(progress)}" aria-hidden="true"></span>`:''}<div class="dial-content">${icon(interactive||solo?'timer':'lock-keyhole')}<strong class="digits" id="${solo?'solo-clock':'digits'}" dir="ltr">${text}</strong>${label?`<small id="${solo?'solo-status':'dial-label'}">${label}</small>`:''}</div>
-    ${solo?`<button type="button" class="solo-dial-trigger" data-action="toggleSoloControls" aria-label="خيارات مؤقت التركيز" aria-expanded="${Boolean(soloControl)}" aria-controls="solo-dial-controls"></button>
+    ${solo?`<button type="button" class="solo-dial-trigger" data-action="toggleSoloControls" aria-label="خيارات مؤقت التركيز" aria-expanded="${Boolean(soloControl)}" aria-controls="solo-dial-controls" aria-describedby="solo-timer-hint"></button>
       <div id="solo-dial-controls" class="solo-dial-controls" data-reveal="${soloControl}" ${soloControl?'':'hidden'}>
-        ${button('pauseSolo',soloSession.pausedMs===undefined?'إيقاف مؤقت':'استئناف','solo-dial-action '+(soloSession.pausedMs===undefined?'solo-action-pause':'solo-action-resume'),soloSession.pausedMs===undefined?'pause':'play')}
-        ${button('endSolo','إلغاء','solo-dial-action solo-action-cancel','x')}
+        ${button('pauseSolo',soloSession.pausedMs===undefined?'إيقاف مؤقت':'استئناف','solo-dial-action '+(soloSession.pausedMs===undefined?'solo-action-pause':'solo-action-resume'),soloSession.pausedMs===undefined?'circle-pause':'circle-play')}
+        ${button('endSolo','إلغاء','solo-dial-action solo-action-cancel','circle-stop')}
       </div>`:''}</div>
   ${interactive||solo?'':`<span class="satellite one">${icon('user-round')}</span><span class="satellite two">${icon('user-round')}</span>`}</div>`;
 }
@@ -421,6 +421,9 @@ function home() {
       ${decorationIcon()}
       ${soloSession?dial(formatClock(Math.ceil(soloRemainingMs()/1000)),soloSession.pausedMs===undefined?'الوقت المتبقي':'متوقف مؤقتًا',100*soloRemainingMs()/soloSession.durationMs,false,true):
         dial(chosen+':00','',durationDialProgress(chosen),true)}
+      <p class="solo-timer-hint" id="solo-timer-hint">${icon('info')}<span>${soloSession
+        ? 'اسحب الساعة يمين للإلغاء أو يسار للإيقاف المؤقت. اضغط على الزر لتنفيذ الخيار.'
+        : 'اختر المدة واضغط «ابدأ التركيز». العدّ يبدأ داخل الساعة.'}</span></p>
     </section>
     <section class="duration-picker" aria-label="اختيار سريع للمدة"><div class="duration-picker-head"><span>${icon('clock-3')} اختيار سريع</span><small>بالدقائق</small></div><div class="durations" role="group" aria-label="مدة الجلسة">${durations.map(m=>`<button type="button" class="duration ${m===chosen?'on':''}" data-action="duration" data-value="${m}" ${soloSession?'disabled':''} aria-pressed="${m===chosen}"><strong>${num(m)}</strong><span>دقيقة</span></button>`).join('')}</div></section>
     ${soloSession?'':button('startSolo','ابدأ التركيز','primary wide','play')}
