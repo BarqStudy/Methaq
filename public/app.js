@@ -606,6 +606,7 @@ const universityEventTypes = [
   ['registration','إجراءات أكاديمية','file-text',/تسجيل|إضافة|طلبات|تحويل|قيد|معادلة/],
   ['study','الدراسة','book-open',/.*/]
 ];
+const universityFilterOptions=[['all','كل المواعيد','list-filter'],...universityEventTypes];
 let selectedUniversityTerm;
 let universityFilter = 'all';
 let showPastUniversityEvents = false;
@@ -659,11 +660,9 @@ function universityPage() {
     </section>`:''}
     <div class="academic-list-head">
       <h2 class="academic-title">أحداث ${name}</h2>
-      <label class="academic-filter-control">${icon('list-filter')}
-        <select id="academic-filter" aria-label="نوع الموعد">
-          ${[['all','كل المواعيد'],...universityEventTypes].map(([key,label])=>`<option value="${key}" ${key===universityFilter?'selected':''}>${label}</option>`).join('')}
-        </select>
-      </label>
+      <button type="button" id="academic-filter" class="academic-filter-control" data-action="openAcademicFilter" aria-haspopup="dialog" aria-label="نوع الموعد: ${universityFilterOptions.find(([key])=>key===universityFilter)[1]}">
+        ${icon('list-filter')}<span>${universityFilterOptions.find(([key])=>key===universityFilter)[1]}</span>${icon('chevron-down')}
+      </button>
     </div>
     ${timeline(remaining.filter(entry=>entry!==next))}
     ${!remaining.length?`<p class="panel bodycopy">${universityFilter==='all'?'انتهت مواعيد هذا الفصل.':'لا توجد مواعيد قادمة من هذا النوع.'}</p>`:''}
@@ -1617,6 +1616,27 @@ document.addEventListener('click',event=>{
   }
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
+  else if(action==='openAcademicFilter'){
+    if (dialog.open) return;
+    dialog.innerHTML=`<section class="quick-sheet stack" aria-labelledby="academic-filter-title">
+      <h2 id="academic-filter-title">نوع الموعد</h2>
+      <div class="quick-sheet-actions academic-filter-options">
+        ${universityFilterOptions.map(([key,label,symbol])=>`
+          <button type="button" data-action="selectAcademicFilter" data-value="${key}" aria-pressed="${key===universityFilter}">
+            <span class="tile-icon">${icon(symbol)}</span><span>${label}</span>${key===universityFilter?icon('check'):''}
+          </button>`).join('')}
+      </div>
+      ${button('close','إلغاء','plain wide')}
+    </section>`;
+    openBottomSheet(dialog);
+  }
+  else if(action==='selectAcademicFilter'){
+    if (!universityFilterOptions.some(([key])=>key===value)) return;
+    universityFilter=value;
+    dialog.close();
+    render(true);
+    page.querySelector('#academic-filter')?.focus({preventScroll:true});
+  }
   else if(action==='universityTerm'){
     selectedUniversityTerm=Number(value);
     universityFilter='all';
@@ -1931,10 +1951,6 @@ page.addEventListener('change',event=>{
     const checked=control.checked ? [...chapterStudy.checked,chapter] : chapterStudy.checked.filter(item=>item!==chapter);
     updateChapterStudy({...chapterStudy,checked},`[data-chapter-check="${chapter}"]`);
   }
-  if (event.target.id!=='academic-filter') return;
-  universityFilter=event.target.value;
-  render(true);
-  page.querySelector('#academic-filter')?.focus({preventScroll:true});
 });
 page.addEventListener('input',event=>{
   if (event.target.name==='pact') pact=event.target.value;
