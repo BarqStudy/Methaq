@@ -606,7 +606,26 @@ const universityEventTypes = [
   ['registration','إجراءات أكاديمية','file-text',/تسجيل|إضافة|طلبات|تحويل|قيد|معادلة/],
   ['study','الدراسة','book-open',/.*/]
 ];
-const universityFilterOptions=[['all','كل المواعيد','list-filter'],...universityEventTypes];
+const builtInUniversityFilters=[['all','كل المواعيد','list-filter'],...universityEventTypes];
+let academicData={calendars:[],terms:[],labels:[],events:[]};
+let academicRequest=0;
+let selectedAcademicCalendar='';
+function academicFilterOptions() {
+  return selectedAcademicCalendar
+    ? [...builtInUniversityFilters,...academicData.labels.map(label=>[label.id,label.name,label.kind==='tag'?'tag':'folder'])]
+    : builtInUniversityFilters;
+}
+async function loadAcademicCalendars() {
+  const request=++academicRequest;
+  try {
+    const response=await fetch('/api/academic-calendars',{cache:'no-store'});
+    if (!response.ok) return;
+    const data=await response.json();
+    if (request!==academicRequest) return;
+    academicData=data;
+    if (tab==='university' || tab==='admin') render(true);
+  } catch { /* Keep the built-in calendar available offline. */ }
+}
 let selectedUniversityTerm;
 let universityFilter = 'all';
 let showPastUniversityEvents = false;
@@ -614,18 +633,28 @@ const universityMonth = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{mo
 const universityShortDate = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'short',timeZone:'UTC'});
 const formatUniversityDate = date => universityShortDate.format(new Date(date+'T12:00:00Z'));
 function universityPage() {
-  const today = appointmentDayKey(Date.now());
-  const upcomingTerm = universityTerms.findIndex(([,events])=>events.some(([,start,end])=>(end || start)>=today));
-  const selected = selectedUniversityTerm ?? Math.max(0,upcomingTerm);
-  const [name,events] = universityTerms[selected];
-  const typeOf = ([title]) => universityEventTypes.find(([, , ,pattern])=>pattern.test(title));
-  const sorted = events.filter(event=>universityFilter==='all'||typeOf(event)[0]===universityFilter)
+  const today=appointmentDayKey(Date.now());
+  const calendar=academicData.calendars.find(item=>item.id===selectedAcademicCalendar);
+  const terms=calendar?academicData.terms.filter(term=>term.calendar_id===calendar.id).map(term=>[
+    term.name,academicData.events.filter(event=>event.term_id===term.id).map(event=>[
+      event.title,event.start_date,event.end_date,event.category,event.tags
+    ])
+  ]):universityTerms;
+  const upcomingTerm=terms.findIndex(([,events])=>events.some(([,start,end])=>(end||start)>=today));
+  const selected=selectedUniversityTerm ?? Math.max(0,upcomingTerm);
+  const [name,events]=terms[selected]||['الفصل',[]];
+  const options=academicFilterOptions();
+  const filterLabel=(options.find(([key])=>key===universityFilter)||options[0])[1];
+  const typeOf=event=>options.find(([key])=>key===event[3]) || (calendar?null:universityEventTypes.find(([, , ,pattern])=>pattern.test(event[0])));
+  const sorted=events.filter(event=>universityFilter==='all'||typeOf(event)?.[0]===universityFilter||event[4]?.includes(universityFilter))
     .sort((a,b)=>a[1].localeCompare(b[1]));
   const remaining = sorted.filter(([,start,end])=>(end || start)>=today);
   const past = sorted.filter(([,start,end])=>(end || start)<today);
   const next = remaining.find(([,start,end])=>end&&start<=today) ?? remaining[0];
-  function eventRow([title,start,end], expired=false) {
-    const [type,category,symbol] = universityEventTypes.find(([, , ,pattern])=>pattern.test(title));
+  function eventRow(event,expired=false) {
+    const [title,start,end,,tags=[]]=event;
+    const [type,category,symbol]=typeOf(event)||['general','موعد','calendar-days'];
+    const tagNames=academicData.labels.filter(label=>label.kind==='tag'&&tags.includes(label.id)).map(label=>label.name);
     const ongoing = end && start <= today;
     const target = Date.parse(ongoing ? end+'T23:59:59+03:00' : start+'T00:00:00+03:00');
     const status = expired ? '<span class="countdown-chip">انتهى</span>'
@@ -633,7 +662,7 @@ function universityPage() {
       : countdown(target,ongoing?'حتى نهاية الفترة':'حتى الموعد');
     return `<li class="academic-event ${expired?'is-ended':''}" data-event-type="${type}">
       <time class="academic-day" datetime="${start}">${Number(start.slice(-2))}</time>
-      <div class="academic-event-copy"><small>${icon(symbol)} ${category}</small><strong>${esc(title)}</strong>
+      <div class="academic-event-copy"><small>${icon(symbol)} ${esc(category)}${tagNames.length?' · '+esc(tagNames.join('، ')):''}</small><strong>${esc(title)}</strong>
       <small><time datetime="${start}">${formatUniversityDate(start)}</time>${end?` – <time datetime="${end}">${formatUniversityDate(end)}</time>`:''}</small></div>${status}</li>`;
   }
   function timeline(list,expired=false) {
@@ -646,10 +675,15 @@ function universityPage() {
     return [...months].map(([month,entries])=>`<section class="academic-month"><h3>${universityMonth.format(new Date(month+'-01T12:00:00Z'))}</h3><ol>${entries.map(entry=>eventRow(entry,expired)).join('')}</ol></section>`).join('');
   }
   return `<div class="inner appointments-page academic-calendar">
-    ${heading('تقويم جامعة نجران','العام الجامعي 1448–1449 هـ')}
+    ${heading(esc(calendar?.name||'تقويم جامعة نجران'),esc(calendar?calendar.subtitle:'العام الجامعي 1448–1449 هـ'))}
+    ${academicData.calendars.length?`<label class="field">التقويم<select id="academic-calendar-choice">
+      <option value="">تقويم جامعة نجران</option>
+      ${academicData.calendars.map(item=>`<option value="${esc(item.id)}" ${item.id===selectedAcademicCalendar?'selected':''}>${esc(item.name)}</option>`).join('')}
+    </select></label>`:''}
     <nav class="academic-terms" aria-label="الفصول الدراسية">
-      ${universityTerms.map(([label],index)=>`<button type="button" data-action="universityTerm" data-value="${index}" aria-pressed="${index===selected}">${label}</button>`).join('')}
+      ${terms.map(([label],index)=>`<button type="button" data-action="universityTerm" data-value="${index}" aria-pressed="${index===selected}">${esc(label)}</button>`).join('')}
     </nav>
+    ${!terms.length?'<p class="panel bodycopy">ما أضيفت فصول لهذا التقويم بعد.</p>':''}
     ${next?`<section class="academic-highlight">
       <span>${icon('calendar-clock')} ${next[1]<today?'جارٍ الآن':'أقرب موعد'}</span>
       <h2>${esc(next[0])}</h2>
@@ -660,12 +694,12 @@ function universityPage() {
     </section>`:''}
     <div class="academic-list-head">
       <h2 class="academic-title">أحداث ${name}</h2>
-      <button type="button" id="academic-filter" class="academic-filter-control" data-action="openAcademicFilter" aria-haspopup="dialog" aria-label="نوع الموعد: ${universityFilterOptions.find(([key])=>key===universityFilter)[1]}">
-        ${icon('list-filter')}<span>${universityFilterOptions.find(([key])=>key===universityFilter)[1]}</span>${icon('chevron-down')}
+      <button type="button" id="academic-filter" class="academic-filter-control" data-action="openAcademicFilter" aria-haspopup="dialog" aria-label="نوع الموعد: ${esc(filterLabel)}">
+        ${icon('list-filter')}<span>${esc(filterLabel)}</span>${icon('chevron-down')}
       </button>
     </div>
     ${timeline(remaining.filter(entry=>entry!==next))}
-    ${!remaining.length?`<p class="panel bodycopy">${universityFilter==='all'?'انتهت مواعيد هذا الفصل.':'لا توجد مواعيد قادمة من هذا النوع.'}</p>`:''}
+    ${!remaining.length?`<p class="panel bodycopy">${!events.length?'ما أضيفت مواعيد لهذا الفصل بعد.':universityFilter==='all'?'انتهت مواعيد هذا الفصل.':'لا توجد مواعيد قادمة من هذا النوع.'}</p>`:''}
     ${past.length?`<button type="button" class="secondary wide" data-action="universityPast" aria-expanded="${showPastUniversityEvents}">${showPastUniversityEvents?'إخفاء':'عرض'} المواعيد المنتهية (${num(past.length)})</button>
     ${showPastUniversityEvents?timeline(past,true):''}`:''}
   </div>`;
@@ -996,11 +1030,37 @@ async function loadGroupLinks() {
     }
   } catch { /* The next connection or update retries the directory fetch. */ }
 }
+function adminAcademicForms() {
+  const {calendars,terms,labels}=academicData;
+  const options=items=>items.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('');
+  const form=(kind,title,fields)=>`<details class="panel"><summary>${title}</summary>
+    <form class="stack admin-academic-form" data-kind="${kind}">
+      <label class="field">الاسم<input name="name" maxlength="100" required></label>
+      ${fields}
+      <button type="submit" class="primary">${icon('plus')} حفظ</button>
+    </form></details>`;
+  return `<section class="panel stack" aria-labelledby="admin-academic-title">
+    <h2 id="admin-academic-title">إدارة التقويم</h2>
+    ${form('calendar','أضف تقويمًا','<label class="field">العام أو الوصف (اختياري)<input name="subtitle" maxlength="100"></label>')}
+    ${calendars.length?form('term','أضف فصلًا',`<label class="field">التقويم<select name="calendar" required>${options(calendars)}</select></label>`):''}
+    ${form('category','أضف تصنيفًا','')}
+    ${form('tag','أضف وسمًا','')}
+    ${terms.length?form('event','أضف موعدًا',`
+      <label class="field">الفصل<select name="term" required>${calendars.map(calendar=>`<optgroup label="${esc(calendar.name)}">${options(terms.filter(term=>term.calendar_id===calendar.id))}</optgroup>`).join('')}</select></label>
+      <label class="field">تاريخ البداية<input type="date" name="start" required></label>
+      <label class="field">تاريخ النهاية (اختياري)<input type="date" name="end"></label>
+      <label class="field">التصنيف<select name="category"><option value="">بدون تصنيف</option>
+        ${options([...universityEventTypes.map(([id,name])=>({id,name})),...labels.filter(label=>label.kind==='category')])}
+      </select></label>
+      ${labels.some(label=>label.kind==='tag')?`<fieldset><legend>الوسوم</legend>${labels.filter(label=>label.kind==='tag').map(label=>`<label class="purchase-choice"><input type="checkbox" name="tags" value="${esc(label.id)}"> ${esc(label.name)}</label>`).join('')}</fieldset>`:''}
+    `):''}
+  </section>`;
+}
 function adminPage() {
   if (!profile?.admin) return '';
   const {students=[]} = adminData || {};
   return `<div class="inner admin-page">${heading('لوحة الإدارة','إدارة الحسابات وروابط الجامعة')}
-    <div class="stack">${adminAddGroupForm()}${adminGroupLinkForm()}<section class="panel stack"><h2>الطلاب</h2>
+    <div class="stack">${adminAcademicForms()}${adminAddGroupForm()}${adminGroupLinkForm()}<section class="panel stack"><h2>الطلاب</h2>
       <form id="admin-unban-form" class="join-code">
         <label class="field">رفع الحظر أو استعادة الحساب<input name="account" dir="ltr" maxlength="33" placeholder="@username / ID" required></label>
         <button type="submit" class="secondary">${icon('unlock')} استعادة الوصول</button>
@@ -1621,9 +1681,9 @@ document.addEventListener('click',event=>{
     dialog.innerHTML=`<section class="quick-sheet stack" aria-labelledby="academic-filter-title">
       <h2 id="academic-filter-title">نوع الموعد</h2>
       <div class="quick-sheet-actions academic-filter-options">
-        ${universityFilterOptions.map(([key,label,symbol])=>`
+        ${academicFilterOptions().map(([key,label,symbol])=>`
           <button type="button" data-action="selectAcademicFilter" data-value="${key}" aria-pressed="${key===universityFilter}">
-            <span class="tile-icon">${icon(symbol)}</span><span>${label}</span>${key===universityFilter?icon('check'):''}
+            <span class="tile-icon">${icon(symbol)}</span><span>${esc(label)}</span>${key===universityFilter?icon('check'):''}
           </button>`).join('')}
       </div>
       ${button('close','إلغاء','plain wide')}
@@ -1631,7 +1691,7 @@ document.addEventListener('click',event=>{
     openBottomSheet(dialog);
   }
   else if(action==='selectAcademicFilter'){
-    if (!universityFilterOptions.some(([key])=>key===value)) return;
+    if (!academicFilterOptions().some(([key])=>key===value)) return;
     universityFilter=value;
     dialog.close();
     render(true);
@@ -1945,6 +2005,15 @@ page.addEventListener('click',event=>{
   }
 },true);
 page.addEventListener('change',event=>{
+  if (event.target.id==='academic-calendar-choice') {
+    selectedAcademicCalendar=event.target.value;
+    selectedUniversityTerm=undefined;
+    universityFilter='all';
+    showPastUniversityEvents=false;
+    render(true);
+    page.querySelector('#academic-calendar-choice')?.focus({preventScroll:true});
+    return;
+  }
   const control=event.target;
   if (chapterStudy && control.matches('[data-chapter-check]')) {
     const chapter=Number(control.dataset.chapterCheck);
@@ -1998,6 +2067,23 @@ page.addEventListener('submit',event=>{
     const id=Array.from(crypto.getRandomValues(new Uint32Array(4)),part=>part.toString(16).padStart(8,'0')).join('');
     updateChapterStudy({id,name,chapters,checked:[]});
     window.scrollTo({top:0,behavior:'instant'});
+    return;
+  }
+  if (formElement.classList.contains('admin-academic-form')) {
+    event.preventDefault();
+    const submit=formElement.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
+    if (!socket?.connected) return toast('الاتصال غير متاح.');
+    const data=new FormData(formElement);
+    submit.disabled=true;
+    socket.timeout(5000).emitWithAck('adminAddAcademicEntry',{
+      ...Object.fromEntries(data),kind:formElement.dataset.kind,tags:data.getAll('tags')
+    }).then(result=>{
+      if (result.error) throw new Error(result.error);
+      formElement.reset();
+      toast('تمت الإضافة للتقويم.');
+      return loadAcademicCalendars();
+    }).catch(error=>toast(error.message||'تعذّرت الإضافة.')).finally(()=>{submit.disabled=false;});
     return;
   }
   if (formElement.id==='admin-add-group-form') {
@@ -2093,7 +2179,9 @@ socket.on('connect_error',error=>{
 });
 loadGroupLinks();
 socket.on('universityGroupLinkChanged',loadGroupLinks);
+socket.on('academicCalendarsChanged',loadAcademicCalendars);
 socket.on('connect',()=>{
+  loadAcademicCalendars();
   loadGroupLinks();
   if(/timeout|الاتصال|انقطع/i.test(notice.textContent))notice.textContent='';
 });

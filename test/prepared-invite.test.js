@@ -68,6 +68,29 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   assert.deepEqual(await command(recipient,'customPalette',colors),{ok:true});
   assert.deepEqual((await custom)[0].appearance.custom,colors);
   assert.deepEqual(await command(recipient,'equip',{item:'medic'}),{ok:true});
+  const academic=async()=>{
+    const response=await fetch('http://127.0.0.1:'+http.address().port+'/api/academic-calendars');
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  const calendarEntry={kind:'calendar',name:'تقويم الاختبارات',subtitle:'1448 هـ'};
+  assert.ok((await command(recipient,'adminAddAcademicEntry',calendarEntry)).error);
+  assert.equal((await command(host,'adminAddAcademicEntry',calendarEntry)).ok,true);
+  const [calendar]=(await academic()).calendars;
+  assert.equal((await command(host,'adminAddAcademicEntry',{kind:'term',calendar:calendar.id,name:'الفصل الثاني'})).ok,true);
+  assert.equal((await command(host,'adminAddAcademicEntry',{kind:'tag',name:'إجازة'})).ok,true);
+  assert.equal((await command(host,'adminAddAcademicEntry',{kind:'category',name:'أنشطة'})).ok,true);
+  const {terms:[term],labels}=await academic();
+  const category=labels.find(label=>label.kind==='category').id;
+  const tags=[labels.find(label=>label.kind==='tag').id];
+  const eventEntry={kind:'event',name:'إجازة الفصل',term:term.id,start:'2027-01-10',end:'2027-01-12',category,tags};
+  assert.ok((await command(host,'adminAddAcademicEntry',{...eventEntry,start:'2027-02-30'})).error);
+  assert.ok((await command(host,'adminAddAcademicEntry',{...eventEntry,tags:[category]})).error);
+  assert.equal((await command(host,'adminAddAcademicEntry',eventEntry)).ok,true);
+  const [academicEvent]=(await academic()).events;
+  assert.equal(academicEvent.term_id,term.id);
+  assert.equal(academicEvent.category,category);
+  assert.deepEqual(academicEvent.tags,tags);
   const directoryLinks = async()=> {
     const response = await fetch('http://127.0.0.1:'+http.address().port+'/api/university-group-links');
     assert.equal(response.status,200);

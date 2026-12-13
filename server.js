@@ -38,6 +38,10 @@ await db.exec(`
   CREATE INDEX IF NOT EXISTS referrals_inviter ON referrals(inviter);
   CREATE TABLE IF NOT EXISTS referral_codes(player TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE);
   CREATE TABLE IF NOT EXISTS telegram_students(id TEXT PRIMARY KEY,name TEXT NOT NULL,handle TEXT);
+  CREATE TABLE IF NOT EXISTS academic_calendars(id TEXT PRIMARY KEY, name TEXT NOT NULL, subtitle TEXT NOT NULL, created_at BIGINT NOT NULL);
+  CREATE TABLE IF NOT EXISTS academic_terms(id TEXT PRIMARY KEY, calendar_id TEXT NOT NULL REFERENCES academic_calendars(id), name TEXT NOT NULL, created_at BIGINT NOT NULL);
+  CREATE TABLE IF NOT EXISTS academic_labels(id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS academic_events(id TEXT PRIMARY KEY, term_id TEXT NOT NULL REFERENCES academic_terms(id), title TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT, category TEXT, tags TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS university_groups(id TEXT PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL, created_at BIGINT NOT NULL);
   CREATE TABLE IF NOT EXISTS university_group_links(id TEXT PRIMARY KEY, url TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS delegated_admins(id TEXT PRIMARY KEY);
@@ -450,6 +454,40 @@ io.on('connection', async(socket) => {
       return {...row,role,banned:Boolean(restriction),removed:Boolean(restriction?.removed)};
     }))};
   });
+  adminAction('adminAddAcademicEntry',async({kind,name,subtitle,calendar,term,start,end,category,tags})=>{
+    const title=typeof name==='string'?name.trim():'';
+    if (!title || title.length>100) fail('أدخل اسمًا لا يتجاوز 100 حرف.');
+    const entry=randomUUID();
+    if (kind==='calendar') {
+      const caption=typeof subtitle==='string'?subtitle.trim():'';
+      if (caption.length>100) fail('وصف التقويم لا يتجاوز 100 حرف.');
+      await run('INSERT INTO academic_calendars(id,name,subtitle,created_at) VALUES(?,?,?,?)',entry,title,caption,clock.now());
+    } else if (kind==='term') {
+      if (typeof calendar!=='string'||!await query('SELECT id FROM academic_calendars WHERE id=?',calendar)) fail('اختر تقويمًا صالحًا.');
+      await run('INSERT INTO academic_terms(id,calendar_id,name,created_at) VALUES(?,?,?,?)',entry,calendar,title,clock.now());
+    } else if (kind==='category' || kind==='tag') {
+      if (await query('SELECT id FROM academic_labels WHERE kind=? AND lower(name)=lower(?)',kind,title)) fail('هذا الاسم مضاف مسبقًا.');
+      await run('INSERT INTO academic_labels(id,kind,name) VALUES(?,?,?)',entry,kind,title);
+    } else if (kind==='event') {
+      const validDate=value=>{
+        if (typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+        const date=new Date(value+'T00:00:00Z');
+        return Number.isFinite(+date)&&date.toISOString().slice(0,10)===value;
+      };
+      if (!validDate(start)||(end!==''&&(!validDate(end)||end<start))) fail('تحقّق من تاريخ البداية والنهاية.');
+      if (typeof term!=='string'||!await query('SELECT id FROM academic_terms WHERE id=?',term)) fail('اختر فصلًا صالحًا.');
+      if (typeof category!=='string'||!Array.isArray(tags)||tags.length>20) fail('تحقّق من التصنيف والوسوم.');
+      const labels=await db.all('SELECT id,kind FROM academic_labels');
+      const builtin=['holiday','exam','deadline','registration','study'];
+      if (category && !builtin.includes(category) && !labels.some(label=>label.id===category&&label.kind==='category')) fail('اختر تصنيفًا صالحًا.');
+      const selectedTags=[...new Set(tags)];
+      if (!selectedTags.every(tag=>labels.some(label=>label.kind==='tag'&&label.id===tag))) fail('اختر وسومًا صالحة.');
+      await run('INSERT INTO academic_events(id,term_id,title,start_date,end_date,category,tags) VALUES(?,?,?,?,?,?,?)',
+        entry,term,title,start,end||null,category||null,JSON.stringify(selectedTags));
+    } else fail('نوع الإضافة غير متاح.');
+    io.emit('academicCalendarsChanged');
+    return {ok:true};
+  });
   adminAction('adminAddUniversityGroup', async({title,category,url}) => {
     const name=typeof title==='string'?title.trim():'';
     const link=normalizeGroupLink(url);
@@ -783,6 +821,16 @@ io.on('connection', async(socket) => {
   });
 });
 
+app.get('/api/academic-calendars',async(_req,res)=>{
+  res.set('Cache-Control','no-store');
+  const [calendars,terms,labels,events]=await Promise.all([
+    db.all('SELECT id,name,subtitle FROM academic_calendars ORDER BY created_at,id'),
+    db.all('SELECT id,calendar_id,name FROM academic_terms ORDER BY created_at,id'),
+    db.all('SELECT id,kind,name FROM academic_labels ORDER BY name,id'),
+    db.all('SELECT id,term_id,title,start_date,end_date,category,tags FROM academic_events ORDER BY start_date,id')
+  ]);
+  res.json({calendars,terms,labels,events:events.map(event=>({...event,tags:JSON.parse(event.tags)}))});
+});
 app.get('/api/university-groups',async(_req,res)=>{
   res.set('Cache-Control','no-store');
   res.json(await db.all('SELECT id,title,category FROM university_groups ORDER BY created_at DESC,id'));
