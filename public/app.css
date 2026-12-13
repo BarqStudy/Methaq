@@ -1645,7 +1645,7 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .appointments-history { border-block-start:1px solid var(--line); padding-block-start:16px; }
 
 .solo-dial-trigger {
-  position:absolute; inset:0; z-index:2; border:0; border-radius:50%; background:transparent;
+  position:absolute; inset:0; z-index:2; border:0; border-radius:50%; background:transparent; touch-action:pan-y; cursor:grab;
 }
 .solo-dial-trigger:focus-visible { outline-offset:-6px; }
 .solo-dial-controls {
@@ -1660,3 +1660,23 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .solo-dial-action i { width:12px; height:12px; }
 .home-timer.solo-running .dial,.home-timer.solo-running .dial-content { animation:none; }
 .home-timer.solo-running .dial-content { transform:translateY(-12px); }
+
+.home-timer.solo-running .dial { transform:translateX(var(--solo-swipe,0px)); }
+.solo-dial-controls[data-reveal="pause"] .solo-action-cancel,
+.solo-dial-controls[data-reveal="cancel"] :is(.solo-action-pause,.solo-action-resume) { display:none; }
+.solo-dial-action {
+  color:#fff; font-weight:700; min-height:36px; padding-inline:10px;
+  border:1px solid #ffffff4a;
+  box-shadow:inset 0 1px 1px #ffffff35,0 4px 12px #0002;
+  background:linear-gradient(135deg,var(--solo-action-start),var(--solo-action-end));
+}
+.solo-action-cancel { --solo-action-start:#b43746; --solo-action-end:#912939; }
+.solo-action-pause { --solo-action-start:#a35406; --solo-action-end:#803a05; }
+.solo-action-resume { --solo-action-start:#257b54; --solo-action-end:#176241; }
+@media (prefers-reduced-motion:no-preference) {
+  .solo-dial-controls:not([hidden]) .solo-dial-action { animation:solo-action-in .22s cubic-bezier(.22,1,.36,1) both; }
+}
+@keyframes solo-action-in { from { opacity:0; transform:translateY(5px) scale(.96); } }
+@media (prefers-reduced-motion:reduce) {
+  .home-timer.solo-running .dial { transform:none; }
+}
