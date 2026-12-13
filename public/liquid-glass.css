@@ -525,34 +525,6 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   --dock-inactive:#595c64;
 }
 
-:root[data-mode] .profile-bar #account {
-  position:relative;
-  isolation:isolate;
-  overflow:hidden;
-  border:1px solid transparent;
-  background:
-    linear-gradient(165deg,color-mix(in srgb,var(--theme-primary) 8%,var(--ios-card)),var(--ios-card) 72%) padding-box,
-    linear-gradient(145deg,var(--liquid-rim),color-mix(in srgb,var(--theme-primary) 48%,var(--line)),var(--ios-hairline)) border-box;
-  box-shadow:inset 0 1px 0 var(--glass-rim),0 5px 14px #0000000e;
-}
-.profile-bar #account::after {
-  content:"";
-  position:absolute;
-  z-index:-1;
-  inset:0;
-  opacity:0;
-  pointer-events:none;
-  background:linear-gradient(112deg,transparent 32%,var(--glass-rim) 50%,transparent 68%);
-}
-@media (prefers-reduced-motion:no-preference) {
-  .profile-bar #account::after { animation:profile-edge-sheen .9s cubic-bezier(.22,1,.36,1) both; }
-}
-@keyframes profile-edge-sheen {
-  from { transform:translateX(85%); opacity:0; }
-  35% { opacity:.42; }
-  to { transform:translateX(-85%); opacity:0; }
-}
-
 :root[data-mode="light"] .student-dashboard .dashboard-hero {
   color:#202124;
   background:
