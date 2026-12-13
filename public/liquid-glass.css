@@ -71,6 +71,7 @@ dialog::backdrop{backdrop-filter:blur(7px)}
   gap:11px;margin:0;padding:0;
 }
 .profile-bar .student-profile .student-name{
+  font-size:14px;
   display:block!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .profile-bar .avatar{width:42px;height:42px}
