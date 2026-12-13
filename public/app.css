@@ -1643,3 +1643,20 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 }
 .swipe-delete-hint i { width:15px; height:15px; }
 .appointments-history { border-block-start:1px solid var(--line); padding-block-start:16px; }
+
+.solo-dial-trigger {
+  position:absolute; inset:0; z-index:2; border:0; border-radius:50%; background:transparent;
+}
+.solo-dial-trigger:focus-visible { outline-offset:-6px; }
+.solo-dial-controls {
+  position:absolute; z-index:3; inset-inline:9%; inset-block-end:12%; display:flex; justify-content:center; gap:5px;
+}
+.solo-dial-controls[hidden],.solo-dial-action[hidden] { display:none; }
+.solo-dial-action {
+  display:inline-flex; gap:3px; align-items:center; justify-content:center; min-height:32px; padding:4px 7px;
+  border-radius:999px; border:1px solid var(--glass-edge); color:var(--text);
+  background:color-mix(in srgb,var(--panel) 72%,transparent); backdrop-filter:blur(12px); font-size:11px;
+}
+.solo-dial-action i { width:12px; height:12px; }
+.home-timer.solo-running .dial,.home-timer.solo-running .dial-content { animation:none; }
+.home-timer.solo-running .dial-content { transform:translateY(-12px); }

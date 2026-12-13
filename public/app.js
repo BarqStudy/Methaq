@@ -232,9 +232,14 @@ function decorationIcon() {
   return specialties[key] ? '<span class="decoration-art" aria-hidden="true">'+icon(items[key][3])+'</span>' : '';
 }
 const dialHandlePosition=progress=>{const angle=progress*3.6*Math.PI/180;return `left:${50+48*Math.sin(angle)}%;top:${50-48*Math.cos(angle)}%`;};
-function dial(text,label,progress=0,interactive=false) {
-  return `<div class="orbit"><div class="dial ${interactive?'interactive-dial':''}" style="--progress:${progress}" ${interactive?'role="slider" aria-label="مدة الجلسة" aria-valuemin="5" aria-valuemax="180" aria-valuenow="'+chosen+'" tabindex="0"':''}>${interactive?`<span class="dial-handle" style="${dialHandlePosition(progress)}" aria-hidden="true"></span>`:''}<div class="dial-content">${icon(interactive?'timer':'lock-keyhole')}<strong class="digits" id="digits">${text}</strong>${label?`<small id="dial-label">${label}</small>`:''}</div></div>
-  ${interactive?'':`<span class="satellite one">${icon('user-round')}</span><span class="satellite two">${icon('user-round')}</span>`}</div>`;
+function dial(text,label,progress=0,interactive=false,solo=false) {
+  return `<div class="orbit"><div class="dial ${interactive?'interactive-dial':''}" style="--progress:${progress}" ${interactive?'role="slider" aria-label="مدة الجلسة" aria-valuemin="5" aria-valuemax="180" aria-valuenow="'+chosen+'" tabindex="0"':''}>${interactive?`<span class="dial-handle" style="${dialHandlePosition(progress)}" aria-hidden="true"></span>`:''}<div class="dial-content">${icon(interactive||solo?'timer':'lock-keyhole')}<strong class="digits" id="${solo?'solo-clock':'digits'}" dir="ltr">${text}</strong>${label?`<small id="${solo?'solo-status':'dial-label'}">${label}</small>`:''}</div>
+    ${solo?`<button type="button" class="solo-dial-trigger" data-action="toggleSoloControls" aria-label="خيارات مؤقت التركيز" aria-expanded="${soloControlsOpen}" aria-controls="solo-dial-controls"></button>
+      <div id="solo-dial-controls" class="solo-dial-controls" ${soloControlsOpen?'':'hidden'}>
+        ${button('pauseSolo',soloSession.pausedMs===undefined?'إيقاف مؤقت':'استئناف','solo-dial-action',soloSession.pausedMs===undefined?'pause':'play')}
+        ${button('endSolo','إلغاء','solo-dial-action','x')}
+      </div>`:''}</div>
+  ${interactive||solo?'':`<span class="satellite one">${icon('user-round')}</span><span class="satellite two">${icon('user-round')}</span>`}</div>`;
 }
 function dashboard() {
   const service = (target, symbol, label) => `<button type="button" data-tab="${target}">
@@ -261,6 +266,10 @@ function dashboard() {
   </div>`;
 }
 let soloSession;
+let soloControlsOpen=false;
+function soloRemainingMs() {
+  return Math.max(0,soloSession.pausedMs??soloSession.endsAt-Date.now());
+}
 function saveSoloSession() {
   const key = 'methaq.solo.' + (tg?.initDataUnsafe?.user?.id ?? guestId);
   try {
@@ -270,7 +279,11 @@ function saveSoloSession() {
 }
 try {
   const saved = JSON.parse(localStorage.getItem('methaq.solo.' + (tg?.initDataUnsafe?.user?.id ?? guestId)));
-  if (Number.isFinite(saved?.endsAt)) soloSession=saved;
+  if (Number.isFinite(saved?.endsAt)) {
+    const durationMs=Number.isFinite(saved.durationMs)&&saved.durationMs>0?saved.durationMs:Math.max(60000,saved.endsAt-Date.now());
+    soloSession={...saved,durationMs};
+    chosen=Math.max(5,Math.min(180,Math.round(durationMs/300000)*5));
+  }
 } catch { /* Leave the timer idle if storage is unavailable. */ }
 const maxStudyChapters = 100;
 const chapterStudyKey = 'methaq.chapter-study.' + (tg?.initDataUnsafe?.user?.id ?? 'local');
@@ -383,22 +396,15 @@ function chaptersPage() {
   </div>`;
 }
 function home() {
-  if (soloSession) return `<div class="inner focus-home">
-    <section class="panel stack">
-      <h2>مؤقت التركيز</h2>
-      <strong class="digits" id="solo-clock" dir="ltr">00:00</strong>
-      <p class="bodycopy" id="solo-status" role="status">الوقت المتبقي</p>
-      ${button('endSolo','إنهاء الجلسة','secondary','square')}
-    </section>
-  </div>`;
   return `<div class="inner focus-home">
-    <section class="panel preview home-timer" ${decorationStyle()} aria-labelledby="focus-timer-title">
+    <section class="panel preview home-timer ${soloSession?'solo-running':''}" ${decorationStyle()} aria-labelledby="focus-timer-title">
       <div class="preview-top"><h2 id="focus-timer-title">مؤقت التركيز</h2></div>
       ${decorationIcon()}
-      ${dial(chosen+':00','',durationDialProgress(chosen),true)}
+      ${soloSession?dial(formatClock(Math.ceil(soloRemainingMs()/1000)),soloSession.pausedMs===undefined?'الوقت المتبقي':'متوقف مؤقتًا',100*soloRemainingMs()/soloSession.durationMs,false,true):
+        dial(chosen+':00','',durationDialProgress(chosen),true)}
     </section>
-    <section class="duration-picker" aria-label="اختيار سريع للمدة"><div class="duration-picker-head"><span>${icon('clock-3')} اختيار سريع</span><small>بالدقائق</small></div><div class="durations" role="group" aria-label="مدة الجلسة">${durations.map(m=>`<button type="button" class="duration ${m===chosen?'on':''}" data-action="duration" data-value="${m}" aria-pressed="${m===chosen}"><strong>${num(m)}</strong><span>دقيقة</span></button>`).join('')}</div></section>
-    ${button('startSolo','ابدأ التركيز','primary wide','play')}
+    <section class="duration-picker" aria-label="اختيار سريع للمدة"><div class="duration-picker-head"><span>${icon('clock-3')} اختيار سريع</span><small>بالدقائق</small></div><div class="durations" role="group" aria-label="مدة الجلسة">${durations.map(m=>`<button type="button" class="duration ${m===chosen?'on':''}" data-action="duration" data-value="${m}" ${soloSession?'disabled':''} aria-pressed="${m===chosen}"><strong>${num(m)}</strong><span>دقيقة</span></button>`).join('')}</div></section>
+    ${soloSession?'':button('startSolo','ابدأ التركيز','primary wide','play')}
   </div>`;
 }
 function person(p, active=false) {
@@ -1418,15 +1424,16 @@ function formatClock(seconds) {
 function updateClock() {
   const soloClock = document.querySelector('#solo-clock');
   if (soloClock && soloSession) {
-    const seconds = Math.max(0,Math.ceil((soloSession.endsAt-Date.now())/1000));
-    const time = formatClock(seconds);
+    const remaining=soloRemainingMs();
+    const time=formatClock(Math.ceil(remaining/1000));
     if (soloClock.textContent!==time) soloClock.textContent=time;
-    if (!seconds) {
-      const status = document.querySelector('#solo-status');
-      if (status.textContent!=='انتهت جلسة المذاكرة') {
-        status.textContent='انتهت جلسة المذاكرة';
-        soloClock.closest('section').querySelector('[data-action="endSolo"]').textContent='رجوع للمؤقت';
-      }
+    const clockDial=soloClock.closest('.dial');
+    clockDial.style.setProperty('--progress',Math.min(100,100*remaining/soloSession.durationMs));
+    const status=document.querySelector('#solo-status');
+    if (!remaining && status.textContent!=='انتهى وقت التركيز') {
+      status.textContent='انتهى وقت التركيز';
+      clockDial.querySelector('[data-action="pauseSolo"]').hidden=true;
+      clockDial.querySelector('[data-action="endSolo"]').textContent='رجوع';
     }
   }
   const countdownNow = Date.now();
@@ -1893,12 +1900,29 @@ document.addEventListener('click',event=>{
   }
   else if(action==='startSolo'){
     if (soloSession) return;
-    soloSession={endsAt:Date.now()+chosen*60000};
+    const durationMs=chosen*60000;
+    soloSession={endsAt:Date.now()+durationMs,durationMs};
+    soloControlsOpen=false;
+    saveSoloSession();
+    render(true);
+  }
+  else if(action==='toggleSoloControls' && soloSession){
+    soloControlsOpen=!soloControlsOpen;
+    b.setAttribute('aria-expanded',String(soloControlsOpen));
+    document.querySelector('#solo-dial-controls').hidden=!soloControlsOpen;
+  }
+  else if(action==='pauseSolo' && soloSession && soloRemainingMs()>0){
+    if (soloSession.pausedMs===undefined) soloSession.pausedMs=soloRemainingMs();
+    else {
+      soloSession.endsAt=Date.now()+soloSession.pausedMs;
+      delete soloSession.pausedMs;
+    }
     saveSoloSession();
     render(true);
   }
   else if(action==='endSolo'){
     soloSession=null;
+    soloControlsOpen=false;
     saveSoloSession();
     render(true);
   }
