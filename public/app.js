@@ -155,14 +155,54 @@ function avatar(person) {
     ? '<img class="'+classes+'" src="'+esc(photo)+'" alt="" referrerpolicy="no-referrer">'
     : '<span class="'+classes+'" aria-hidden="true">'+(esc(person?.name?.[0]) || icon('user-round'))+'</span>';
 }
+function updateAccountHighlight(advance=false) {
+  const control=document.querySelector('.account-highlight');
+  if (!control) return;
+  if (advance && (document.hidden || control.matches(':focus-visible') ||
+      (matchMedia('(hover: hover)').matches && control.matches(':hover')))) return;
+  const now=serverNow();
+  const nextAppointment=(appointmentsData||[]).reduce((closest,item)=>{
+    const dueAt=Number(item.due_at);
+    if (item.completed || !Number.isFinite(dueAt) || dueAt<now) return closest;
+    return !closest || dueAt<Number(closest.due_at)?item:closest;
+  },null);
+  const chaptersLeft=chapterSubjects.reduce((total,subject)=>total+Math.max(0,subject.chapters.length-subject.checked.length),0);
+  const notesLeft=(textNotes||[]).filter(note=>!note.done).length;
+  const highlights=[];
+  if (nextAppointment) {
+    const day=appointmentDayKey(nextAppointment.due_at);
+    const when=day===appointmentDayKey(now)?' · اليوم':day===appointmentDayKey(now+86400000)?' · بكرة':'';
+    highlights.push({target:'appointments',text:`أقرب موعد: ${nextAppointment.title}${when}`});
+  }
+  if (chaptersLeft) highlights.push({target:'chapters',text:`الشابترات المتبقية: ${num(chaptersLeft)}`});
+  if (notesLeft) highlights.push({target:'notes',text:`ملاحظات غير منجزة: ${num(notesLeft)}`});
+  control.hidden=!highlights.length || blocked || room?.phase==='active';
+  if (control.hidden) return;
+  const current=highlights.findIndex(item=>item.target===control.dataset.tab);
+  const index=advance?(current+1)%highlights.length:Math.max(0,current);
+  const {target,text}=highlights[index];
+  const label=control.firstElementChild;
+  if (label.textContent===text && control.dataset.tab===target) return;
+  control.dataset.tab=target;
+  control.title=text;
+  control.removeAttribute('aria-current');
+  label.textContent=text;
+  if (advance && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    label.animate?.([{opacity:0,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'ease-out'});
+  }
+}
 function account() {
   const accountElement = document.querySelector('#account');
   const equipped = profile?.equipped;
-  const content = `${avatar({...user,equipped})}<strong class="student-name">${esc(user?.name || 'ضيف ميثاق')}</strong>`;
+  const content = `${avatar({...user,equipped})}<div class="account-profile-copy">
+    <strong class="student-name">${esc(user?.name || 'ضيف ميثاق')}</strong>
+    <button type="button" class="account-highlight" hidden><span></span></button>
+  </div>`;
   if (accountElement.dataset.content !== content) {
     accountElement.innerHTML = content;
     accountElement.dataset.content = content;
   }
+  updateAccountHighlight();
 }
 const button = (action,label,type='secondary',symbol='',value='') => `<button type="button" class="${type}" data-action="${action}" data-value="${value}">${symbol ? icon(symbol):''}${label}</button>`;
 const heading = (title,caption='') => `<div class="heading"><div class="heading-copy"><h1>${title}</h1>${caption?'<p>'+caption+'</p>':''}</div></div>`;
@@ -731,6 +771,7 @@ async function loadAppointments() {
   } finally {
     appointmentsBusy = false;
     if (tab==='appointments') render(true);
+    else updateAccountHighlight();
   }
 }
 function liquidCalendar(entries){const today=appointmentDayKey(Date.now());if(!calendarCursor){const [year,month]=today.split('-').map(Number);calendarCursor={year,month};calendarSelected=today;}const {year,month}=calendarCursor,firstDay=new Date(Date.UTC(year,month-1,1)).getUTCDay(),days=new Date(Date.UTC(year,month,0)).getUTCDate(),monthDate=new Date(Date.UTC(year,month-1,15)),title=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),hijriTitle=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),events=new Map();for(const item of entries){const key=appointmentDayKey(item.due_at);if(!events.has(key))events.set(key,[]);events.get(key).push(item);}const selectedEvents=events.get(calendarSelected)||[],selectedLabel=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(calendarSelected+'T12:00:00Z'));return `<section class="liquid-calendar"><div class="calendar-glow one"></div><div class="calendar-glow two"></div><header class="calendar-head"><div><small>${hijriTitle}</small><h2>${title}</h2></div><nav aria-label="التنقل بين الأشهر"><button type="button" data-action="calendarMove" data-value="-1" aria-label="الشهر السابق">${icon('chevron-right')}</button><button type="button" data-action="calendarToday">اليوم</button><button type="button" data-action="calendarMove" data-value="1" aria-label="الشهر التالي">${icon('chevron-left')}</button></nav></header><div class="calendar-weekdays">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map(day=>`<span>${day.slice(0,2)}</span>`).join('')}</div><div class="calendar-grid">${'<i></i>'.repeat(firstDay)}${Array.from({length:days},(_,index)=>{const day=index+1,key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,count=events.get(key)?.length||0;return `<button type="button" data-action="calendarSelect" data-value="${key}" class="${key===today?'is-today ':''}${key===calendarSelected?'is-selected ':''}${count?'has-events':''}" aria-label="${day}${count?'، '+count+' مواعيد':''}"><span>${day}</span>${count?`<b>${count>3?'3+':count}</b>`:''}</button>`;}).join('')}</div><div class="calendar-agenda"><div class="agenda-head"><div><small>اليوم المحدد</small><strong>${selectedLabel}</strong></div><span>${num(selectedEvents.length)} موعد</span></div>${selectedEvents.length?`<div class="agenda-chips">${selectedEvents.map(item=>`<button type="button" data-action="confirmDeleteAppointment" data-value="${item.id}"><time>${new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Riyadh'}).format(new Date(Number(item.due_at)))}</time><strong>${esc(item.title)}</strong></button>`).join('')}</div>`:'<p class="agenda-empty">يوم هادئ — لا توجد مواعيد.</p>'}</div></section>`;}
@@ -1375,7 +1416,7 @@ async function loadTextNotes() {
     textNotes=result.notes;
     textNotesError=false;
   } catch { textNotesError=true; }
-  finally { if(tab==='notes')render(true); }
+  finally { if(tab==='notes')render(true); else updateAccountHighlight(); }
 }
 function plannerDateField(date='',required=false) {
   return `<div class="note-date-row"><span>${required?'تاريخ الموعد':'أضف تاريخ'}</span><output id="note-date-label">${date||'اختياري'}</output><button type="button" class="secondary" data-action="textNoteDate" aria-label="اختيار التاريخ" aria-haspopup="dialog">${icon('calendar-days')}</button></div>
@@ -2055,6 +2096,7 @@ if(telegramUser){
   } catch { /* Fetch from the server if the snapshot is unavailable. */ }
 }
 render();
+setInterval(()=>updateAccountHighlight(true),3000);
 socket = window.io({auth:{initData:tg?.initData,guest:guestId,name}});
 function showBan(message) {
   blocked=message;
@@ -2095,13 +2137,16 @@ function updateProfile(data) {
   if (adminAccessChanged && adminSlot) adminSlot.innerHTML = settingsAdminAccess();
 }
 socket.on('hello', data=>{
-  if(tab==='notes')loadTextNotes();
-  if (user?.id !== data.user.id) appointmentsData = null;
+  if (user?.id !== data.user.id) {
+    appointmentsData=null;
+    textNotes=undefined;
+  }
   ({user,bot,shortName}=data);
   refreshCompletionGallery();
   applyProgressStyle();
   appointmentsSynced = false;
   loadAppointments();
+  loadTextNotes();
   updateProfile(data.profile);
   maybeStartTour();
 });
