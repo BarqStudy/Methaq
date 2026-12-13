@@ -1030,6 +1030,7 @@ function adminAcademicForms() {
       <h3>${esc(event.title)}</h3>
       <p class="bodycopy"><bdi>${esc(event.start_date)}</bdi>${event.end_date?` – <bdi>${esc(event.end_date)}</bdi>`:''}</p>
       <h3>وسوم الموعد</h3>
+      <p class="bodycopy">تساعدك الوسوم تجمع مواعيد من نفس الموضوع، مثل «الأسبوع الأول».</p>
       ${tags.filter(tag=>event.tags.includes(tag.id)).map(tag=>adminAcademicRow('eventTag',tag.id,tag.name)).join('')}
       <form class="stack admin-academic-form" data-kind="eventTag">
         ${hidden('eventId',event.id)}
@@ -1041,10 +1042,13 @@ function adminAcademicForms() {
         ${hidden('term',term.id)}
         ${adminAcademicDateField('start','تاريخ البداية','اختر التاريخ')}
         ${adminAcademicDateField('end','تاريخ النهاية','اختياري')}
-        <label class="field">التصنيف<select name="category"><option value="">بدون تصنيف</option>
+        <label class="field">نوع الموعد<select name="category"><option value="">موعد عام</option>
           ${categoryOptions.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('')}
         </select></label>
-        <label class="field">الوسوم (اختياري)<input name="tagNames" list="admin-academic-tags" maxlength="1000" placeholder="مثال: إجازة، اختبار"></label>
+        <details><summary>خيارات إضافية</summary>
+          <label class="field">الوسوم (اختياري)<input name="tagNames" list="admin-academic-tags" maxlength="1000" placeholder="مثال: الأسبوع الأول، الهندسة"></label>
+          <p class="bodycopy">افصل بين الوسوم بفاصلة. الوسم الجديد ينضاف مع الموعد.</p>
+        </details>
       `)}
       <h3>المواعيد</h3>
       ${events.filter(item=>item.term_id===term.id).map(item=>adminAcademicRow('event',item.id,item.title,item.start_date,'openAdminAcademicEvent')).join('')||'<p class="bodycopy">ما فيه مواعيد لهذا الفصل.</p>'}`:calendar?`
@@ -1055,10 +1059,10 @@ function adminAcademicForms() {
       ${terms.filter(item=>item.calendar_id===calendar.id).map(item=>adminAcademicRow('term',item.id,item.name,'','openAdminAcademicTerm')).join('')||'<p class="bodycopy">ما فيه فصول لهذا التقويم.</p>'}`:`
       ${adminAcademicForm('calendar','أضف تقويمًا',subtitle(''))}
       ${calendars.map(item=>adminAcademicRow('calendar',item.id,item.name,item.subtitle,'openAdminAcademicCalendar')).join('')}
-      <details class="panel"><summary>الوسوم والتصنيفات العامة</summary>
+      <details class="panel"><summary>إعدادات التقويم المتقدمة</summary>
         <div class="stack">
           ${adminAcademicForm('tag','أضف وسمًا')}
-          ${adminAcademicForm('category','أضف تصنيفًا')}
+          ${adminAcademicForm('category','أضف نوع موعد')}
           ${labels.map(item=>adminAcademicRow(item.kind,item.id,item.name)).join('')}
         </div>
       </details>`}
