@@ -180,8 +180,10 @@ function updateAccountHighlight(advance=false) {
   }
   if (chaptersLeft) highlights.push({target:'chapters',text:`الشابترات المتبقية: ${num(chaptersLeft)}`});
   if (notesLeft) highlights.push({target:'notes',text:`ملاحظات غير منجزة: ${num(notesLeft)}`});
-  if (!highlights.length) highlights.push(
-    {target:'appointments',text:'أنجزت كل مواعيدك'},
+  if (appointmentsData?.every(item=>item.completed)) {
+    highlights.push({target:'appointments',text:'أنجزت كل مواعيدك'});
+  }
+  highlights.push(
     {target:'chapters',text:'أضف الآن شابترات لمذاكرتك'},
     {target:'appointments',text:'أضف موعدك عشان ما يفوتك'},
     {target:'notes',text:'دوّن مهامك وتابع إنجازها'}
