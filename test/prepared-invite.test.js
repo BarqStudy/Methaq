@@ -174,7 +174,10 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   assert.match((await banned)[0],/حُظر/);
   const rejected = await connect(102,'connect_error');
   assert.equal(rejected.connected,false);
-  assert.deepEqual(await command(host,'adminBan',{student:'102',banned:false}),{ok:true});
+  assert.ok((await command(host,'adminUnban',{account:'@unknown_student'})).error);
+  assert.deepEqual(await command(host,'adminUnban',{account:'@Student_102'}),{ok:true});
+  assert.deepEqual(await command(host,'adminBan',{student:'102',banned:true}),{ok:true});
+  assert.deepEqual(await command(host,'adminUnban',{account:'١٠٢'}),{ok:true});
   const restored = await connect(102);
   assert.equal(restored.connected,true);
   const removed = once(restored,'banned');
@@ -182,6 +185,7 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   assert.match((await removed)[0],/أُزيل/);
   assert.equal((await connect(102,'connect_error')).connected,false);
   assert.equal((await command(host,'adminList',{search:'@student_102'})).students.length,0);
+  assert.ok((await command(host,'adminUnban',{account:'102'})).error);
   assert.equal((await command(host,'adminList',{search:'102'})).students[0].removed,true);
   assert.deepEqual(await command(host,'adminBan',{student:'102',banned:false}),{ok:true});
   assert.equal((await connect(102)).connected,true);

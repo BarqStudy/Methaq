@@ -486,6 +486,21 @@ io.on('connection', async(socket) => {
     await updatePlayer(student);
     return {ok:true};
   });
+  adminAction('adminUnban',async({account})=>{
+    const identifier=typeof account==='string'?account.trim().toLowerCase().replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)%16)):'';
+    let student=identifier;
+    if (!telegramIdPattern.test(identifier)) {
+      const handle=identifier.replace(/^@/,'');
+      if (!/^[a-z][a-z0-9_]{2,31}$/.test(handle)) fail('أدخل اسم مستخدم أو معرّف تليجرام صالحًا.');
+      const matches=await db.all('SELECT id FROM telegram_students WHERE lower(handle)=? LIMIT 2',handle);
+      if (matches.length>1) fail('اسم المستخدم يطابق أكثر من حساب. استخدم معرّف تليجرام.');
+      if (!matches.length) fail('ما لقينا حساب بهذا الاسم. جرّب معرّف تليجرام.');
+      student=matches[0].id;
+    }
+    const result=await run('DELETE FROM banned_students WHERE id=? AND removed=0',student);
+    if (!result.changes) fail('ما فيه حظر قابل للرفع لهذا الحساب.');
+    return {ok:true};
+  });
   adminAction('adminBan', async({student,banned,removed=false}) => {
     if (typeof student!=='string' || !telegramIdPattern.test(student) ||
         typeof banned!=='boolean' || typeof removed!=='boolean' || (removed && !banned)) fail('اختر حسابًا صالحًا.');
