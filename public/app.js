@@ -357,7 +357,7 @@ function chapterStudyCard() {
     ${total?`<div class="chapter-checklist task-glass-list">
         ${chapters.map(chapter=>`<label class="chapter-check-row">
           <span>الشابتر ${num(chapter)}</span>
-          ${styledCheckbox(`data-chapter-check="${chapter}" ${checked.includes(chapter)?'checked':''}`,'check')}
+          ${styledCheckbox(`data-chapter-check="${chapter}" ${checked.includes(chapter)?'checked':''}`)}
         </label>`).join('')}
       </div>
 `:'<p class="bodycopy">ما فيه شابترات مذاكرة في هذه المادة.</p>'}
@@ -786,8 +786,8 @@ function appointmentForm() {
     <div class="appointment-full picker-fields">
       <span>تاريخ الموعد</span>
       <div class="calendar-choice" role="radiogroup" aria-label="نوع التاريخ">
-        <label><input type="radio" name="calendar" value="gregorian" checked><span>${icon('calendar-days')} ميلادي</span></label>
-        <label><input type="radio" name="calendar" value="hijri"><span>${icon('moon')} هجري</span></label>
+        <label><input type="radio" name="calendar" value="gregorian" checked><span>${icon('calendar-days')} ميلادي</span>${radioSelectionMarks()}</label>
+        <label><input type="radio" name="calendar" value="hijri"><span>${icon('moon')} هجري</span>${radioSelectionMarks()}</label>
       </div>
       <div class="appointment-wheels" data-date-wheels>${appointmentDateWheels(tomorrow,false)}</div>
       <span>الوقت</span>
@@ -841,9 +841,14 @@ function completionMark(style,done) {
   const symbol = ['star','diamond','heart'].includes(style) ? style : style==='check' && done ? 'check' : '';
   return `<span aria-hidden="true" class="completion-mark" data-style="${style}" data-done="${Boolean(done)}">${symbol?icon(symbol):''}</span>`;
 }
-function styledCheckbox(attributes,style=selectedCompletionStyle()) {
+function styledCheckbox(attributes) {
+  const style=selectedCompletionStyle();
   return `<span class="platform-checkbox"><input type="checkbox" ${attributes}>
     ${completionMark(style,false)}${completionMark(style,true)}</span>`;
+}
+function radioSelectionMarks() {
+  const style=selectedCompletionStyle();
+  return `<span class="radio-selection-marks">${completionMark(style,false)}${completionMark(style,true)}</span>`;
 }
 function refreshCompletionGallery() {
   dialog.querySelectorAll('[data-action="completionStyle"]').forEach(control=>{
@@ -1655,7 +1660,7 @@ function noteIconPicker(selected='notebook-pen') {
   return `<fieldset class="note-icon-picker"><legend>أيقونة الملاحظة</legend>
     ${Object.entries(noteIcons).map(([key,label])=>`<label>
       <input type="radio" name="icon" value="${key}" ${key===selected?'checked':''}>
-      <span>${icon(key)}${label}</span>
+      <span>${icon(key)}${label}</span>${radioSelectionMarks()}
     </label>`).join('')}
   </fieldset>`;
 }
@@ -1667,7 +1672,7 @@ function textNotesPage() {
     return swipeDelete(`<article class="text-note note-check-row swipe-front" tabindex="0">
       <button type="button" class="note-icon-button" data-action="editTextNoteIcon" data-value="${esc(note.id)}" aria-label="تغيير أيقونة الملاحظة" aria-haspopup="dialog">${icon(symbol)}</button>
       <div class="note-content"><p>${esc(note.body)}</p>${note.note_date?`<time datetime="${esc(note.note_date)}"><bdi>${esc(note.note_date)}</bdi></time>`:''}</div>
-      <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${completionMark('check',note.done)}</button>
+      <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${completionMark(selectedCompletionStyle(),note.done)}</button>
     </article>`,'confirmDeleteTextNote',note.id,'حذف الملاحظة');
   }).join('');
   return `<div class="inner stack text-notes-page" dir="rtl">${plannerHeader()}
@@ -1919,7 +1924,7 @@ document.addEventListener('click',event=>{
       <div class="quick-sheet-actions academic-filter-options">
         ${academicData.calendars.map(({id,name})=>`
           <button type="button" data-action="chooseAcademicCalendar" data-value="${esc(id)}" aria-pressed="${id===selectedAcademicCalendar}">
-            <span class="tile-icon">${icon('calendar-days')}</span><span>${esc(name)}</span>${id===selectedAcademicCalendar?icon('check'):''}
+            <span class="tile-icon">${icon('calendar-days')}</span><span>${esc(name)}</span>${completionMark(selectedCompletionStyle(),id===selectedAcademicCalendar)}
           </button>`).join('')}
       </div>
       ${button('close','إلغاء','plain wide')}
@@ -1945,7 +1950,7 @@ document.addEventListener('click',event=>{
       <div class="quick-sheet-actions academic-filter-options">
         ${academicFilterOptions().map(([key,label,symbol])=>`
           <button type="button" data-action="selectAcademicFilter" data-value="${key}" aria-pressed="${key===universityFilter}">
-            <span class="tile-icon">${icon(symbol)}</span><span>${esc(label)}</span>${key===universityFilter?icon('check'):''}
+            <span class="tile-icon">${icon(symbol)}</span><span>${esc(label)}</span>${completionMark(selectedCompletionStyle(),key===universityFilter)}
           </button>`).join('')}
       </div>
       ${button('close','إلغاء','plain wide')}
