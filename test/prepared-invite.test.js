@@ -68,10 +68,27 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   assert.deepEqual(await command(recipient,'customPalette',colors),{ok:true});
   assert.deepEqual((await custom)[0].appearance.custom,colors);
   assert.deepEqual(await command(recipient,'equip',{item:'medic'}),{ok:true});
-  const academic=async()=>{
+  const allAcademic=async()=>{
     const response=await fetch('http://127.0.0.1:'+http.address().port+'/api/academic-calendars');
     assert.equal(response.status,200);
     return response.json();
+  };
+  const original=await allAcademic();
+  const najran=original.calendars.find(item=>item.id==='najran');
+  const officialTerm=original.terms.find(item=>item.calendar_id===najran.id);
+  assert.ok(original.events.some(item=>item.term_id===officialTerm.id));
+  const officialEvent={kind:'event',term:officialTerm.id,name:'اختبار إضافي',start:'2027-01-09',end:'',category:'exam',tags:[]};
+  assert.equal((await command(host,'adminAddAcademicEntry',officialEvent)).ok,true);
+  assert.ok((await allAcademic()).events.some(item=>item.title===officialEvent.name&&item.term_id===officialTerm.id));
+  const edit={kind:'editCalendar',editCalendar:najran.id,name:'تقويم نجران المحدّث',subtitle:'1448 هـ'};
+  assert.ok((await command(recipient,'adminAddAcademicEntry',edit)).error);
+  assert.equal((await command(host,'adminAddAcademicEntry',edit)).ok,true);
+  assert.equal((await allAcademic()).calendars.find(item=>item.id===najran.id).name,edit.name);
+  const academic=async()=>{
+    const data=await allAcademic();
+    const calendars=data.calendars.filter(item=>item.id!==najran.id);
+    const terms=data.terms.filter(item=>item.calendar_id!==najran.id);
+    return {...data,calendars,terms,events:data.events.filter(item=>terms.some(term=>term.id===item.term_id))};
   };
   const calendarEntry={kind:'calendar',name:'تقويم الاختبارات',subtitle:'1448 هـ'};
   assert.ok((await command(recipient,'adminAddAcademicEntry',calendarEntry)).error);

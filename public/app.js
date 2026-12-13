@@ -1,3 +1,4 @@
+import {defaultAcademicCalendar,universityTerms,universityEventTypes} from './academic-default.js';
 import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties,noteIcons } from './catalog.js?v=20261212-8';
 import { readReferralInvite,telegramInviteUrl } from './invite.js';
 import {UNIVERSITY_GROUPS_DATA,normalizeGroupLink} from './university-directory.js?v=3';
@@ -543,53 +544,6 @@ function inventoryPage(){
 const gregorianNoteDate=value=>new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{dateStyle:'long'}).format(new Date(Number(value)));
 const hijriNoteDate=value=>new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{dateStyle:'long'}).format(new Date(Number(value)));
 const appointmentDate=value=>new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{dateStyle:'medium',timeStyle:'short'}).format(new Date(Number(value)));
-const universityTerms = [
-  ['الفصل الأول', [
-    ['إعادة القيد والفرص الإضافية','2026-06-14','2026-06-16'],
-    ['طلبات التحويل الخارجي','2026-06-17','2026-06-21'],
-    ['التقديم على التحويل الداخلي','2026-08-09','2026-08-12'],
-    ['طلبات تأجيل الدراسة','2026-08-10','2026-08-12'],
-    ['تسجيل المقررات والحذف والإضافة','2026-08-16','2026-08-18'],
-    ['طلبات الزيارة','2026-08-16','2026-08-20'],
-    ['معادلة المقررات الدراسية','2026-08-16','2026-08-20'],
-    ['عودة أعضاء هيئة التدريس','2026-08-16'],
-    ['بداية الدراسة','2026-08-23'],
-    ['آخر موعد لرفع نتائج الاختبارات البديلة','2026-08-27'],
-    ['إجازة اليوم الوطني','2026-09-23','2026-09-26'],
-    ['بداية إجازة منتصف الفصل (نهاية الدوام)','2026-11-19'],
-    ['استئناف الدراسة بعد إجازة منتصف الفصل','2026-11-29'],
-    ['آخر موعد للاعتذار عن الفصل أو مقرر','2026-12-10'],
-    ['الاختبارات النهائية','2026-12-20','2027-01-07'],
-    ['بداية إجازة منتصف العام (نهاية الدوام)','2027-01-07']
-  ]],
-  ['الفصل الثاني', [
-    ['إعادة القيد والفرص الإضافية','2027-01-07','2027-01-10'],
-    ['التقديم على التحويل الداخلي','2027-01-11','2027-01-13'],
-    ['طلبات تأجيل الدراسة','2027-01-11','2027-01-13'],
-    ['طلبات التحويل الخارجي','2027-01-11','2027-01-13'],
-    ['طلبات الزيارة','2027-01-11','2027-01-13'],
-    ['تسجيل المقررات والحذف والإضافة','2027-01-14','2027-01-18'],
-    ['بداية الدراسة','2027-01-17'],
-    ['معادلة المقررات الدراسية','2027-01-17','2027-01-21'],
-    ['آخر موعد لرفع نتائج الاختبارات البديلة','2027-01-25'],
-    ['إجازة يوم التأسيس','2027-02-19','2027-02-22'],
-    ['بداية إجازة عيد الفطر (نهاية الدوام)','2027-02-25'],
-    ['استئناف الدراسة بعد إجازة عيد الفطر','2027-03-14'],
-    ['بداية إجازة عيد الأضحى (نهاية الدوام)','2027-05-06'],
-    ['آخر موعد للاعتذار عن الفصل أو مقرر','2027-05-27'],
-    ['الاختبارات النهائية','2027-05-30','2027-06-17'],
-    ['بداية إجازة العام الدراسي (نهاية الدوام)','2027-06-17'],
-    ['عودة أعضاء هيئة التدريس','2027-08-15'],
-    ['بداية الدراسة للعام الجامعي 1449–1450','2027-08-22']
-  ]],
-  ['الفصل الصيفي', [
-    ['التسجيل والحذف والإضافة','2027-06-06','2027-06-17'],
-    ['بداية الدراسة','2027-06-20'],
-    ['بداية الاختبارات النهائية','2027-08-15'],
-    ['نهاية الاختبارات','2027-08-17'],
-    ['إغلاق أعمال الفصل الصيفي','2027-08-17']
-  ]]
-];
 function countdownText(target, now = Date.now()) {
   const remaining = target - now;
   if (remaining <= 0) return 'مضى';
@@ -599,17 +553,11 @@ function countdownText(target, now = Date.now()) {
 function countdown(target, label = 'المتبقي') {
   return `<span class="countdown-chip"><small>${label}</small><strong data-countdown="${target}">${countdownText(target)}</strong></span>`;
 }
-const universityEventTypes = [
-  ['holiday','إجازة','tree-palm',/إجازة/],
-  ['exam','اختبارات','clipboard-list',/اختبارات/],
-  ['deadline','موعد نهائي','clock-3',/آخر موعد/],
-  ['registration','إجراءات أكاديمية','file-text',/تسجيل|إضافة|طلبات|تحويل|قيد|معادلة/],
-  ['study','الدراسة','book-open',/.*/]
-];
 const builtInUniversityFilters=[['all','كل المواعيد','list-filter'],...universityEventTypes];
 let academicData={calendars:[],terms:[],labels:[],events:[]};
+let academicDataLoaded=false;
 let academicRequest=0;
-let selectedAcademicCalendar='';
+let selectedAcademicCalendar=defaultAcademicCalendar.id;
 function academicFilterOptions() {
   return selectedAcademicCalendar
     ? [...builtInUniversityFilters,...academicData.labels.map(label=>[label.id,label.name,label.kind==='tag'?'tag':'folder'])]
@@ -625,8 +573,9 @@ async function loadAcademicCalendars() {
     const previousTerms=academicData.terms.filter(term=>term.calendar_id===selectedAcademicCalendar);
     const previousTerm=previousTerms[selectedUniversityTerm];
     academicData=data;
+    academicDataLoaded=true;
     if (selectedAcademicCalendar && !data.calendars.some(item=>item.id===selectedAcademicCalendar)) {
-      selectedAcademicCalendar='';
+      selectedAcademicCalendar=data.calendars[0]?.id||'';
       selectedUniversityTerm=undefined;
       showPastUniversityEvents=false;
     } else if (previousTerm) {
@@ -650,7 +599,7 @@ function universityPage() {
     term.name,academicData.events.filter(event=>event.term_id===term.id).map(event=>[
       event.title,event.start_date,event.end_date,event.category,event.tags
     ])
-  ]):universityTerms;
+  ]):academicDataLoaded?[]:universityTerms;
   const upcomingTerm=terms.findIndex(([,events])=>events.some(([,start,end])=>(end||start)>=today));
   const selected=selectedUniversityTerm ?? Math.max(0,upcomingTerm);
   const [name,events]=terms[selected]||['الفصل',[]];
@@ -686,16 +635,10 @@ function universityPage() {
     return [...months].map(([month,entries])=>`<section class="academic-month"><h3>${universityMonth.format(new Date(month+'-01T12:00:00Z'))}</h3><ol>${entries.map(entry=>eventRow(entry,expired)).join('')}</ol></section>`).join('');
   }
   return `<div class="inner appointments-page academic-calendar">
-    ${heading(esc(calendar?.name||'تقويم جامعة نجران'),esc(calendar?calendar.subtitle:'العام الجامعي 1448–1449 هـ'))}
-    ${academicData.calendars.length?`<section class="panel stack">
-      <h2>التقاويم</h2>
-      <nav class="academic-terms" aria-label="التقاويم المتاحة">
-        ${[{id:'',name:'تقويم جامعة نجران'},...academicData.calendars].map(item=>`
-          <button type="button" data-action="selectAcademicCalendar" data-value="${esc(item.id)}" aria-pressed="${item.id===selectedAcademicCalendar}">
-            ${icon('calendar-days')} ${esc(item.name)}
-          </button>`).join('')}
-      </nav>
-    </section>`:''}
+    ${heading(esc(calendar?.name||defaultAcademicCalendar.name),esc(calendar?calendar.subtitle:academicDataLoaded?'':defaultAcademicCalendar.subtitle))}
+    ${academicData.calendars.length?`<label class="field">التقاويم<select id="academic-calendar-choice">
+      ${academicData.calendars.map(item=>`<option value="${esc(item.id)}" ${item.id===selectedAcademicCalendar?'selected':''}>${esc(item.name)}</option>`).join('')}
+    </select></label>`:''}
     <nav class="academic-terms" aria-label="الفصول الدراسية">
       ${terms.map(([label],index)=>`<button type="button" data-action="universityTerm" data-value="${index}" aria-pressed="${index===selected}">${esc(label)}</button>`).join('')}
     </nav>
@@ -1070,7 +1013,7 @@ function academicEntryList() {
 function adminAcademicForms() {
   const {calendars,terms,labels}=academicData;
   const options=items=>items.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('');
-  const form=(kind,title,fields)=>`<details class="panel"><summary>${title}</summary>
+  const form=(kind,title,fields)=>`<details class="panel" ${kind==='event'?'open':''}><summary>${title}</summary>
     <form class="stack admin-academic-form" data-kind="${kind}">
       <label class="field">${kind==='event'?'عنوان اليوم':'الاسم'}<input name="name" maxlength="100" required></label>
       ${fields}
@@ -1079,10 +1022,6 @@ function adminAcademicForms() {
   return `<section class="panel stack" aria-labelledby="admin-academic-title">
     <h2 id="admin-academic-title">إدارة التقويم</h2>
     ${academicEntryList()}
-    ${form('calendar','أضف تقويمًا','<label class="field">العام أو الوصف (اختياري)<input name="subtitle" maxlength="100"></label>')}
-    ${calendars.length?form('term','أضف فصلًا',`<label class="field">التقويم<select name="calendar" required>${options(calendars)}</select></label>`):''}
-    ${form('category','أضف تصنيفًا','')}
-    ${form('tag','أضف وسمًا','')}
     ${terms.length?form('event','أضف موعدًا',`
       <label class="field">الفصل<select name="term" required>${calendars.map(calendar=>`<optgroup label="${esc(calendar.name)}">${options(terms.filter(term=>term.calendar_id===calendar.id))}</optgroup>`).join('')}</select></label>
       <label class="field">تاريخ البداية<input type="date" name="start" required></label>
@@ -1094,6 +1033,18 @@ function adminAcademicForms() {
       <datalist id="academic-known-tags">${labels.filter(label=>label.kind==='tag').map(label=>`<option value="${esc(label.name)}"></option>`).join('')}</datalist>
       <p class="bodycopy">افصل بين الوسوم بفاصلة. الوسم الجديد ينضاف عند حفظ الموعد.</p>
     `):''}
+    ${calendars.length?`<details class="panel"><summary>عدّل تقويمًا</summary>
+      <form class="stack admin-academic-form" data-kind="editCalendar">
+        <label class="field">التقويم<select name="editCalendar" required>${options(calendars)}</select></label>
+        <label class="field">اسم التقويم<input name="name" maxlength="100" value="${esc(calendars[0].name)}" required></label>
+        <label class="field">العام أو الوصف<input name="subtitle" maxlength="100" value="${esc(calendars[0].subtitle)}"></label>
+        <button type="submit" class="primary">حفظ التعديل</button>
+      </form>
+    </details>`:''}
+    ${form('calendar','أضف تقويمًا','<label class="field">العام أو الوصف (اختياري)<input name="subtitle" maxlength="100"></label>')}
+    ${calendars.length?form('term','أضف فصلًا',`<label class="field">التقويم<select name="calendar" required>${options(calendars)}</select></label>`):''}
+    ${form('category','أضف تصنيفًا','')}
+    ${form('tag','أضف وسمًا','')}
   </section>`;
 }
 function adminPage() {
@@ -1716,14 +1667,6 @@ document.addEventListener('click',event=>{
   }
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
-  else if(action==='selectAcademicCalendar'){
-    if (value && !academicData.calendars.some(item=>item.id===value)) return;
-    selectedAcademicCalendar=value;
-    selectedUniversityTerm=undefined;
-    universityFilter='all';
-    showPastUniversityEvents=false;
-    render(true);
-  }
   else if(action==='confirmAcademicDelete'){
     if (dialog.open) return;
     const kind=b.dataset.kind;
@@ -2077,6 +2020,24 @@ page.addEventListener('click',event=>{
   }
 },true);
 page.addEventListener('change',event=>{
+  if (event.target.id==='academic-calendar-choice') {
+    selectedAcademicCalendar=event.target.value;
+    selectedUniversityTerm=undefined;
+    universityFilter='all';
+    showPastUniversityEvents=false;
+    render(true);
+    page.querySelector('#academic-calendar-choice')?.focus({preventScroll:true});
+    return;
+  }
+  if (event.target.name==='editCalendar') {
+    const form=event.target.form;
+    const calendar=academicData.calendars.find(item=>item.id===event.target.value);
+    if (calendar) {
+      form.elements.name.value=calendar.name;
+      form.elements.subtitle.value=calendar.subtitle;
+    }
+    return;
+  }
   const control=event.target;
   if (chapterStudy && control.matches('[data-chapter-check]')) {
     const chapter=Number(control.dataset.chapterCheck);
@@ -2143,8 +2104,8 @@ page.addEventListener('submit',event=>{
       ...Object.fromEntries(data),kind:formElement.dataset.kind,tags:data.getAll('tags')
     }).then(result=>{
       if (result.error) throw new Error(result.error);
-      formElement.reset();
-      toast('تمت الإضافة للتقويم.');
+      if(formElement.dataset.kind!=='editCalendar') formElement.reset();
+      toast(formElement.dataset.kind==='editCalendar'?'تم تعديل التقويم.':'تمت الإضافة للتقويم.');
       return loadAcademicCalendars();
     }).catch(error=>toast(error.message||'تعذّرت الإضافة.')).finally(()=>{submit.disabled=false;});
     return;

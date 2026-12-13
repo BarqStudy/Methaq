@@ -1,3 +1,4 @@
+import {defaultAcademicCalendar,universityTerms,universityEventTypes} from './public/academic-default.js';
 import express from 'express';
 import { createServer } from 'node:http';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -38,6 +39,7 @@ await db.exec(`
   CREATE INDEX IF NOT EXISTS referrals_inviter ON referrals(inviter);
   CREATE TABLE IF NOT EXISTS referral_codes(player TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE);
   CREATE TABLE IF NOT EXISTS telegram_students(id TEXT PRIMARY KEY,name TEXT NOT NULL,handle TEXT);
+  CREATE TABLE IF NOT EXISTS academic_migrations(name TEXT PRIMARY KEY);
   CREATE TABLE IF NOT EXISTS academic_calendars(id TEXT PRIMARY KEY, name TEXT NOT NULL, subtitle TEXT NOT NULL, created_at BIGINT NOT NULL);
   CREATE TABLE IF NOT EXISTS academic_terms(id TEXT PRIMARY KEY, calendar_id TEXT NOT NULL REFERENCES academic_calendars(id), name TEXT NOT NULL, created_at BIGINT NOT NULL);
   CREATE TABLE IF NOT EXISTS academic_labels(id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL);
@@ -95,6 +97,22 @@ const fail = (message) => { throw new Error(message); };
 const query=(sql,...args)=>db.query(sql,...args);
 const run=(sql,...args)=>db.run(sql,...args);
 const transaction=fn=>db.transaction(fn);
+
+await transaction(async()=>{
+  const seed=await run('INSERT INTO academic_migrations(name) VALUES(?) ON CONFLICT(name) DO NOTHING','najran-original');
+  if (!seed.changes) return;
+  const {id,name,subtitle}=defaultAcademicCalendar;
+  await run('INSERT INTO academic_calendars(id,name,subtitle,created_at) VALUES(?,?,?,?)',id,name,subtitle,0);
+  for (const [index,[termName,events]] of universityTerms.entries()) {
+    const termId=id+'-term-'+index;
+    await run('INSERT INTO academic_terms(id,calendar_id,name,created_at) VALUES(?,?,?,?)',termId,id,termName,index);
+    for (const [eventIndex,[title,start,end]] of events.entries()) {
+      const [category]=universityEventTypes.find(([, , ,pattern])=>pattern.test(title));
+      await run('INSERT INTO academic_events(id,term_id,title,start_date,end_date,category,tags) VALUES(?,?,?,?,?,?,?)',
+        termId+'-event-'+eventIndex,termId,title,start,end||null,category,'[]');
+    }
+  }
+});
 
 // Marathon tickets were replaced by membership access. Refund any remaining inventory once.
 for(const player of await db.all('SELECT id,inventory FROM players')) {
@@ -454,14 +472,20 @@ io.on('connection', async(socket) => {
       return {...row,role,banned:Boolean(restriction),removed:Boolean(restriction?.removed)};
     }))};
   });
-  adminAction('adminAddAcademicEntry',async({kind,name,subtitle,calendar,term,start,end,category,tags,tagNames=''})=>{
+  adminAction('adminAddAcademicEntry',async({kind,name,subtitle,calendar,term,start,end,category,tags,tagNames='',editCalendar})=>{
     const title=typeof name==='string'?name.trim():'';
     if (!title || title.length>100) fail('أدخل اسمًا لا يتجاوز 100 حرف.');
     const entry=randomUUID();
-    if (kind==='calendar') {
+    if (kind==='calendar'||kind==='editCalendar') {
       const caption=typeof subtitle==='string'?subtitle.trim():'';
       if (caption.length>100) fail('وصف التقويم لا يتجاوز 100 حرف.');
-      await run('INSERT INTO academic_calendars(id,name,subtitle,created_at) VALUES(?,?,?,?)',entry,title,caption,clock.now());
+      if (kind==='editCalendar') {
+        if (typeof editCalendar!=='string') fail('اختر تقويمًا صالحًا.');
+        const result=await run('UPDATE academic_calendars SET name=?,subtitle=? WHERE id=?',title,caption,editCalendar);
+        if (!result.changes) fail('التقويم غير موجود.');
+      } else {
+        await run('INSERT INTO academic_calendars(id,name,subtitle,created_at) VALUES(?,?,?,?)',entry,title,caption,clock.now());
+      }
     } else if (kind==='term') {
       if (typeof calendar!=='string'||!await query('SELECT id FROM academic_calendars WHERE id=?',calendar)) fail('اختر تقويمًا صالحًا.');
       await run('INSERT INTO academic_terms(id,calendar_id,name,created_at) VALUES(?,?,?,?)',entry,calendar,title,clock.now());
