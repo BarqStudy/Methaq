@@ -923,17 +923,19 @@ function appointmentsPage() {
       <div class="event-countdown">${status?`<span class="countdown-chip">${status}</span>`:countdown(Number(item.due_at))}</div>
     </article>`,'confirmDeleteAppointment',item.id,'حذف الموعد');
   }).join('');
+  const deleteHint=swipeDeleteHint('لحذف موعد، اسحب بطاقته لليمين واضغط السلة ثم أكّد الحذف.');
   return `<div class="inner appointments-page">${plannerHeader()}
-    ${entries.length?swipeDeleteHint('اسحب الموعد لليمين لإظهار زر الحذف.'):''}
     ${liquidCalendar(entries)}
     <button type="button" class="primary wide add-appointment" data-action="newAppointment">${icon('calendar-plus')} أضف موعد</button>
     ${appointmentsData===null?(appointmentsLoadFailed?`<section class="panel stack"><p>تعذّر تحميل المواعيد.</p>${button('retryAppointments','إعادة المحاولة','secondary','rotate-ccw')}</section>`:'<section class="panel" role="status">جارٍ تحميل مواعيدك…</section>'):`
       <section class="appointments-group" ${upcoming.length?`data-next-appointment="${Number(upcoming[0].due_at)}"`:''}>
         <div class="appointments-title"><h2>القادمة</h2><span>${num(upcoming.length)}</span></div>
+        ${upcoming.length?deleteHint:''}
         <div class="appointments-list">${rows(upcoming)||'<div class="panel appointments-empty"><p>لا توجد مواعيد قادمة.</p></div>'}</div>
       </section>
       ${ended.length?`<section class="completed-appointments appointments-history">
         <div class="appointments-title"><h2>المواعيد المنتهية</h2><span>${num(ended.length)}</span></div>
+        ${upcoming.length?'':deleteHint}
         <div class="appointments-list">${rows(ended,true)}</div>
       </section>`:''}
     `}
