@@ -100,6 +100,24 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   assert.equal(newTags.length,1);
   assert.deepEqual(savedAcademic.events.find(item=>item.title===combined.name).tags,[tags[0],newTags[0].id]);
 
+  const removeAcademic=(kind,entry)=>command(host,'adminDeleteAcademicEntry',{kind,entry});
+  assert.ok((await command(recipient,'adminDeleteAcademicEntry',{kind:'calendar',entry:calendar.id})).error);
+  assert.equal((await removeAcademic('tag',newTags[0].id)).ok,true);
+  assert.equal((await removeAcademic('category',category)).ok,true);
+  const unlinked=await academic();
+  assert.ok(unlinked.events.every(item=>item.category===null&&!item.tags.includes(newTags[0].id)));
+  assert.equal((await removeAcademic('event',academicEvent.id)).ok,true);
+  assert.equal((await academic()).events.length,1);
+  assert.equal((await removeAcademic('term',term.id)).ok,true);
+  assert.equal((await academic()).events.length,0);
+  assert.equal((await command(host,'adminAddAcademicEntry',{kind:'term',calendar:calendar.id,name:'فصل للحذف'})).ok,true);
+  const cascadeTerm=(await academic()).terms[0];
+  assert.equal((await command(host,'adminAddAcademicEntry',{...eventEntry,term:cascadeTerm.id,category:''})).ok,true);
+  assert.equal((await removeAcademic('calendar',calendar.id)).ok,true);
+  const deletedCalendar=await academic();
+  assert.equal(deletedCalendar.calendars.length,0);
+  assert.equal(deletedCalendar.terms.length,0);
+  assert.equal(deletedCalendar.events.length,0);
   const directoryLinks = async()=> {
     const response = await fetch('http://127.0.0.1:'+http.address().port+'/api/university-group-links');
     assert.equal(response.status,200);

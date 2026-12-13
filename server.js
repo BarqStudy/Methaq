@@ -503,6 +503,36 @@ io.on('connection', async(socket) => {
     io.emit('academicCalendarsChanged');
     return {ok:true};
   });
+  adminAction('adminDeleteAcademicEntry',async({kind,entry})=>{
+    if (typeof entry!=='string'||!entry||entry.length>80) fail('اختر عنصرًا صالحًا.');
+    await transaction(async()=>{
+      let deleted;
+      if (kind==='calendar') {
+        await run('DELETE FROM academic_events WHERE term_id IN (SELECT id FROM academic_terms WHERE calendar_id=?)',entry);
+        await run('DELETE FROM academic_terms WHERE calendar_id=?',entry);
+        deleted=await run('DELETE FROM academic_calendars WHERE id=?',entry);
+      } else if (kind==='term') {
+        await run('DELETE FROM academic_events WHERE term_id=?',entry);
+        deleted=await run('DELETE FROM academic_terms WHERE id=?',entry);
+      } else if (kind==='event') {
+        deleted=await run('DELETE FROM academic_events WHERE id=?',entry);
+      } else if (kind==='tag'||kind==='category') {
+        deleted=await run('DELETE FROM academic_labels WHERE id=? AND kind=?',entry,kind);
+        if (deleted.changes && kind==='category') {
+          await run('UPDATE academic_events SET category=NULL WHERE category=?',entry);
+        } else if (deleted.changes) {
+          const events=await db.all('SELECT id,tags FROM academic_events WHERE tags LIKE ?','%'+entry+'%');
+          for (const event of events) {
+            const tags=JSON.parse(event.tags).filter(tag=>tag!==entry);
+            await run('UPDATE academic_events SET tags=? WHERE id=?',JSON.stringify(tags),event.id);
+          }
+        }
+      } else fail('نوع العنصر غير متاح.');
+      if (!deleted.changes) fail('العنصر غير موجود.');
+    });
+    io.emit('academicCalendarsChanged');
+    return {ok:true};
+  });
   adminAction('adminAddUniversityGroup', async({title,category,url}) => {
     const name=typeof title==='string'?title.trim():'';
     const link=normalizeGroupLink(url);

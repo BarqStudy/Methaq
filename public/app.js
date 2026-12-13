@@ -622,7 +622,18 @@ async function loadAcademicCalendars() {
     if (!response.ok) return;
     const data=await response.json();
     if (request!==academicRequest) return;
+    const previousTerms=academicData.terms.filter(term=>term.calendar_id===selectedAcademicCalendar);
+    const previousTerm=previousTerms[selectedUniversityTerm];
     academicData=data;
+    if (selectedAcademicCalendar && !data.calendars.some(item=>item.id===selectedAcademicCalendar)) {
+      selectedAcademicCalendar='';
+      selectedUniversityTerm=undefined;
+      showPastUniversityEvents=false;
+    } else if (previousTerm) {
+      const index=data.terms.filter(term=>term.calendar_id===selectedAcademicCalendar).findIndex(term=>term.id===previousTerm.id);
+      selectedUniversityTerm=index>=0?index:undefined;
+    }
+    if (!academicFilterOptions().some(([key])=>key===universityFilter)) universityFilter='all';
     if (tab==='university' || tab==='admin') render(true);
   } catch { /* Keep the built-in calendar available offline. */ }
 }
@@ -676,10 +687,15 @@ function universityPage() {
   }
   return `<div class="inner appointments-page academic-calendar">
     ${heading(esc(calendar?.name||'تقويم جامعة نجران'),esc(calendar?calendar.subtitle:'العام الجامعي 1448–1449 هـ'))}
-    ${academicData.calendars.length?`<label class="field">التقويم<select id="academic-calendar-choice">
-      <option value="">تقويم جامعة نجران</option>
-      ${academicData.calendars.map(item=>`<option value="${esc(item.id)}" ${item.id===selectedAcademicCalendar?'selected':''}>${esc(item.name)}</option>`).join('')}
-    </select></label>`:''}
+    ${academicData.calendars.length?`<section class="panel stack">
+      <h2>التقاويم</h2>
+      <nav class="academic-terms" aria-label="التقاويم المتاحة">
+        ${[{id:'',name:'تقويم جامعة نجران'},...academicData.calendars].map(item=>`
+          <button type="button" data-action="selectAcademicCalendar" data-value="${esc(item.id)}" aria-pressed="${item.id===selectedAcademicCalendar}">
+            ${icon('calendar-days')} ${esc(item.name)}
+          </button>`).join('')}
+      </nav>
+    </section>`:''}
     <nav class="academic-terms" aria-label="الفصول الدراسية">
       ${terms.map(([label],index)=>`<button type="button" data-action="universityTerm" data-value="${index}" aria-pressed="${index===selected}">${esc(label)}</button>`).join('')}
     </nav>
@@ -1030,6 +1046,27 @@ async function loadGroupLinks() {
     }
   } catch { /* The next connection or update retries the directory fetch. */ }
 }
+function academicEntryList() {
+  const {calendars,terms,events,labels}=academicData;
+  if (!calendars.length && !labels.length) return '';
+  const remove=(kind,id,name)=>`<button type="button" class="chapter-subject-delete"
+    data-action="confirmAcademicDelete" data-kind="${kind}" data-value="${esc(id)}" aria-label="حذف ${esc(name)}">${icon('trash-2')}</button>`;
+  return `<details class="panel">
+    <summary>العناصر المضافة</summary>
+    <div class="stack">
+      ${calendars.map(calendar=>`<section class="panel stack">
+        <div class="chapter-subject-header"><strong>${esc(calendar.name)}</strong>${remove('calendar',calendar.id,calendar.name)}</div>
+        ${terms.filter(term=>term.calendar_id===calendar.id).map(term=>`<section class="stack">
+          <div class="chapter-subject-header"><strong>${esc(term.name)}</strong>${remove('term',term.id,term.name)}</div>
+          ${events.filter(event=>event.term_id===term.id).map(event=>`<div class="chapter-subject-header">
+            <span>${esc(event.title)} · <bdi>${esc(event.start_date)}</bdi></span>${remove('event',event.id,event.title)}
+          </div>`).join('')}
+        </section>`).join('')}
+      </section>`).join('')}
+      ${labels.map(label=>`<div class="chapter-subject-header"><span>${label.kind==='tag'?'وسم':'تصنيف'} · ${esc(label.name)}</span>${remove(label.kind,label.id,label.name)}</div>`).join('')}
+    </div>
+  </details>`;
+}
 function adminAcademicForms() {
   const {calendars,terms,labels}=academicData;
   const options=items=>items.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('');
@@ -1041,6 +1078,7 @@ function adminAcademicForms() {
     </form></details>`;
   return `<section class="panel stack" aria-labelledby="admin-academic-title">
     <h2 id="admin-academic-title">إدارة التقويم</h2>
+    ${academicEntryList()}
     ${form('calendar','أضف تقويمًا','<label class="field">العام أو الوصف (اختياري)<input name="subtitle" maxlength="100"></label>')}
     ${calendars.length?form('term','أضف فصلًا',`<label class="field">التقويم<select name="calendar" required>${options(calendars)}</select></label>`):''}
     ${form('category','أضف تصنيفًا','')}
@@ -1678,6 +1716,38 @@ document.addEventListener('click',event=>{
   }
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
+  else if(action==='selectAcademicCalendar'){
+    if (value && !academicData.calendars.some(item=>item.id===value)) return;
+    selectedAcademicCalendar=value;
+    selectedUniversityTerm=undefined;
+    universityFilter='all';
+    showPastUniversityEvents=false;
+    render(true);
+  }
+  else if(action==='confirmAcademicDelete'){
+    if (dialog.open) return;
+    const kind=b.dataset.kind;
+    const copy={
+      calendar:'سيُحذف التقويم وكل الفصول والمواعيد التابعة له.',
+      term:'سيُحذف الفصل وكل المواعيد التابعة له.',
+      event:'سيُحذف الموعد من التقويم.',
+      tag:'سيُحذف الوسم من المواعيد المرتبطة به.',
+      category:'سيُزال التصنيف من المواعيد المرتبطة به.'
+    }[kind];
+    if (!copy) return;
+    modal('تأكيد الحذف',copy,button('close','إلغاء','secondary')+`
+      <button type="button" class="danger" data-action="deleteAcademicEntry" data-kind="${kind}" data-value="${esc(value)}">${icon('trash-2')} حذف</button>`);
+  }
+  else if(action==='deleteAcademicEntry'){
+    if (!socket?.connected) return toast('الاتصال غير متاح.');
+    b.disabled=true;
+    socket.timeout(8000).emitWithAck('adminDeleteAcademicEntry',{kind:b.dataset.kind,entry:value}).then(result=>{
+      if (result.error) throw new Error(result.error);
+      if (b.isConnected) dialog.close();
+      toast('تم الحذف.');
+      return loadAcademicCalendars();
+    }).catch(error=>toast(error.message||'تعذّر الحذف.')).finally(()=>{b.disabled=false;});
+  }
   else if(action==='openAcademicFilter'){
     if (dialog.open) return;
     dialog.innerHTML=`<section class="quick-sheet stack" aria-labelledby="academic-filter-title">
@@ -2007,15 +2077,6 @@ page.addEventListener('click',event=>{
   }
 },true);
 page.addEventListener('change',event=>{
-  if (event.target.id==='academic-calendar-choice') {
-    selectedAcademicCalendar=event.target.value;
-    selectedUniversityTerm=undefined;
-    universityFilter='all';
-    showPastUniversityEvents=false;
-    render(true);
-    page.querySelector('#academic-calendar-choice')?.focus({preventScroll:true});
-    return;
-  }
   const control=event.target;
   if (chapterStudy && control.matches('[data-chapter-check]')) {
     const chapter=Number(control.dataset.chapterCheck);
