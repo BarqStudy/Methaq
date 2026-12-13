@@ -1035,8 +1035,8 @@ function adminPage() {
   return `<div class="inner admin-page">${heading('لوحة الإدارة','إدارة الحسابات وروابط الجامعة')}
     <div class="stack">${adminAddGroupForm()}${adminGroupLinkForm()}<section class="panel stack"><h2>الطلاب</h2>
       <form id="admin-unban-form" class="join-code">
-        <label class="field">رفع الحظر<input name="account" dir="ltr" maxlength="33" placeholder="@username / ID" required></label>
-        <button type="submit" class="secondary">${icon('unlock')} رفع الحظر</button>
+        <label class="field">رفع الحظر أو استعادة الحساب<input name="account" dir="ltr" maxlength="33" placeholder="@username / ID" required></label>
+        <button type="submit" class="secondary">${icon('unlock')} استعادة الوصول</button>
       </form>
       <form id="admin-search-form" class="join-code"><label class="field">ابحث عن طالب<input name="search" value="${esc(adminSearch)}" placeholder="الاسم أو @username أو معرّف تليجرام"></label>
       <button class="secondary">${icon('search')} بحث</button></form>
@@ -1072,7 +1072,7 @@ async function adminRequest(event,payload={}) {
     const result = await socket.timeout(5000).emitWithAck(event,payload);
     if (result.error) throw new Error(result.error);
     if (event!=='adminList') {
-      toast(event==='adminUnban'?'تم رفع الحظر.':result.code?'تم إنشاء الكود.':'تم تحديث الحساب.');
+      toast(event==='adminUnban'?(result.restored?'تم استعادة الحساب.':'تم رفع الحظر.'):result.code?'تم إنشاء الكود.':'تم تحديث الحساب.');
     }
     const data = event==='adminList' ? result : await socket.timeout(5000).emitWithAck('adminList',{search:adminSearch});
     if (data.error) throw new Error(data.error);

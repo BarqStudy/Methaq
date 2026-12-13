@@ -497,9 +497,9 @@ io.on('connection', async(socket) => {
       if (!matches.length) fail('ما لقينا حساب بهذا الاسم. جرّب معرّف تليجرام.');
       student=matches[0].id;
     }
-    const result=await run('DELETE FROM banned_students WHERE id=? AND removed=0',student);
-    if (!result.changes) fail('ما فيه حظر قابل للرفع لهذا الحساب.');
-    return {ok:true};
+    const restriction=await query('DELETE FROM banned_students WHERE id=? RETURNING removed',student);
+    if (!restriction) fail('الحساب غير محظور أو مُزال.');
+    return {ok:true,restored:Boolean(restriction.removed)};
   });
   adminAction('adminBan', async({student,banned,removed=false}) => {
     if (typeof student!=='string' || !telegramIdPattern.test(student) ||
