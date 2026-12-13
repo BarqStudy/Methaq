@@ -70,10 +70,6 @@ dialog::backdrop{backdrop-filter:blur(7px)}
   display:flex;align-items:center;flex:1;min-width:0;min-height:0;
   gap:11px;margin:0;padding:0;
 }
-.profile-bar .student-profile .student-name{
-  font-size:14px;
-  display:block!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-}
 .profile-bar .avatar{width:42px;height:42px}
 .profile-bar :is(#settings-top,#appearance-toggle){width:44px;height:44px}
 
@@ -543,7 +539,6 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
 :root[data-mode="dark"] .student-dashboard .dashboard-hero .dashboard-intro p { color:#d2d3d7; }
 
 .account-profile-copy { flex:1; min-inline-size:0; display:grid; align-content:center; }
-.account-profile-copy:has(.account-highlight:not([hidden])) .student-name { line-height:1.15; }
 .account-highlight {
   display:flex; align-items:center; gap:5px; min-inline-size:0; max-inline-size:100%; padding:0; border:0;
   background:none; color:var(--muted); text-align:start; font-size:12px; line-height:1.4;
@@ -556,4 +551,9 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
   background:var(--accent-soft); color:var(--accent); font-size:10px; font-weight:700; line-height:1;
 }
 .account-highlight:focus-visible { outline-offset:-1px; border-radius:4px; }
-:root[data-mode] .profile-bar #account:has(.account-highlight:not([hidden])) { height:52px; }
+
+.student-dashboard .dashboard-intro { min-inline-size:0; }
+.dashboard-greeting {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  overflow:hidden; overflow-wrap:anywhere; margin-block-end:8px; font-size:16px; line-height:1.45;
+}

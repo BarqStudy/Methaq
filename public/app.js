@@ -207,7 +207,6 @@ function account() {
   const accountElement = document.querySelector('#account');
   const equipped = profile?.equipped;
   const content = `${avatar({...user,equipped})}<div class="account-profile-copy">
-    <strong class="student-name">${esc(user?.name || 'ضيف ميثاق')}</strong>
     <button type="button" class="account-highlight" hidden><span class="account-highlight-badge" aria-hidden="true">!</span><span class="account-highlight-window"><span class="account-highlight-label"></span></span></button>
   </div>`;
   if (accountElement.dataset.content !== content) {
@@ -262,7 +261,11 @@ function dashboard() {
   return `<div class="inner focus-home student-dashboard">
     <section class="dashboard-hero" ${decorationStyle()} aria-label="خدمات طلاب جامعة نجران">
       ${decorationIcon()}
-      <div class="dashboard-intro"><h1>مساحتك الدراسية</h1><p>جامعة نجران</p></div>
+      <div class="dashboard-intro">
+        <div class="dashboard-greeting">أهلًا، <bdi>${esc(user?.name || 'ضيف ميثاق')}</bdi> 👋</div>
+        <h1>مساحتك الدراسية</h1>
+        <p>جامعة نجران</p>
+      </div>
     </section>
     <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
         ${service('chapters','book-open','المذاكرة')}
