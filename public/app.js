@@ -1789,6 +1789,7 @@ async function shareInvite(button) {
   }
 }
 document.addEventListener('click',event=>{
+  if (soloControl && !event.target.closest('.solo-dial-trigger,#solo-dial-controls')) revealSoloControl('');
   const notesMenu=page.querySelector('.notes-options[open]');
   if (notesMenu && !notesMenu.contains(event.target)) notesMenu.open=false;
   if (blocked) return;
@@ -2275,16 +2276,23 @@ function finishSoloSwipe(event) {
   const {dial,x,y}=soloSwipe;
   soloSwipe=null;
   dial.style.removeProperty('--solo-swipe');
+  if (event.type!=='pointerup') return;
   const dx=event.clientX-x;
-  if (event.type!=='pointerup'||Math.abs(dx)<38||Math.abs(dx)<=Math.abs(event.clientY-y)) return;
-  revealSoloControl(dx>0?'cancel':'pause');
+  const dy=event.clientY-y;
+  if (Math.abs(dx)<8 && Math.abs(dy)<8) {
+    revealSoloControl('');
+    return;
+  }
+  if (Math.abs(dx)<38 || Math.abs(dx)<=Math.abs(dy)) return;
+  const action=dx>0?'cancel':'pause';
+  revealSoloControl(soloControl && soloControl!==action?'':action);
 }
 page.addEventListener('keydown',event=>{
   if (!event.target.matches('.solo-dial-trigger')) return;
   const action={ArrowRight:'cancel',ArrowLeft:'pause',Escape:''}[event.key];
   if (action===undefined) return;
   event.preventDefault();
-  revealSoloControl(action);
+  revealSoloControl(soloControl && soloControl!==action?'':action);
 });
 page.addEventListener('pointerup',finishSoloSwipe);
 page.addEventListener('pointercancel',finishSoloSwipe);
