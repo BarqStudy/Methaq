@@ -174,14 +174,24 @@ function updateAccountHighlight(advance=false) {
     const when=day===appointmentDayKey(now)?' · اليوم':day===appointmentDayKey(now+86400000)?' · بكرة':'';
     highlights.push({target:'appointments',text:`أقرب موعد: ${nextAppointment.title}${when}`});
   }
+  if (!nextAppointment) {
+    const overdue=(appointmentsData||[]).filter(item=>!item.completed && Number(item.due_at)<now).length;
+    if (overdue) highlights.push({target:'appointments',text:`مواعيد تحتاج متابعة: ${num(overdue)}`});
+  }
   if (chaptersLeft) highlights.push({target:'chapters',text:`الشابترات المتبقية: ${num(chaptersLeft)}`});
   if (notesLeft) highlights.push({target:'notes',text:`ملاحظات غير منجزة: ${num(notesLeft)}`});
-  control.hidden=!highlights.length || blocked || room?.phase==='active';
+  if (!highlights.length) highlights.push(
+    {target:'appointments',text:'أنجزت كل مواعيدك'},
+    {target:'chapters',text:'أضف الآن شابترات لمذاكرتك'},
+    {target:'appointments',text:'أضف موعدك عشان ما يفوتك'},
+    {target:'notes',text:'دوّن مهامك وتابع إنجازها'}
+  );
+  control.hidden=Boolean(blocked || room?.phase==='active');
   if (control.hidden) return;
-  const current=highlights.findIndex(item=>item.target===control.dataset.tab);
+  const label=control.querySelector('.account-highlight-label');
+  const current=highlights.findIndex(item=>item.target===control.dataset.tab && item.text===label.textContent);
   const index=advance?(current+1)%highlights.length:Math.max(0,current);
   const {target,text}=highlights[index];
-  const label=control.firstElementChild;
   if (label.textContent===text && control.dataset.tab===target) return;
   control.dataset.tab=target;
   control.title=text;
@@ -196,7 +206,7 @@ function account() {
   const equipped = profile?.equipped;
   const content = `${avatar({...user,equipped})}<div class="account-profile-copy">
     <strong class="student-name">${esc(user?.name || 'ضيف ميثاق')}</strong>
-    <button type="button" class="account-highlight" hidden><span></span></button>
+    <button type="button" class="account-highlight" hidden><span class="account-highlight-badge" aria-hidden="true">!</span><span class="account-highlight-label"></span></button>
   </div>`;
   if (accountElement.dataset.content !== content) {
     accountElement.innerHTML = content;
@@ -2096,7 +2106,7 @@ if(telegramUser){
   } catch { /* Fetch from the server if the snapshot is unavailable. */ }
 }
 render();
-setInterval(()=>updateAccountHighlight(true),3000);
+setInterval(()=>updateAccountHighlight(true),5000);
 socket = window.io({auth:{initData:tg?.initData,guest:guestId,name}});
 function showBan(message) {
   blocked=message;

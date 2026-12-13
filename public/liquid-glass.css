@@ -572,10 +572,14 @@ body{width:100%;min-height:100dvh;margin-inline:auto}
 .account-profile-copy { flex:1; min-inline-size:0; display:grid; align-content:center; }
 .account-profile-copy:has(.account-highlight:not([hidden])) .student-name { line-height:1.15; }
 .account-highlight {
-  display:block; min-inline-size:0; max-inline-size:100%; padding:0; border:0;
+  display:flex; align-items:center; gap:5px; min-inline-size:0; max-inline-size:100%; padding:0; border:0;
   background:none; color:var(--muted); text-align:start; font-size:12px; line-height:1.4;
 }
 .account-highlight[hidden] { display:none; }
-.account-highlight span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.account-highlight-label { display:block; min-inline-size:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.account-highlight-badge {
+  display:grid; place-items:center; flex:none; inline-size:13px; block-size:13px; border-radius:50%;
+  background:var(--accent-soft); color:var(--accent); font-size:10px; font-weight:700; line-height:1;
+}
 .account-highlight:focus-visible { outline-offset:-1px; border-radius:4px; }
 :root[data-mode] .profile-bar #account:has(.account-highlight:not([hidden])) { height:52px; }
