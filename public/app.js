@@ -235,10 +235,10 @@ function decorationIcon() {
 const dialHandlePosition=progress=>{const angle=progress*3.6*Math.PI/180;return `left:${50+48*Math.sin(angle)}%;top:${50-48*Math.cos(angle)}%`;};
 function dial(text,label,progress=0,interactive=false,solo=false) {
   return `<div class="orbit"><div class="dial ${interactive?'interactive-dial':''}" style="--progress:${progress}" ${interactive?'role="slider" aria-label="مدة الجلسة" aria-valuemin="5" aria-valuemax="180" aria-valuenow="'+chosen+'" tabindex="0"':''}>${interactive?`<span class="dial-handle" style="${dialHandlePosition(progress)}" aria-hidden="true"></span>`:''}<div class="dial-content">${icon(interactive||solo?'timer':'lock-keyhole')}<strong class="digits" id="${solo?'solo-clock':'digits'}" dir="ltr">${text}</strong>${label?`<small id="${solo?'solo-status':'dial-label'}">${label}</small>`:''}</div>
-    ${solo?`<button type="button" class="solo-dial-trigger" data-action="toggleSoloControls" aria-label="خيارات مؤقت التركيز" aria-expanded="${Boolean(soloControl)}" aria-controls="solo-dial-controls" aria-describedby="solo-timer-hint"></button>
+    ${solo?`<div class="solo-dial-trigger" role="group" tabindex="0" aria-label="خيارات مؤقت التركيز" aria-keyshortcuts="ArrowRight ArrowLeft Escape" aria-controls="solo-dial-controls" aria-describedby="solo-timer-hint"></div>
       <div id="solo-dial-controls" class="solo-dial-controls" data-reveal="${soloControl}" ${soloControl?'':'hidden'}>
         ${button('pauseSolo',soloSession.pausedMs===undefined?'إيقاف مؤقت':'استئناف','solo-dial-action '+(soloSession.pausedMs===undefined?'solo-action-pause':'solo-action-resume'),soloSession.pausedMs===undefined?'circle-pause':'circle-play')}
-        ${button('endSolo','إلغاء','solo-dial-action solo-action-cancel','circle-stop')}
+        ${button('endSolo','إيقاف','solo-dial-action solo-action-cancel','circle-stop')}
       </div>`:''}</div>
   ${interactive||solo?'':`<span class="satellite one">${icon('user-round')}</span><span class="satellite two">${icon('user-round')}</span>`}</div>`;
 }
@@ -269,14 +269,12 @@ function dashboard() {
 let soloSession;
 let soloControl='';
 let soloSwipe;
-let suppressSoloTap=false;
 function revealSoloControl(action) {
   if (action==='pause' && soloRemainingMs()===0) return;
   const trigger=page.querySelector('.solo-dial-trigger');
   const controls=page.querySelector('#solo-dial-controls');
   if (!trigger || !controls) return;
   soloControl=action;
-  trigger.setAttribute('aria-expanded',String(Boolean(action)));
   controls.dataset.reveal=action;
   controls.hidden=!action;
 }
@@ -287,7 +285,6 @@ function clearSoloSession() {
   soloSession=null;
   soloControl='';
   soloSwipe=null;
-  suppressSoloTap=false;
   saveSoloSession();
 }
 function saveSoloSession() {
@@ -433,7 +430,7 @@ function showSoloSwipeGuide() {
   guide.className='solo-swipe-guide';
   guide.innerHTML=`<strong>أثناء العدّ، اسحب الساعة</strong>
     <div class="solo-swipe-directions">
-      <span class="solo-guide-right">${icon('arrow-right')} يمين للإلغاء</span>
+      <span class="solo-guide-right">${icon('arrow-right')} يمين للإيقاف</span>
       <span class="solo-guide-left">${icon('arrow-left')} يسار للإيقاف المؤقت</span>
     </div>`;
   hint.before(guide);
@@ -464,7 +461,7 @@ function home() {
       ${soloSession?dial(formatClock(Math.ceil(soloRemainingMs()/1000)),soloSession.pausedMs===undefined?'الوقت المتبقي':'متوقف مؤقتًا',100*soloRemainingMs()/soloSession.durationMs,false,true):
         dial(chosen+':00','',durationDialProgress(chosen),true)}
       <p class="solo-timer-hint" id="solo-timer-hint">${icon('info')}<span>${soloSession
-        ? 'اسحب الساعة يمين للإلغاء أو يسار للإيقاف المؤقت. اضغط على الزر لتنفيذ الخيار.'
+        ? 'اسحب الساعة يمين للإيقاف أو يسار للإيقاف المؤقت. اضغط على الزر لتنفيذ الخيار.'
         : 'اختر المدة واضغط «ابدأ التركيز». العدّ يبدأ داخل الساعة.'}</span></p>
     </section>
     <section class="duration-picker" aria-label="اختيار سريع للمدة"><div class="duration-picker-head"><span>${icon('clock-3')} اختيار سريع</span><small>بالدقائق</small></div><div class="durations" role="group" aria-label="مدة الجلسة">${durations.map(m=>`<button type="button" class="duration ${m===chosen?'on':''}" data-action="duration" data-value="${m}" ${soloSession?'disabled':''} aria-pressed="${m===chosen}"><strong>${num(m)}</strong><span>دقيقة</span></button>`).join('')}</div></section>
@@ -1972,10 +1969,6 @@ document.addEventListener('click',event=>{
     saveSoloSession();
     render(true);
   }
-  else if(action==='toggleSoloControls' && soloSession){
-    if (event.detail && suppressSoloTap) return;
-    revealSoloControl(soloControl?'':'both');
-  }
   else if(action==='pauseSolo' && soloSession && soloRemainingMs()>0){
     if (soloSession.pausedMs===undefined) soloSession.pausedMs=soloRemainingMs();
     else {
@@ -2261,7 +2254,6 @@ page.addEventListener('pointerdown',event=>{
 page.addEventListener('pointerdown',event=>{
   const trigger=event.target.closest('.solo-dial-trigger');
   if (!trigger || !event.isPrimary || event.button!==0) return;
-  suppressSoloTap=false;
   soloSwipe={id:event.pointerId,x:event.clientX,y:event.clientY,dial:trigger.closest('.dial')};
   trigger.setPointerCapture(event.pointerId);
 });
@@ -2269,7 +2261,6 @@ page.addEventListener('pointermove',event=>{
   if (soloSwipe?.id!==event.pointerId) return;
   const dx=event.clientX-soloSwipe.x;
   if (Math.abs(dx)<=Math.abs(event.clientY-soloSwipe.y) || Math.abs(dx)<8) return;
-  suppressSoloTap=true;
   soloSwipe.dial.style.setProperty('--solo-swipe',Math.max(-24,Math.min(24,dx*.3))+'px');
 });
 function finishSoloSwipe(event) {
@@ -2279,9 +2270,15 @@ function finishSoloSwipe(event) {
   dial.style.removeProperty('--solo-swipe');
   const dx=event.clientX-x;
   if (event.type!=='pointerup'||Math.abs(dx)<38||Math.abs(dx)<=Math.abs(event.clientY-y)) return;
-  suppressSoloTap=true;
   revealSoloControl(dx>0?'cancel':'pause');
 }
+page.addEventListener('keydown',event=>{
+  if (!event.target.matches('.solo-dial-trigger')) return;
+  const action={ArrowRight:'cancel',ArrowLeft:'pause',Escape:''}[event.key];
+  if (action===undefined) return;
+  event.preventDefault();
+  revealSoloControl(action);
+});
 page.addEventListener('pointerup',finishSoloSwipe);
 page.addEventListener('pointercancel',finishSoloSwipe);
 let swipedSubjectRow;
