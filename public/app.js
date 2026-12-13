@@ -348,6 +348,10 @@ function parseChapterList(value) {
   }
   return [...chapters].sort((a,b)=>a-b);
 }
+let subjectSwipe;
+function swipeDeleteHint(text='اسحب العنصر لليمين لإظهار زر الحذف.') {
+  return `<p class="swipe-delete-hint">${icon('move-right')}<span>${text}</span></p>`;
+}
 function swipeDelete(content,action,value,label) {
   return `<div class="chapter-subject-swipe">
     <button type="button" class="chapter-subject-delete" data-action="${action}" data-value="${esc(value)}" aria-label="${esc(label)}">${icon('trash-2')}</button>
@@ -357,6 +361,7 @@ function swipeDelete(content,action,value,label) {
 function chaptersPage() {
   if (chapterStudy) return `<div class="inner focus-home">
     ${swipeDelete(`<div class="swipe-front" tabindex="0">${heading(esc(chapterStudy.name))}</div>`,'confirmDeleteChapterSubject',chapterStudy.id,'حذف المقرر')}
+    ${swipeDeleteHint('اسحب عنوان المقرر لليمين لإظهار زر الحذف.')}
     ${chapterStudyCard()}
   </div>`;
   return `<div class="inner stack focus-home">${heading('مذاكرة الشابترات','أضف موادك وحدّد شابترات المذاكرة، وتابع تقدّمك في كل مادة.')}
@@ -368,6 +373,7 @@ function chaptersPage() {
       <p class="bodycopy" role="alert" id="chapter-form-error"></p>
       <button type="submit" class="primary wide">${icon('play')} ابدأ</button>
     </form>`:button('addChapterSubject','أضف مادة','primary wide','plus')}
+    ${chapterSubjects.length?swipeDeleteHint():''}
     <div class="directory-entries">${chapterSubjects.map(subject=>{
       return `<div class="chapter-subject-swipe">
         <button type="button" class="chapter-subject-delete" data-action="confirmDeleteChapterSubject" data-value="${esc(subject.id)}" aria-label="حذف مقرر ${esc(subject.name)}">${icon('trash-2')}</button>
@@ -835,7 +841,38 @@ function plannerHeader() {
       <button type="button" data-tab="notes" aria-current="${tab==='notes'?'page':'false'}">${icon('notebook-tabs')} ملاحظاتي</button>
     </nav>`;
 }
-function appointmentsPage(){const marker=selectedCompletionStyle();const entries=appointmentsData||[],upcoming=entries.filter(item=>!item.completed),completed=entries.filter(item=>item.completed);const rows=list=>list.map((item,index)=>swipeDelete(`<article tabindex="0" data-tone="${index%4}" class="swipe-front panel appointment-card ${item.completed?'is-completed':''}"><button type="button" class="appointment-check" aria-pressed="${Boolean(item.completed)}" data-action="toggleAppointment" data-value="${item.id}" aria-label="${item.completed?'إعادة الموعد':'إنجاز الموعد'}">${completionMark(marker,item.completed)}</button><div><strong>${esc(item.title)}</strong><time>${icon('calendar-clock')} ${appointmentDate(item.due_at)}</time>${item.details?`<p>${esc(item.details)}</p>`:''}</div><div class="event-countdown">${item.completed?'':countdown(Number(item.due_at))}</div></article>`,'confirmDeleteAppointment',item.id,'حذف الموعد')).join('');return `<div class="inner appointments-page">${plannerHeader()}${liquidCalendar(entries)}<button type="button" class="primary wide add-appointment" data-action="newAppointment">${icon('calendar-plus')} أضف موعد</button>${appointmentsData===null?(appointmentsLoadFailed?`<section class="panel stack"><p>تعذّر تحميل المواعيد.</p>${button('retryAppointments','إعادة المحاولة','secondary','rotate-ccw')}</section>`:'<section class="panel" role="status">جارٍ تحميل مواعيدك…</section>'):`<section class="appointments-group"><div class="appointments-title"><h2>القادمة</h2><span>${num(upcoming.length)}</span></div><div class="appointments-list">${rows(upcoming)||'<div class="panel appointments-empty">'+icon('calendar-check')+'<p>لا توجد مواعيد قادمة.</p></div>'}</div></section>${completed.length?`<details class="completed-appointments"><summary>المواعيد المنجزة (${num(completed.length)})</summary><div class="appointments-list">${rows(completed)}</div></details>`:''}`}</div>`;}
+function appointmentsPage() {
+  const marker=selectedCompletionStyle();
+  const entries=appointmentsData||[];
+  const now=Date.now();
+  const isUpcoming=item=>!item.completed && Number(item.due_at)>now;
+  const upcoming=entries.filter(isUpcoming).sort((a,b)=>a.due_at-b.due_at);
+  const ended=entries.filter(item=>!isUpcoming(item)).sort((a,b)=>b.due_at-a.due_at);
+  const rows=(list,past=false)=>list.map((item,index)=>{
+    const status=item.completed?'منجز':past?'انتهى الموعد':'';
+    return swipeDelete(`<article tabindex="0" data-tone="${index%4}" class="swipe-front panel appointment-card ${item.completed?'is-completed':''}">
+      <button type="button" class="appointment-check" aria-pressed="${Boolean(item.completed)}" data-action="toggleAppointment" data-value="${esc(item.id)}" aria-label="${item.completed?'إلغاء إنجاز الموعد':'إنجاز الموعد'}">${completionMark(marker,item.completed)}</button>
+      <div><strong>${esc(item.title)}</strong><time>${icon('calendar-clock')} ${appointmentDate(item.due_at)}</time>${item.details?`<p>${esc(item.details)}</p>`:''}</div>
+      <div class="event-countdown">${status?`<span class="countdown-chip">${status}</span>`:countdown(Number(item.due_at))}</div>
+    </article>`,'confirmDeleteAppointment',item.id,'حذف الموعد');
+  }).join('');
+  return `<div class="inner appointments-page">${plannerHeader()}
+    ${entries.length?swipeDeleteHint('اسحب الموعد لليمين لإظهار زر الحذف.'):''}
+    ${liquidCalendar(entries)}
+    <button type="button" class="primary wide add-appointment" data-action="newAppointment">${icon('calendar-plus')} أضف موعد</button>
+    ${appointmentsData===null?(appointmentsLoadFailed?`<section class="panel stack"><p>تعذّر تحميل المواعيد.</p>${button('retryAppointments','إعادة المحاولة','secondary','rotate-ccw')}</section>`:'<section class="panel" role="status">جارٍ تحميل مواعيدك…</section>'):`
+      <section class="appointments-group" ${upcoming.length?`data-next-appointment="${Number(upcoming[0].due_at)}"`:''}>
+        <div class="appointments-title"><h2>القادمة</h2><span>${num(upcoming.length)}</span></div>
+        <div class="appointments-list">${rows(upcoming)||'<div class="panel appointments-empty"><p>لا توجد مواعيد قادمة.</p></div>'}</div>
+      </section>
+      ${ended.length?`<section class="completed-appointments appointments-history">
+        <div class="appointments-title"><h2>المواعيد المنتهية</h2><span>${num(ended.length)}</span></div>
+        <div class="appointments-list">${rows(ended,true)}</div>
+      </section>`:''}
+    `}
+  </div>`;
+}
+
 async function loadNotes(){if(notesBusy||!socket?.connected)return;notesBusy=true;try{const result=await socket.timeout(8000).emitWithAck('notesList',{});if(result.error)throw new Error(result.error);notesData={notes:result.notes||[],folders:result.folders||[]};}catch(error){toast(error.message||'تعذّر تحميل الملاحظات.');notesData={notes:[],folders:[]};}finally{notesBusy=false;if(tab==='notes')render(true);}}
 function notesPage(){
   const groups=new Map(),folderIds=new Map(),notes=notesData?.notes||[],folders=notesData?.folders||[];for(const folder of folders){if(!groups.has(folder.subject))groups.set(folder.subject,new Map());groups.get(folder.subject).set(folder.chapter,[]);folderIds.set(folder.subject+'\0'+folder.chapter,folder.id);}for(const note of notes){if(!groups.has(note.subject))groups.set(note.subject,new Map());const chapters=groups.get(note.subject);if(!chapters.has(note.chapter))chapters.set(note.chapter,[]);chapters.get(note.chapter).push(note);}
@@ -1032,6 +1069,7 @@ function adminAcademicForms() {
     <div class="chapter-subject-header"><h2 id="admin-academic-title">إدارة التقويم</h2>
       ${calendar?button('adminAcademicBack','رجوع','secondary','chevron-right',prev):''}
     </div>
+    ${swipeDeleteHint()}
     ${event?`
       <h3>${esc(event.title)}</h3>
       <p class="bodycopy"><bdi>${esc(event.start_date)}</bdi>${event.end_date?` – <bdi>${esc(event.end_date)}</bdi>`:''}</p>
@@ -1114,6 +1152,7 @@ function adminPage() {
       </form>
       <form id="admin-search-form" class="join-code"><label class="field">ابحث عن طالب<input name="search" value="${esc(adminSearch)}" placeholder="الاسم أو @username أو معرّف تليجرام"></label>
       <button class="secondary">${icon('search')} بحث</button></form>
+      ${students.some(student=>!student.role&&!student.removed)?swipeDeleteHint('اسحب اسم الحساب لليمين لإظهار زر الإزالة.'):''}
       ${students.map(student=>{
         const status = student.role==='owner'?'مالك':student.role==='admin'?'مشرف':student.removed?'مُزال':student.banned?'محظور':'نشط';
         const canManageRole = profile.adminRole==='owner' && student.role!=='owner' && !student.banned;
@@ -1391,6 +1430,12 @@ function updateClock() {
     }
   }
   const countdownNow = Date.now();
+  const nextAppointment=page.querySelector('[data-next-appointment]');
+  if (nextAppointment && Number(nextAppointment.dataset.nextAppointment)<=countdownNow &&
+      !dialog.open && !subjectSwipe && !page.querySelector('.chapter-subject-swipe.is-revealed')) {
+    render(true);
+    return;
+  }
   document.querySelectorAll('[data-countdown]').forEach(element=>{
     const label = countdownText(Number(element.dataset.countdown),countdownNow);
     if (element.textContent!==label) element.textContent=label;
@@ -1562,6 +1607,7 @@ function textNotesPage() {
         ['shareTextNotes','مشاركة','share-2']
       ].map(([action,label,symbol])=>`<button type="button" class="plain" data-action="${action}" ${entries.length?'':'disabled'}>
         ${icon(symbol)}<span>${label}</span></button>`).join('')}</div></details></header>
+    ${entries.length?swipeDeleteHint('اسحب عنوان «ملاحظاتي» لليمين لحذف كل الملاحظات.') : ''}
     ${cards||(!textNotesError?`<p class="bodycopy">${textNotes?'ما عندك ملاحظات بعد.':'جارٍ تحميل الملاحظات…'}</p>`:'')}</section></div>`;
 }
 dialog.addEventListener('submit',async event=>{
@@ -2125,7 +2171,6 @@ page.addEventListener('pointerdown',event=>{
   };
   window.addEventListener('pointermove',move);window.addEventListener('pointerup',end,{once:true});
 });
-let subjectSwipe;
 let swipedSubjectRow;
 page.addEventListener('pointerdown',event=>{
   swipedSubjectRow=null;

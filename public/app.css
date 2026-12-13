@@ -1636,3 +1636,10 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .notes-collection-head > .chapter-subject-swipe { flex:1; min-inline-size:0; }
 .notes-collection-head .swipe-front { padding:10px 0; }
 .chapter-subject-swipe .agenda-chip { min-height:44px; }
+
+.swipe-delete-hint {
+  display:flex; align-items:center; gap:7px; margin-block:8px;
+  color:var(--muted); font-size:12px; line-height:1.5;
+}
+.swipe-delete-hint i { width:15px; height:15px; }
+.appointments-history { border-block-start:1px solid var(--line); padding-block-start:16px; }
