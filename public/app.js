@@ -282,6 +282,13 @@ function revealSoloControl(action) {
 function soloRemainingMs() {
   return Math.max(0,soloSession.pausedMs??soloSession.endsAt-Date.now());
 }
+function clearSoloSession() {
+  soloSession=null;
+  soloControl='';
+  soloSwipe=null;
+  suppressSoloTap=false;
+  saveSoloSession();
+}
 function saveSoloSession() {
   const key = 'methaq.solo.' + (tg?.initDataUnsafe?.user?.id ?? guestId);
   try {
@@ -1434,19 +1441,19 @@ function formatClock(seconds) {
   return [Math.floor(seconds/60),seconds%60].map(value=>String(value).padStart(2,'0')).join(':');
 }
 function updateClock() {
-  const soloClock = document.querySelector('#solo-clock');
-  if (soloClock && soloSession) {
+  if (soloSession) {
     const remaining=soloRemainingMs();
-    const time=formatClock(Math.ceil(remaining/1000));
-    if (soloClock.textContent!==time) soloClock.textContent=time;
-    const clockDial=soloClock.closest('.dial');
-    clockDial.style.setProperty('--progress',Math.min(100,100*remaining/soloSession.durationMs));
-    const status=document.querySelector('#solo-status');
-    if (!remaining && status.textContent!=='انتهى وقت التركيز') {
-      status.textContent='انتهى وقت التركيز';
-      clockDial.querySelector('[data-action="pauseSolo"]').hidden=true;
-      clockDial.querySelector('[data-action="endSolo"]').textContent='رجوع';
-      if (soloControl==='pause') revealSoloControl('cancel');
+    const soloClock=document.querySelector('#solo-clock');
+    if (!remaining) {
+      clearSoloSession();
+      if (soloClock) {
+        render(true);
+        return;
+      }
+    } else if (soloClock) {
+      const time=formatClock(Math.ceil(remaining/1000));
+      if (soloClock.textContent!==time) soloClock.textContent=time;
+      soloClock.closest('.dial').style.setProperty('--progress',Math.min(100,100*remaining/soloSession.durationMs));
     }
   }
   const countdownNow = Date.now();
@@ -1933,9 +1940,7 @@ document.addEventListener('click',event=>{
     render(true);
   }
   else if(action==='endSolo'){
-    soloSession=null;
-    soloControl='';
-    saveSoloSession();
+    clearSoloSession();
     render(true);
   }
   else if(action==='copyPlatform'){
