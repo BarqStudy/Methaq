@@ -115,6 +115,38 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   const officialEvent={kind:'event',term:officialTerm.id,name:'اختبار إضافي',start:'2027-01-09',end:'',category:'exam',tags:[]};
   assert.equal((await command(host,'adminAddAcademicEntry',officialEvent)).ok,true);
   assert.ok((await allAcademic()).events.some(item=>item.title===officialEvent.name&&item.term_id===officialTerm.id));
+  const dateIn=days=>new Date(Date.now()+days*86400000).toISOString().slice(0,10);
+  const source={...officialEvent,name:'تسليم من التقويم',start:dateIn(10),end:dateIn(12)};
+  assert.equal((await command(host,'adminAddAcademicEntry',source)).ok,true);
+  const importSource=(await allAcademic()).events.find(item=>item.title===source.name);
+  const selection={event:importSource.id,date:source.end,time:'13:30',lead:1440};
+  assert.ok((await command(recipient,'appointmentImportAcademic',{...selection,date:dateIn(11)})).error);
+  assert.ok((await command(recipient,'appointmentImportAcademic',{...selection,lead:30})).error);
+  const copies=await Promise.all([
+    command(recipient,'appointmentImportAcademic',selection),
+    command(recipient,'appointmentImportAcademic',selection)
+  ]);
+  const imported=copies[0].appointment;
+  assert.equal(imported.id,copies[1].appointment.id);
+  assert.equal(Number(imported.due_at),Date.parse(source.end+'T13:30:00+03:00'));
+  assert.equal(Number(imported.reminder_at),Number(imported.due_at)-86400000);
+  assert.equal(imported.academic_event_id,importSource.id);
+  assert.equal((await command(recipient,'appointmentsList')).appointments.filter(item=>item.academic_event_id===importSource.id).length,1);
+  assert.ok((await command(host,'appointmentsList')).appointments.every(item=>item.academic_event_id!==importSource.id));
+  const importedNotifications=()=>api.mock.calls.filter(call=>call.arguments[0]==='sendMessage'&&call.arguments[1].text?.includes(source.name));
+  try {
+    clock.now=()=>Number(imported.reminder_at)-1;
+    await notifyDueAppointments();
+    assert.equal(importedNotifications().length,0);
+    clock.now=()=>Number(imported.reminder_at);
+    await notifyDueAppointments();
+    await notifyDueAppointments();
+    assert.equal(importedNotifications().length,1);
+    assert.match(importedNotifications()[0].arguments[1].text,/تذكير بموعد قادم/);
+    assert.equal((await command(recipient,'appointmentReminder',{appointment:imported.id,choice:'start'})).ok,true);
+  } finally { clock.now=savedClock; }
+  assert.equal((await command(recipient,'appointmentDelete',{appointment:imported.id})).ok,true);
+  assert.equal((await command(recipient,'appointmentImportAcademic',selection)).ok,true);
   const edit={kind:'editCalendar',editCalendar:najran.id,name:'تقويم نجران المحدّث',subtitle:'1448 هـ'};
   assert.ok((await command(recipient,'adminAddAcademicEntry',edit)).error);
   assert.equal((await command(host,'adminAddAcademicEntry',edit)).ok,true);

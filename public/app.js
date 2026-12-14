@@ -5,6 +5,7 @@ import {UNIVERSITY_GROUPS_DATA,normalizeGroupLink} from './university-directory.
 let directorySearch='';
 let directoryCategory=null;
 let groupLinks={}, customUniversityGroups=[], groupLinksRequest=0;
+let pinnedStorageKey, pinnedItems=[];
 
 const telegramLaunch = /(?:^#|[&?])tgWebApp/.test(location.hash) || new URLSearchParams(location.search).has('tgWebAppStartParam')
   || sessionStorage.getItem('__telegram__initParams');
@@ -243,6 +244,76 @@ function dial(text,label,progress=0,interactive=false,solo=false) {
       </div>`:''}</div>
   ${interactive||solo?'':`<span class="satellite one">${icon('user-round')}</span><span class="satellite two">${icon('user-round')}</span>`}</div>`;
 }
+const pinnedItemTypes={chapter:'مقرر',note:'ملاحظة',group:'قروب'};
+function getPinnedItems() {
+  const key='methaq.pins.'+(user?.id??tg?.initDataUnsafe?.user?.id??'guest:'+guestId);
+  if (key!==pinnedStorageKey) {
+    pinnedStorageKey=key;
+    try {
+      const saved=JSON.parse(localStorage.getItem(key));
+      pinnedItems=Array.isArray(saved)?saved.filter(item=>item&&Object.hasOwn(pinnedItemTypes,item.kind)&&typeof item.id==='string'):[];
+    } catch { pinnedItems=[]; }
+  }
+  return pinnedItems;
+}
+function pinControl(kind,id) {
+  const pinned=getPinnedItems().some(item=>item.kind===kind&&item.id===id);
+  const label=`${pinned?'إلغاء التثبيت':'تثبيت'} · ${pinnedItemTypes[kind]}`;
+  return `<button type="button" class="pin-control" data-action="togglePin" data-kind="${kind}" data-value="${esc(id)}"
+    aria-pressed="${pinned}" aria-label="${label}" title="${label}">${icon(pinned?'pin-off':'pin')}</button>`;
+}
+function findUniversityGroup(id) {
+  return customUniversityGroups.find(group=>group.id===id) || Object.values(UNIVERSITY_GROUPS_DATA)
+    .flatMap(category=>category.sections.flatMap(section=>section.entries)).find(group=>group.id===id);
+}
+function pinnedItemDetails({kind,id}) {
+  if (kind==='chapter') {
+    const subject=chapterSubjects.find(item=>item.id===id);
+    return subject&&{title:subject.name,symbol:'book-open',action:'openChapterSubject'};
+  }
+  if (kind==='note') {
+    const note=textNotes?.find(item=>item.id===id);
+    return note&&{title:note.body.replace(/\s+/g,' ').slice(0,120),symbol:Object.hasOwn(noteIcons,note.icon)?note.icon:'notebook-pen',action:'openPinnedNote'};
+  }
+  const group=findUniversityGroup(id);
+  return group&&{title:group.title,symbol:'users',action:'openPinnedGroup',link:normalizeGroupLink(groupLinks[id])};
+}
+function dashboardPins() {
+  const rows=getPinnedItems().map(item=>{
+    const details=pinnedItemDetails(item);
+    if (!details) return '';
+    const {title,symbol,action,link}=details;
+    const content=`<span class="directory-icon">${icon(symbol)}</span><span class="directory-copy"><strong>${esc(title)}</strong>
+      <small>${pinnedItemTypes[item.kind]}</small></span>${icon(link?'external-link':'chevron-left')}`;
+    return `<li>${link?`<a class="directory-row" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${content}</a>`:
+      `<button type="button" class="directory-row" data-action="${action}" data-value="${esc(item.id)}">${content}</button>`}${pinControl(item.kind,item.id)}</li>`;
+  }).join('');
+  return rows?`<section class="panel dashboard-pins"><h2>المثبّتة</h2><ul>${rows}</ul></section>`:'';
+}
+function savePinnedItems(next) {
+  try {
+    localStorage.setItem(pinnedStorageKey,JSON.stringify(next));
+    pinnedItems=next;
+    return true;
+  } catch { toast('تعذّر حفظ العناصر المثبّتة على هذا الجهاز.'); return false; }
+}
+function removePin(kind,id) {
+  const items=getPinnedItems();
+  const remaining=items.filter(item=>item.kind!==kind||item.id!==id);
+  if (remaining.length!==items.length) savePinnedItems(remaining);
+}
+function togglePinnedItem(control) {
+  const {kind,value:id}=control.dataset;
+  if (!Object.hasOwn(pinnedItemTypes,kind)) return;
+  const items=getPinnedItems();
+  const pinned=items.some(item=>item.kind===kind&&item.id===id);
+  if (!pinned&&!pinnedItemDetails({kind,id})) return;
+  const next=pinned?items.filter(item=>item.kind!==kind||item.id!==id):[{kind,id},...items];
+  if (!savePinnedItems(next)) return;
+  render(true);
+  page.querySelector(`[data-action="togglePin"][data-kind="${kind}"][data-value="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+  toast(pinned?'تم إلغاء التثبيت.':'تم التثبيت في الرئيسية.');
+}
 function dashboard() {
   const service = (target, symbol, label) => `<button type="button" data-tab="${target}">
     <span class="dashboard-shortcut-icon">${icon(symbol)}</span><strong>${label}</strong>
@@ -258,6 +329,7 @@ function dashboard() {
           ? '<p>جرّب ميثاق من مهامي والمقرر التجريبي في المذاكرة.</p>' : ''}
       </div>
     </section>
+    ${dashboardPins()}
     <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
         ${service('chapters','book-open','المذاكرة')}
         ${service('university','calendar-days','تقويم الجامعة')}
@@ -432,7 +504,10 @@ function chaptersPage() {
   if (chapterStudy) return `<div class="inner focus-home">
     <div class="chapter-subject-header">
       ${swipeDelete(`<div class="swipe-front" tabindex="0">${heading(esc(chapterStudy.name))}</div>`,'confirmDeleteChapterSubject',chapterStudy.id,'حذف المقرر')}
-      <button type="button" class="secondary chapter-folder-edit" data-action="editChapterFolderColor" aria-haspopup="dialog">${icon('palette')} لون المجلد</button>
+      <div class="pin-actions">
+        ${pinControl('chapter',chapterStudy.id)}
+        <button type="button" class="secondary chapter-folder-edit" data-action="editChapterFolderColor" aria-haspopup="dialog">${icon('palette')} لون المجلد</button>
+      </div>
     </div>
     ${swipeDeleteHint('اسحب عنوان المقرر لليمين لإظهار زر الحذف.')}
     ${chapterStudyCard()}
@@ -728,7 +803,7 @@ function universityPage() {
   const calendar=academicData.calendars.find(item=>item.id===selectedAcademicCalendar);
   const terms=calendar?academicData.terms.filter(term=>term.calendar_id===calendar.id).map(term=>[
     term.name,academicData.events.filter(event=>event.term_id===term.id).map(event=>[
-      event.title,event.start_date,event.end_date,event.category,event.tags
+      event.title,event.start_date,event.end_date,event.category,event.tags,event.id
     ])
   ]):academicDataLoaded?[]:universityTerms;
   const upcomingTerm=terms.findIndex(([,events])=>events.some(([,start,end])=>(end||start)>=today));
@@ -742,6 +817,15 @@ function universityPage() {
   const remaining = sorted.filter(([,start,end])=>(end || start)>=today);
   const past = sorted.filter(([,start,end])=>(end || start)<today);
   const next = remaining.find(([,start,end])=>end&&start<=today) ?? remaining[0];
+  function importControl(event) {
+    const id=event[5];
+    if (!id) return '';
+    const saved=appointmentsData?.find(item=>item.academic_event_id===id);
+    const label=saved?'افتح في مهامي':'أضف لمواعيدي';
+    const action=saved?'openImportedAppointment':'openAcademicAppointment';
+    return `<button type="button" class="academic-import" data-action="${action}" data-value="${esc(saved?.id??id)}"
+      ${saved?'':'aria-haspopup="dialog"'} aria-label="${label}: ${esc(event[0])}">${icon(saved?'check':'calendar-plus')}<span>${label}</span></button>`;
+  }
   function eventRow(event,expired=false) {
     const [title,start,end,,tags=[]]=event;
     const [type,category,symbol]=typeOf(event)||['general','موعد','calendar-days'];
@@ -754,7 +838,8 @@ function universityPage() {
     return `<li class="academic-event ${expired?'is-ended':''}" data-event-type="${type}">
       <time class="academic-day" datetime="${start}">${Number(start.slice(-2))}</time>
       <div class="academic-event-copy"><small>${icon(symbol)} ${esc(category)}${tagNames.length?' · '+esc(tagNames.join('، ')):''}</small><strong>${esc(title)}</strong>
-      <small><time datetime="${start}">${formatUniversityDate(start)}</time>${end?` – <time datetime="${end}">${formatUniversityDate(end)}</time>`:''}</small></div>${status}</li>`;
+      <small><time datetime="${start}">${formatUniversityDate(start)}</time>${end?` – <time datetime="${end}">${formatUniversityDate(end)}</time>`:''}</small></div>
+      <div class="academic-event-actions">${status}${!expired?importControl(event):''}</div></li>`;
   }
   function timeline(list,expired=false) {
     const months = new Map();
@@ -784,6 +869,7 @@ function universityPage() {
         <time datetime="${next[1]}">${formatUniversityDate(next[1])}</time>${next[2]?`<time datetime="${next[2]}">إلى ${formatUniversityDate(next[2])}</time>`:''}
         ${!next[2]&&next[1]===today?'<span class="countdown-chip">اليوم</span>':countdown(Date.parse(next[1]<=today&&next[2]?next[2]+'T23:59:59+03:00':next[1]+'T00:00:00+03:00'),next[1]<=today?'حتى نهاية الفترة':'الوقت المتبقي')}
       </div>
+      ${importControl(next)}
     </section>`:''}
     <div class="academic-list-head">
       <h2 class="academic-title">أحداث ${name}</h2>
@@ -834,6 +920,37 @@ function wheelValue(form,name) {
   const wheel=form.querySelector(`[data-wheel="${name}"]`);
   return Number(wheel.children[Math.min(wheel.children.length-1,Math.max(0,Math.round(wheel.scrollTop/36)))].dataset.wheelValue);
 }
+function appointmentTimeWheels() {
+  return `<div class="appointment-wheels" dir="ltr">${appointmentWheel('hour','الساعة',wheelRange(1,12),9)}${appointmentWheel('minute','الدقيقة',wheelRange(0,59),0,padWheel)}${appointmentWheel('period','الفترة',[0,1],0,value=>value?'PM':'AM')}</div>
+    <small class="muted"><bdi>AM</bdi> صباحًا · <bdi>PM</bdi> مساءً</small>`;
+}
+function selectedAppointmentTime(form) {
+  const hour=wheelValue(form,'hour')%12+12*wheelValue(form,'period');
+  return padWheel(hour)+':'+padWheel(wheelValue(form,'minute'));
+}
+function openAcademicAppointment(id) {
+  const event=academicData.events.find(item=>item.id===id);
+  if (!event || dialog.open) return;
+  const today=appointmentDayKey(serverNow());
+  const dates=[...new Set([event.start_date,event.end_date])].filter(date=>date&&date>=today);
+  if (!dates.length) return toast('انتهى هذا الموعد.');
+  dialog.innerHTML=`<form id="academic-appointment-form" class="stack" data-event="${esc(event.id)}">
+    <h2>أضف لمواعيدي</h2>
+    <p>${esc(event.title)}</p>
+    ${dates.length===1?`<p class="bodycopy">${formatUniversityDate(dates[0])}</p><input type="hidden" name="date" value="${dates[0]}">`:
+    `<fieldset class="academic-appointment-options"><legend>تاريخ الموعد</legend>
+      <div class="calendar-choice">${dates.map((date,index)=>`<label><input type="radio" name="date" value="${date}" ${index===0?'checked':''}><span>${index===0?'البداية':'النهاية'} · ${formatUniversityDate(date)}</span>${radioSelectionMarks()}</label>`).join('')}</div>
+    </fieldset>`}
+    <div class="picker-fields"><span>الوقت بتوقيت السعودية</span>${appointmentTimeWheels()}</div>
+    <fieldset class="academic-appointment-options"><legend>التذكير</legend>
+      <div class="calendar-choice">${[[0,'وقت الموعد'],[60,'قبل ساعة'],[1440,'قبل يوم'],[10080,'قبل أسبوع']].map(([lead,label])=>`<label><input type="radio" name="lead" value="${lead}" ${lead===0?'checked':''}><span>${label}</span>${radioSelectionMarks()}</label>`).join('')}</div>
+    </fieldset>
+    <p class="bodycopy" role="alert"></p>
+    <div class="actions"><button type="submit" class="primary">${icon('calendar-plus')} أضف الموعد</button>${button('close','إلغاء')}</div>
+  </form>`;
+  openBottomSheet(dialog);
+  initAppointmentWheels(dialog);
+}
 function appointmentForm() {
   const tomorrow=appointmentDayKey(Date.now()+86400000);
   return `<form id="appointment-dialog-form" class="appointment-form appointment-dialog-form">
@@ -846,8 +963,7 @@ function appointmentForm() {
       </div>
       <div class="appointment-wheels" data-date-wheels>${appointmentDateWheels(tomorrow,false)}</div>
       <span>الوقت</span>
-      <div class="appointment-wheels" dir="ltr">${appointmentWheel('hour','الساعة',wheelRange(1,12),9)}${appointmentWheel('minute','الدقيقة',wheelRange(0,59),0,padWheel)}${appointmentWheel('period','الفترة',[0,1],0,value=>value?'PM':'AM')}</div>
-      <small class="muted"><bdi>AM</bdi> صباحًا · <bdi>PM</bdi> مساءً</small>
+      ${appointmentTimeWheels()}
     </div>
     <label class="field appointment-details appointment-full">تفاصيل اختيارية<textarea name="details" maxlength="240" placeholder="المكان أو المطلوب تحضيره"></textarea></label>
     <div class="actions appointment-full"><button type="submit" class="primary">${icon('calendar-plus')} حفظ الموعد</button>${button('close','إلغاء','secondary')}</div>
@@ -876,7 +992,7 @@ async function loadAppointments() {
     appointmentsLoadFailed = true;
   } finally {
     appointmentsBusy = false;
-    if (tab==='appointments') render(true);
+    if (tab==='appointments'||tab==='university') render(true);
     else updateAccountHighlight();
   }
 }
@@ -1004,7 +1120,8 @@ function appointmentsPage() {
     const status=item.completed?'منجز':past?'انتهى الموعد':'';
     return swipeDelete(`<article tabindex="0" data-tone="${index%4}" class="swipe-front panel appointment-card ${item.completed?'is-completed':''}">
       <button type="button" class="appointment-check" aria-pressed="${Boolean(item.completed)}" data-action="toggleAppointment" data-value="${esc(item.id)}" aria-label="${item.completed?'إلغاء إنجاز الموعد':'إنجاز الموعد'}">${completionMark(marker,item.completed)}</button>
-      <div><strong>${esc(item.title)}</strong><time>${icon('calendar-clock')} ${appointmentDate(item.due_at)}</time>${item.details?`<p>${esc(item.details)}</p>`:''}</div>
+      <div><strong>${esc(item.title)}</strong><time>${icon('calendar-clock')} ${appointmentDate(item.due_at)}</time>${item.details?`<p>${esc(item.details)}</p>`:''}
+        ${item.reminder_at&&!status?`<time>${icon('bell')} تذكير ${appointmentDate(item.reminder_at)}</time>`:''}</div>
       <div class="event-countdown">${status?`<span class="countdown-chip">${status}</span>`:countdown(Number(item.due_at))}</div>
     </article>`,'confirmDeleteAppointment',item.id,'حذف الموعد');
   }).join('');
@@ -1188,7 +1305,7 @@ async function loadGroupLinks() {
     if (tab==='groups') {
       const results=page.querySelector('#directory-results');
       if(results) results.innerHTML=directoryResults();
-    }
+    } else if (tab==='dashboard'&&getPinnedItems().some(item=>item.kind==='group')) render(true);
   } catch { /* The next connection or update retries the directory fetch. */ }
 }
 let adminCalendarId='', adminTermId='', adminEventId='';
@@ -1410,12 +1527,39 @@ dialog.addEventListener('change',event=>{
 });
 dialog.addEventListener('submit',async event=>{
   const form=event.target;
+  if (form.id==='academic-appointment-form') {
+    event.preventDefault();
+    const submit=form.querySelector('[type=submit]');
+    if (submit.disabled) return;
+    const error=form.querySelector('[role=alert]');
+    if (!socket?.connected) { error.textContent='الاتصال غير متاح حاليًا.'; return; }
+    const data=new FormData(form);
+    submit.disabled=true;
+    error.textContent='';
+    try {
+      const result=await socket.timeout(8000).emitWithAck('appointmentImportAcademic',{
+        event:form.dataset.event,date:data.get('date'),time:selectedAppointmentTime(form),lead:Number(data.get('lead'))
+      });
+      if (result.error) throw new Error(result.error);
+      if (appointmentsData) {
+        appointmentsData=[...appointmentsData.filter(item=>item.id!==result.appointment.id),result.appointment];
+        saveAppointmentsCache();
+      } else await loadAppointments();
+      if (dialog.contains(form)) dialog.close();
+      render(true);
+      toast(result.alreadySaved?'الموعد موجود في مهامي.':'تمت إضافة الموعد إلى مهامي.');
+    } catch (failure) {
+      error.textContent=failure.message||'تعذّرت إضافة الموعد.';
+    } finally {
+      submit.disabled=false;
+    }
+    return;
+  }
   if (form.id!=='appointment-dialog-form') return;
   event.preventDefault();
   if (appointmentsBusy) return;
   const data=new FormData(form);
-  const hour=wheelValue(form,'hour')%12+12*wheelValue(form,'period');
-  const time=padWheel(hour)+':'+padWheel(wheelValue(form,'minute'));
+  const time=selectedAppointmentTime(form);
   const dueAt=appointmentWheelDate(form,data.get('calendar')==='hijri',time);
   if (!Number.isFinite(dueAt)) return toast('تحقق من اليوم والتاريخ المختار.');
   appointmentsBusy=true;
@@ -1628,13 +1772,14 @@ function showAppointmentReminder() {
   if (blocked || dialog.open || !socket?.connected || !appointmentsSynced) return;
   const now = serverNow();
   const item = appointmentsData?.find(entry => {
-    const due = Number(entry.snoozed_until ?? entry.due_at);
+    const due = Number(entry.snoozed_until ?? entry.reminder_at ?? entry.due_at);
     return !entry.is_example && !entry.completed && !entry.started_at && due <= now && due > now - 86400000;
   });
   if (!item) return;
   openAppointmentReminder(item);
 }
 function openAppointmentReminder(item) {
+  const early=Number(item.due_at)>serverNow();
   dialog.innerHTML = `<section class="appointment-reminder stack" aria-labelledby="reminder-title">
     <button type="button" class="reminder-close" data-action="reminderClose" data-value="${esc(item.id)}" aria-label="إغلاق التنبيه">×</button>
     <div class="reminder-art" aria-hidden="true">
@@ -1660,11 +1805,11 @@ function openAppointmentReminder(item) {
         <path d="M20 141C20 109 190 109 190 141C180 114 30 114 20 141Z" fill="#aaa8f2" opacity=".82"/>
       </svg>
     </div>
-    <div><h2 id="reminder-title">حان موعدك</h2><p>${esc(item.title)}</p>
+    <div><h2 id="reminder-title">${early?'تذكير بموعد قادم':'حان موعدك'}</h2><p>${esc(item.title)}</p>
     ${item.details ? `<p class="bodycopy">${esc(item.details)}</p>` : ''}</div>
     <div class="reminder-actions">
       ${button('reminderSnooze','غفوة 10 دقائق','secondary','alarm-clock',item.id)}
-      ${button('reminderStart','بدأت الموعد','primary','check',item.id)}
+      ${button('reminderStart',early?'تم الاطّلاع':'بدأت الموعد','primary','check',item.id)}
     </div></section>`;
   if (!dialog.open) openBottomSheet(dialog);
 }
@@ -1685,7 +1830,7 @@ async function answerAppointmentReminder(id, choice, control) {
     saveAppointmentsCache();
     closeAppointmentReminder(card);
     if (tab==='appointments') render(true);
-    toast(choice==='snooze'?'بنذكّرك بعد 10 دقائق.':'تم تسجيل بدء الموعد.');
+    toast(choice==='snooze'?'بنذكّرك بعد 10 دقائق.':Number(item?.due_at)>serverNow()?'تم إغلاق التذكير.':'تم تسجيل بدء الموعد.');
   } catch (error) {
     controls.forEach(button => button.disabled = false);
     const message = card.querySelector('.reminder-error') || document.createElement('p');
@@ -1713,7 +1858,7 @@ async function loadTextNotes() {
     textNotes=result.notes;
     textNotesError=false;
   } catch { textNotesError=true; }
-  finally { if(tab==='notes')render(true); else updateAccountHighlight(); }
+  finally { if(tab==='notes'||(tab==='dashboard'&&getPinnedItems().some(item=>item.kind==='note')))render(true); else updateAccountHighlight(); }
 }
 function plannerDateField() {
   return `<button type="button" class="secondary wide note-date-trigger" data-action="textNoteDate" aria-haspopup="dialog">
@@ -1753,10 +1898,13 @@ function textNotesPage() {
   const complete=entries.filter(note=>note.done).length;
   const cards=entries.map(note=>{
     const symbol=Object.hasOwn(noteIcons,note.icon)?note.icon:'notebook-pen';
-    return swipeDelete(`<article class="text-note note-check-row swipe-front" tabindex="0">
+    return swipeDelete(`<article class="text-note note-check-row swipe-front" tabindex="0" data-note-id="${esc(note.id)}">
       <button type="button" class="note-icon-button" data-action="editTextNoteIcon" data-value="${esc(note.id)}" aria-label="تغيير أيقونة الملاحظة" aria-haspopup="dialog">${icon(symbol)}</button>
       <div class="note-content"><p>${esc(note.body)}</p>${note.note_date?`<time datetime="${esc(note.note_date)}"><bdi>${esc(note.note_date)}</bdi></time>`:''}</div>
-      <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${completionMark(selectedCompletionStyle(),note.done)}</button>
+      <div class="pin-actions">
+        ${pinControl('note',note.id)}
+        <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${completionMark(selectedCompletionStyle(),note.done)}</button>
+      </div>
     </article>`,'confirmDeleteTextNote',note.id,'حذف الملاحظة');
   }).join('');
   return `<div class="inner stack text-notes-page" dir="rtl">${plannerHeader()}
@@ -1901,6 +2049,23 @@ document.addEventListener('click',event=>{
     if(tourIndex>=tourSteps.length-1)endTour(true);else{tourIndex++;showTourStep();}
   } else if(action==='tourPrevious'){tourIndex=Math.max(0,tourIndex-1);showTourStep();}
   else if(action==='tourSkip')endTour(true);
+  else if(action==='togglePin')togglePinnedItem(b);
+  else if(action==='openPinnedNote'){
+    tab='notes';
+    render(true);
+    const note=page.querySelector(`[data-note-id="${CSS.escape(value)}"]`);
+    note?.scrollIntoView({block:'center'});
+    note?.focus({preventScroll:true});
+  }
+  else if(action==='openPinnedGroup'){
+    const group=findUniversityGroup(value);
+    if (!group) return;
+    tab='groups';
+    directoryCategory=null;
+    directorySearch=group.title;
+    render(true);
+    window.scrollTo({top:0,behavior:'instant'});
+  }
   else if(action==='addChapterSubject'){
     if (dialog.open) dialog.close();
     tab='chapters';
@@ -1937,6 +2102,7 @@ document.addEventListener('click',event=>{
       return;
     }
     chapterSubjects=remaining;
+    removePin('chapter',value);
     if (chapterStudy?.id===value) chapterStudy=null;
     dialog.close();
     render(true);
@@ -1945,12 +2111,24 @@ document.addEventListener('click',event=>{
   }
   else if(action==='openChapterSubject'){
     chapterStudy=chapterSubjects.find(subject=>subject.id===value);
+    tab='chapters';
     addingChapterSubject=false;
     render(true);
     window.scrollTo({top:0,behavior:'instant'});
   }
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
+  else if(action==='openAcademicAppointment')openAcademicAppointment(value);
+  else if(action==='openImportedAppointment'){
+    const appointment=appointmentsData?.find(item=>item.id===value);
+    if (!appointment) return;
+    tab='appointments';
+    calendarSelected=appointmentDayKey(appointment.due_at);
+    const [year,month]=calendarSelected.split('-').map(Number);
+    calendarCursor={year,month};
+    render(true);
+    window.scrollTo({top:0,behavior:'instant'});
+  }
   else if(['openAdminAcademicCalendar','openAdminAcademicTerm','openAdminAcademicEvent','adminAcademicBack'].includes(action)){
     if (action==='openAdminAcademicCalendar') {
       adminCalendarId=value;
@@ -2144,6 +2322,7 @@ document.addEventListener('click',event=>{
     b.disabled=true;
     socket.timeout(7000).emitWithAck('textNoteDelete',{note:value}).then(async result=>{
       if (result.error) throw new Error(result.error);
+      removePin('note',value);
       if (b.isConnected) dialog.close();
       await loadTextNotes();
       toast('تم حذف الملاحظة.');
@@ -2722,7 +2901,9 @@ function directoryResults() {
         const link=normalizeGroupLink(groupLinks[group.id]);
         return `<div class="directory-row"><span class="directory-icon">${icon(section.icon||category.icon)}</span>
           <span class="directory-copy"><strong>${esc(group.title)}</strong>${group.subtitle?`<small>${esc(group.subtitle)}</small>`:''}</span>
-          ${link?`<a class="secondary directory-join" href="${esc(link)}" target="_blank" rel="noopener noreferrer">انضمام</a>`:'<button type="button" class="secondary directory-join" disabled aria-label="رابط الانضمام غير متاح">انضمام</button>'}</div>`;
+          <div class="pin-actions">${pinControl('group',group.id)}
+            ${link?`<a class="secondary directory-join" href="${esc(link)}" target="_blank" rel="noopener noreferrer">انضمام</a>`:'<button type="button" class="secondary directory-join" disabled aria-label="رابط الانضمام غير متاح">انضمام</button>'}
+          </div></div>`;
       }).join('')}</section>`;
     });
   }).join('');

@@ -1629,7 +1629,7 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 }
 .chapter-study .task-glass-list > label:has(input:checked) { background:var(--accent-soft); }
 .text-notes-page .notes-collection .note-check-row {
-  grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; gap:8px; margin-block-start:8px; padding:6px 8px;
+  grid-template-columns:44px minmax(0,1fr) auto; align-items:center; gap:8px; margin-block-start:8px; padding:6px 8px;
 }
 .text-notes-page .note-check-row:has(.note-check[aria-pressed=true]) .note-content p {
   color:var(--muted); text-decoration:line-through;
@@ -1692,6 +1692,33 @@ html.mode-reveal::view-transition-new(root){z-index:1}
   padding:0; border:1px solid color-mix(in srgb,var(--danger) 24%,transparent); border-radius:14px;
   color:var(--danger); background:color-mix(in srgb,var(--danger) 10%,var(--panel));
 }
+.pin-actions { display:flex; align-items:center; gap:4px; flex:none; }
+.pin-control,.academic-import {
+  display:inline-grid; place-items:center; min-inline-size:44px; min-block-size:44px;
+  padding:0; border:1px solid var(--line); border-radius:13px;
+  color:var(--muted); background:var(--surface);
+}
+.pin-control[aria-pressed=true],.academic-import[data-action=openImportedAppointment] {
+  color:var(--accent); background:var(--accent-soft); border-color:var(--accent-line);
+}
+.dashboard-pins h2 { font-size:17px; padding-inline:8px; margin-block-end:5px; }
+.dashboard-pins ul { list-style:none; padding:0; margin:0; }
+.dashboard-pins li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+.dashboard-pins li+li { border-block-start:1px solid var(--line); }
+.dashboard-pins .directory-copy strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.academic-event-actions { display:grid; justify-items:end; align-items:center; gap:5px; }
+.academic-import {
+  display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  padding-inline:7px; font-size:11px; white-space:nowrap;
+}
+.academic-import i { inline-size:15px; block-size:15px; }
+.academic-highlight .academic-import {
+  display:inline-flex; align-items:center; gap:7px; padding-inline:11px; margin-block-start:10px;
+  color:#fff; background:#ffffff14; border-color:#ffffff35; font-size:13px;
+}
+.academic-appointment-options { min-inline-size:0; padding:0; margin:0; border:0; }
+.academic-appointment-options legend { margin-block-end:6px; }
+.academic-appointment-options .calendar-choice label > span:not(.radio-selection-marks) { text-align:center; }
 
 .solo-dial-trigger {
   position:absolute; inset:0; z-index:2; border:0; border-radius:50%; background:transparent; touch-action:pan-y; cursor:grab;
