@@ -1540,6 +1540,7 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .shell-icon { display:inline-block; flex:none; width:20px; height:20px; vertical-align:middle; }
 .shell-icon svg { display:block; width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 
+.animated-progress[data-variant=beads] { background:none; }
 .animated-progress[data-variant=beads] .progress-square {
   justify-self:center; inline-size:min(100%,12px); block-size:auto; aspect-ratio:1; border-radius:50%;
 }
