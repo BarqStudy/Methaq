@@ -74,8 +74,10 @@ await db.exec(`
 try { await db.exec('ALTER TABLE banned_students ADD COLUMN removed INTEGER NOT NULL DEFAULT 0'); }
 catch (error) { if (!/duplicate|already exists/i.test(error.message)) throw error; }
 try{await db.exec('ALTER TABLE players ADD COLUMN tour_seen INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
+try{await db.exec('ALTER TABLE players ADD COLUMN starter_examples INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE referrals ADD COLUMN created_at BIGINT NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE appointments ADD COLUMN notified INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
+try{await db.exec('ALTER TABLE appointments ADD COLUMN is_example INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec("ALTER TABLE text_notes ADD COLUMN icon TEXT NOT NULL DEFAULT 'notebook-pen'");}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE text_notes ADD COLUMN done INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 for (const column of ['snoozed_until','started_at']) {
@@ -97,6 +99,29 @@ const fail = (message) => { throw new Error(message); };
 const query=(sql,...args)=>db.query(sql,...args);
 const run=(sql,...args)=>db.run(sql,...args);
 const transaction=fn=>db.transaction(fn);
+
+async function registerPlayer(id) {
+  if (await query('SELECT 1 FROM players WHERE id=?',id)) return;
+  await transaction(async()=>{
+    const registered=await run('INSERT INTO players(id,starter_examples) VALUES(?,1) ON CONFLICT(id) DO NOTHING',id);
+    if (!registered.changes) return;
+    const now=clock.now();
+    const tomorrow=new Date(now+(24+3)*3600000).toISOString().slice(0,10);
+    const dueAt=new Date(tomorrow+'T18:00:00+03:00').getTime();
+    await run(
+      'INSERT INTO appointments(id,player,title,details,due_at,is_example,created_at) VALUES(?,?,?,?,?,1,?)',
+      randomUUID(),id,'موعد تجريبي · تسليم الواجب','جرّب تحديد الموعد كمنجز أو اسحب البطاقة لليمين لحذفها.',dueAt,now
+    );
+    await run(
+      'INSERT INTO text_notes(id,player,body,note_date,created_at,icon,done) VALUES(?,?,?,?,?,?,?)',
+      randomUUID(),id,'ملاحظة تجريبية · جهّز أسئلة المحاضرة القادمة.',tomorrow,now,'notebook-pen',0
+    );
+    await run(
+      'INSERT INTO text_notes(id,player,body,created_at,icon,done) VALUES(?,?,?,?,?,?)',
+      randomUUID(),id,'ملاحظة تجريبية · رتّب ملفات المادة.',now-1,'list-checks',1
+    );
+  });
+}
 
 await transaction(async()=>{
   const seed=await run('INSERT INTO academic_migrations(name) VALUES(?) ON CONFLICT(name) DO NOTHING','najran-original');
@@ -150,7 +175,7 @@ async function consumeTemporaryPoints(player,amount){
 await expirePointGrants();
 setInterval(async()=>{try{for(const id of await expirePointGrants())await updatePlayer(id);}catch(error){console.error('تعذّر إنهاء النقاط المؤقتة.',error.message);}},60000).unref();
 let appointmentNotifierBusy=false;
-export async function notifyDueAppointments(){if(!bot||appointmentNotifierBusy)return;appointmentNotifierBusy=true;try{const due=await db.all('SELECT id,player,title,details FROM appointments WHERE completed=0 AND notified=0 AND started_at IS NULL AND coalesce(snoozed_until,due_at)<=? ORDER BY due_at LIMIT 50',clock.now());for(const appointment of due){if(!telegramIdPattern.test(appointment.player)){await run('UPDATE appointments SET notified=2 WHERE id=?',appointment.id);continue;}const claimed=await run('UPDATE appointments SET notified=1 WHERE id=? AND notified=0 AND completed=0 AND started_at IS NULL AND coalesce(snoozed_until,due_at)<=?',appointment.id,clock.now());if(!claimed.changes)continue;try{await bot.telegram.sendMessage(appointment.player,`⏰ حان موعدك الآن\n\n${appointment.title}${appointment.details?'\n'+appointment.details:''}`,{disable_notification:false});}catch(error){const permanent=[400,403].includes(error?.response?.error_code);await run('UPDATE appointments SET notified=? WHERE id=?',permanent?2:0,appointment.id);console.error('تعذّر إرسال تنبيه الموعد.',error.message);}}}finally{appointmentNotifierBusy=false;}}
+export async function notifyDueAppointments(){if(!bot||appointmentNotifierBusy)return;appointmentNotifierBusy=true;try{const due=await db.all('SELECT id,player,title,details FROM appointments WHERE is_example=0 AND completed=0 AND notified=0 AND started_at IS NULL AND coalesce(snoozed_until,due_at)<=? ORDER BY due_at LIMIT 50',clock.now());for(const appointment of due){if(!telegramIdPattern.test(appointment.player)){await run('UPDATE appointments SET notified=2 WHERE id=?',appointment.id);continue;}const claimed=await run('UPDATE appointments SET notified=1 WHERE id=? AND notified=0 AND completed=0 AND started_at IS NULL AND coalesce(snoozed_until,due_at)<=?',appointment.id,clock.now());if(!claimed.changes)continue;try{await bot.telegram.sendMessage(appointment.player,`⏰ حان موعدك الآن\n\n${appointment.title}${appointment.details?'\n'+appointment.details:''}`,{disable_notification:false});}catch(error){const permanent=[400,403].includes(error?.response?.error_code);await run('UPDATE appointments SET notified=? WHERE id=?',permanent?2:0,appointment.id);console.error('تعذّر إرسال تنبيه الموعد.',error.message);}}}finally{appointmentNotifierBusy=false;}}
 setInterval(()=>notifyDueAppointments().catch(error=>console.error('تعذّر فحص المواعيد.',error.message)),15000).unref();
 async function updatePlayer(id) {
   if (!await query('SELECT 1 FROM players WHERE id=?',id)) return;
@@ -358,6 +383,7 @@ io.use(async(socket,next) => {
     const user = authenticate(socket.handshake.auth);
     const restriction = await accountRestriction(user.id);
     if (restriction) fail(restriction.removed?removedMessage:bannedMessage);
+    await registerPlayer(user.id);
     socket.data.user = user;
     next();
   } catch (error) { next(error); }
@@ -389,12 +415,11 @@ io.on('connection', async(socket) => {
   });
   action('appointmentsList',async()=>({
     appointments:await db.all(
-      'SELECT id,title,details,due_at,completed,created_at,snoozed_until,started_at FROM appointments WHERE player=? ORDER BY completed,due_at',
+      'SELECT id,title,details,due_at,completed,created_at,snoozed_until,started_at,is_example FROM appointments WHERE player=? ORDER BY completed,due_at',
       id
     )
   }));
   await Promise.all([
-    run('INSERT INTO players(id) VALUES(?) ON CONFLICT(id) DO NOTHING',id),
     telegramIdPattern.test(id)?run(`INSERT INTO telegram_students(id,name,handle) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,handle=excluded.handle`,id,user.name,user.handle||null):Promise.resolve(),
     telegramIdPattern.test(id)?referralCode(id):Promise.resolve()
   ]);
@@ -442,7 +467,7 @@ io.on('connection', async(socket) => {
     const now=clock.now();
     const snoozed_until=choice==='snooze'?now+600000:null;
     const started_at=choice==='start'?now:null;
-    const result=await run('UPDATE appointments SET snoozed_until=?,started_at=?,notified=0 WHERE id=? AND player=? AND completed=0 AND started_at IS NULL AND coalesce(snoozed_until,due_at)<=?',snoozed_until,started_at,appointment,id,now);
+    const result=await run('UPDATE appointments SET snoozed_until=?,started_at=?,notified=0 WHERE id=? AND player=? AND is_example=0 AND completed=0 AND started_at IS NULL AND coalesce(snoozed_until,due_at)<=?',snoozed_until,started_at,appointment,id,now);
     if(!result.changes) fail('التنبيه لم يعد متاحًا.');
     return {snoozed_until,started_at};
   });

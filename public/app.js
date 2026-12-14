@@ -82,9 +82,10 @@ notice.addEventListener('pointerup',resumeNotice);notice.addEventListener('point
 notice.addEventListener('click',event=>{if(event.target.closest('.notice-close'))clearNotice();});
 const tourSteps=[
   {selector:'.student-profile',title:'حسابك في ميثاق',text:'هنا تظهر صورتك وتحديثات مهامك.'},
-  {selector:'.home-timer',title:'حدّد وقت التركيز',text:'حرّك مقبض الدائرة مع عقارب الساعة، أو اختر مدة سريعة أسفلها.'},
+  {selector:'.home-timer',title:'حدّد وقت التركيز',text:'حرّك مقبض الدائرة لتحديد المدة، أو اختر ٥ دقائق من الاختيارات السريعة للتجربة.'},
   {selector:'[data-action="startSolo"]',title:'ابدأ المؤقت',text:'بعد تحديد المدة، اضغط ابدأ التركيز.'},
-  {selector:'[data-tab="appointments"]',title:'مواعيدك أمامك',text:'أضف الاختبارات والتسليمات ورتبها حسب موعدها.'}
+  {selector:'.dock [data-tab="appointments"]',title:'مواعيدك وملاحظاتك',text:'أضف الاختبارات والتسليمات، واكتب ملاحظاتك من التبويب الثاني.'},
+  {selector:'.dock [data-tab="chapters"]',title:'مذاكرة الشابترات',text:'افتح مقررًا، وعلّم على كل شابتر تنتهي منه عشان تتابع تقدّمك.'}
 ];
 const tourStorageKey=()=>`methaq.tour.v1.${user?.id||guestId}`;
 function positionTour(){
@@ -318,10 +319,12 @@ const chapterFolderColorKey = value => Object.hasOwn(chapterFolderColors,value) 
 let chapterStudy;
 let chapterSubjects=[];
 let addingChapterSubject=false;
+let chapterStudyInitialized=false;
 try {
   const saved = JSON.parse(localStorage.getItem(chapterStudyKey));
   if (Array.isArray(saved?.subjects)) {
     chapterSubjects=saved.subjects;
+    chapterStudyInitialized=true;
   } else if (validChapterCount(saved?.total)) {
     const checked = Array.isArray(saved.checked)
       ? [...new Set(saved.checked.filter(chapter=>Number.isInteger(chapter) && chapter>=1 && chapter<=saved.total))]
@@ -333,8 +336,21 @@ try {
       id:'legacy', name:'خطة المذاكرة السابقة',
       chapters:Array.from({length:saved.total},(_,index)=>index+1),checked,reviews
     }];
+    chapterStudyInitialized=true;
   }
 } catch { /* Start without saved progress if storage is unavailable. */ }
+
+function addStarterChapterSubject() {
+  if (chapterStudyInitialized || chapterSubjects.length) return;
+  chapterStudyInitialized=true;
+  chapterSubjects.push({
+    id:'starter-study',name:'مقرر تجريبي · مهارات المذاكرة',
+    chapters:[1,2,3],checked:[1],color:'blue'
+  });
+  try {
+    localStorage.setItem(chapterStudyKey,JSON.stringify({subjects:chapterSubjects}));
+  } catch { /* The starter subject is still available for this visit. */ }
+}
 
 function updateChapterStudy(next,focus='#chapter-study-heading') {
   const index=chapterSubjects.findIndex(subject=>subject.id===next.id);
@@ -1582,7 +1598,7 @@ function showAppointmentReminder() {
   const now = serverNow();
   const item = appointmentsData?.find(entry => {
     const due = Number(entry.snoozed_until ?? entry.due_at);
-    return !entry.completed && !entry.started_at && due <= now && due > now - 86400000;
+    return !entry.is_example && !entry.completed && !entry.started_at && due <= now && due > now - 86400000;
   });
   if (!item) return;
   openAppointmentReminder(item);
@@ -2575,6 +2591,7 @@ socket.on('hello', data=>{
     textNotes=undefined;
   }
   ({user,bot,shortName}=data);
+  if (data.profile.starter_examples) addStarterChapterSubject();
   refreshCompletionGallery();
   applyProgressStyle();
   appointmentsSynced = false;

@@ -31,9 +31,33 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
     await once(socket,event);
     return socket;
   }
-  const host = await connect(101);
+  const [host,parallelHost] = await Promise.all([connect(101),connect(101)]);
+  parallelHost.disconnect();
   const recipient = await connect(102);
   const command = (socket,event,payload={}) => socket.timeout(2000).emitWithAck(event,payload);
+  const {appointments:examples} = await command(host,'appointmentsList');
+  assert.equal(examples.length,1);
+  const [example] = examples;
+  assert.equal(example.is_example,1);
+  assert.ok(Number(example.due_at)>Date.now());
+  const {notes:examplesNotes} = await command(host,'textNotesList');
+  assert.equal(examplesNotes.length,2);
+  assert.deepEqual(examplesNotes.map(note=>note.done),[0,1]);
+  const savedClock = clock.now;
+  try {
+    clock.now = () => Number(example.due_at)+1000;
+    await notifyDueAppointments();
+    assert.equal(api.mock.calls.some(call=>call.arguments[0]==='sendMessage'),false);
+    assert.ok((await command(host,'appointmentReminder',{appointment:example.id,choice:'start'})).error);
+  } finally { clock.now=savedClock; }
+  assert.equal((await command(host,'appointmentDelete',{appointment:example.id})).ok,true);
+  for (const note of examplesNotes) {
+    assert.equal((await command(host,'textNoteDelete',{note:note.id})).ok,true);
+  }
+  const returning = await connect(101);
+  assert.deepEqual((await command(returning,'appointmentsList')).appointments,[]);
+  assert.deepEqual((await command(returning,'textNotesList')).notes,[]);
+  returning.disconnect();
   assert.ok((await command(recipient,'prepareInvite')).error);
   assert.ok((await command(recipient,'adminList')).error);
   const hostProfile = once(host,'profile');

@@ -15,18 +15,29 @@ export async function createDatabase() {
     const path = process.env.DATABASE_PATH || 'data/methaq.sqlite';
     if (path !== ':memory:') mkdirSync(dirname(path),{recursive:true});
     const sqlite = new DatabaseSync(path);
+    const context = new AsyncLocalStorage();
+    // Keep other requests outside the transaction on this shared connection.
+    let pending = Promise.resolve();
+    const execute = async operation => {
+      if (context.getStore()?.active) return operation();
+      const result = pending.then(operation);
+      pending = result.then(()=>{},()=>{});
+      return result;
+    };
     return {
       kind:'sqlite',
-      exec: async sql => sqlite.exec(sql),
-      query: async (sql,...args) => sqlite.prepare(sql).get(...args),
-      all: async (sql,...args) => sqlite.prepare(sql).all(...args),
-      run: async (sql,...args) => sqlite.prepare(sql).run(...args),
-      transaction: async fn => {
+      exec: sql => execute(()=>sqlite.exec(sql)),
+      query: (sql,...args) => execute(()=>sqlite.prepare(sql).get(...args)),
+      all: (sql,...args) => execute(()=>sqlite.prepare(sql).all(...args)),
+      run: (sql,...args) => execute(()=>sqlite.prepare(sql).run(...args)),
+      transaction: fn => execute(async () => {
         sqlite.exec('BEGIN');
-        try { const value=await fn(); sqlite.exec('COMMIT'); return value; }
+        const state = {active:true};
+        try { const value=await context.run(state,fn); sqlite.exec('COMMIT'); return value; }
         catch (error) { sqlite.exec('ROLLBACK'); throw error; }
-      },
-      close: async () => sqlite.close()
+        finally { state.active=false; }
+      }),
+      close: () => execute(()=>sqlite.close())
     };
   }
 
