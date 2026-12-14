@@ -71,6 +71,17 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   assert.deepEqual(await command(host,'appointmentToggle',{appointment:savedAppointment.appointment.id}),{ok:true,completed:1});
   assert.deepEqual(await command(host,'appointmentDelete',{appointment:savedAppointment.appointment.id}),{ok:true});
   assert.equal((await command(host,'appointmentsList')).appointments.length,0);
+  const past=await command(host,'appointmentAdd',{title:'موعد انتهى',dueAt:Date.now()-1000});
+  const upcoming=await command(host,'appointmentAdd',{title:'موعد قادم',dueAt:Date.now()+86400000});
+  const completed=await command(host,'appointmentAdd',{title:'موعد منجز مبكرًا',dueAt:Date.now()+86400000});
+  const peerPast=await command(recipient,'appointmentAdd',{title:'موعد لطالب آخر',dueAt:Date.now()-1000});
+  await command(host,'appointmentToggle',{appointment:completed.appointment.id});
+  const cleanup=await command(host,'appointmentsDeleteEnded');
+  assert.deepEqual(new Set(cleanup.deleted),new Set([past.appointment.id,completed.appointment.id]));
+  assert.deepEqual((await command(host,'appointmentsList')).appointments.map(item=>item.id),[upcoming.appointment.id]);
+  assert.ok((await command(recipient,'appointmentsList')).appointments.some(item=>item.id===peerPast.appointment.id));
+  assert.deepEqual((await command(host,'appointmentsDeleteEnded')).deleted,[]);
+  await command(recipient,'appointmentDelete',{appointment:peerPast.appointment.id});
   const referral = hostDetails.referrals.code;
   assert.match(referral,/^REF-[A-F0-9]{10}$/);
   assert.ok((await command(host,'claimReferral',{code:referral})).error);

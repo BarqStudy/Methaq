@@ -254,6 +254,8 @@ function dashboard() {
         <div class="dashboard-greeting">أهلًا، <bdi>${esc(user?.name || 'ضيف ميثاق')}</bdi> 👋</div>
         <h1>مساحتك الدراسية</h1>
         <p>جامعة نجران</p>
+        ${profile?.starter_examples && chapterSubjects.some(subject=>subject.id==='starter-study')
+          ? '<p>جرّب ميثاق من مهامي والمقرر التجريبي في المذاكرة.</p>' : ''}
       </div>
     </section>
     <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
@@ -878,6 +880,30 @@ async function loadAppointments() {
     else updateAccountHighlight();
   }
 }
+async function deleteEndedAppointments(control) {
+  if (control.disabled) return;
+  if (!socket?.connected) return toast('الاتصال غير متاح حاليًا.');
+  control.disabled=true;
+  try {
+    const result=await socket.timeout(6000).emitWithAck('appointmentsDeleteEnded',{});
+    if (result.error) throw new Error(result.error);
+    const deleted=new Set(result.deleted);
+    if (appointmentsData) appointmentsData=appointmentsData.filter(item=>!deleted.has(item.id));
+    saveAppointmentsCache();
+    if (dialog.contains(control)) dialog.close();
+    if (deleted.size) {
+      render(true);
+      toast('تم حذف المواعيد المنتهية.');
+    } else {
+      await loadAppointments();
+      toast('لا توجد مواعيد منتهية للحذف.');
+    }
+  } catch (error) {
+    toast(error.message||'تعذّر حذف المواعيد المنتهية.');
+  } finally {
+    control.disabled=false;
+  }
+}
 function liquidCalendar(entries){const today=appointmentDayKey(Date.now());if(!calendarCursor){const [year,month]=today.split('-').map(Number);calendarCursor={year,month};calendarSelected=today;}const {year,month}=calendarCursor,firstDay=new Date(Date.UTC(year,month-1,1)).getUTCDay(),days=new Date(Date.UTC(year,month,0)).getUTCDate(),monthDate=new Date(Date.UTC(year,month-1,15)),title=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),hijriTitle=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),events=new Map();for(const item of entries){const key=appointmentDayKey(item.due_at);if(!events.has(key))events.set(key,[]);events.get(key).push(item);}const selectedEvents=events.get(calendarSelected)||[],selectedLabel=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(calendarSelected+'T12:00:00Z'));return `<section class="liquid-calendar"><div class="calendar-glow one"></div><div class="calendar-glow two"></div><header class="calendar-head"><div><small>${hijriTitle}</small><h2>${title}</h2></div><nav aria-label="التنقل بين الأشهر"><button type="button" data-action="calendarMove" data-value="-1" aria-label="الشهر السابق">${icon('chevron-right')}</button><button type="button" data-action="calendarToday">اليوم</button><button type="button" data-action="calendarMove" data-value="1" aria-label="الشهر التالي">${icon('chevron-left')}</button></nav></header><div class="calendar-weekdays">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map(day=>`<span>${day.slice(0,2)}</span>`).join('')}</div><div class="calendar-grid">${'<i></i>'.repeat(firstDay)}${Array.from({length:days},(_,index)=>{const day=index+1,key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,count=events.get(key)?.length||0;return `<button type="button" data-action="calendarSelect" data-value="${key}" class="${key===today?'is-today ':''}${key===calendarSelected?'is-selected ':''}${count?'has-events':''}" aria-label="${day}${count?'، '+count+' مواعيد':''}"><span>${day}</span>${count?`<b>${count>3?'3+':count}</b>`:''}</button>`;}).join('')}</div><div class="calendar-agenda"><div class="agenda-head"><div><small>اليوم المحدد</small><strong>${selectedLabel}</strong></div><span>${num(selectedEvents.length)} موعد</span></div>${selectedEvents.length?`<div class="agenda-chips">${selectedEvents.map(item=>swipeDelete(`<div class="agenda-chip swipe-front" tabindex="0"><time>${new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Riyadh'}).format(new Date(Number(item.due_at)))}</time><strong>${esc(item.title)}</strong></div>`,'confirmDeleteAppointment',item.id,'حذف الموعد')).join('')}</div>`:'<p class="agenda-empty">يوم هادئ — لا توجد مواعيد.</p>'}</div></section>`;}
 const completionStyles = {ring:'نقطة',check:'تأكيد',fill:'ممتلئ',switch:'تبديل',classic:'مربع',star:'بريق',diamond:'مُعيّن',heart:'نبضة'};
 const completionStyleKey = () => 'methaq.completion-style.'+(user?.id ?? tg?.initDataUnsafe?.user?.id ?? guestId);
@@ -993,7 +1019,12 @@ function appointmentsPage() {
         <div class="appointments-list">${rows(upcoming)||'<div class="panel appointments-empty"><p>لا توجد مواعيد قادمة.</p></div>'}</div>
       </section>
       ${ended.length?`<section class="completed-appointments appointments-history">
-        <div class="appointments-title"><h2>المواعيد المنتهية</h2><span>${num(ended.length)}</span></div>
+        <div class="appointments-title"><h2>المواعيد المنتهية</h2>
+          <div class="appointments-history-actions">
+            <span>${num(ended.length)}</span>
+            <button type="button" class="appointments-delete-ended" data-action="confirmDeleteEndedAppointments" aria-label="حذف كل المواعيد المنتهية" aria-haspopup="dialog">${icon('trash-2')}</button>
+          </div>
+        </div>
         ${upcoming.length?'':deleteHint}
         <div class="appointments-list">${rows(ended,true)}</div>
       </section>`:''}
@@ -2259,6 +2290,11 @@ document.addEventListener('click',event=>{
   }
   else if(action==='confirmDeleteAppointment')modal('حذف الموعد','سيُحذف هذا الموعد نهائيًا.',button('deleteAppointment','حذف الموعد','danger','trash-2',value)+button('close','رجوع','secondary'));
   else if(action==='deleteAppointment'){dialog.close();socket.timeout(6000).emitWithAck('appointmentDelete',{appointment:value}).then(result=>{if(result.error)throw new Error(result.error);appointmentsData=appointmentsData.filter(item=>item.id!==value);saveAppointmentsCache();render(true);toast('تم حذف الموعد.');}).catch(error=>toast(error.message||'تعذّر حذف الموعد.'));}
+  else if(action==='confirmDeleteEndedAppointments'){
+    modal('حذف المواعيد المنتهية؟','سيُحذف نهائيًا كل موعد منجز أو مرّ وقته.',
+      button('deleteEndedAppointments','حذف الكل','danger','trash-2')+button('close','إلغاء'));
+  }
+  else if(action==='deleteEndedAppointments')deleteEndedAppointments(b);
   else if (action==='adminCopy') {
     navigator.clipboard?.writeText(value).then(()=>toast('نُسخ الكود.'),()=>toast('حدد الكود وانسخه يدويًا.'));
   }

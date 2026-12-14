@@ -1686,6 +1686,12 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 }
 .swipe-delete-hint i { width:15px; height:15px; }
 .appointments-history { border-block-start:1px solid var(--line); padding-block-start:16px; }
+.appointments-history-actions { display:flex; align-items:center; gap:8px; }
+.appointments-delete-ended {
+  display:inline-grid; place-items:center; inline-size:44px; block-size:44px;
+  padding:0; border:1px solid color-mix(in srgb,var(--danger) 24%,transparent); border-radius:14px;
+  color:var(--danger); background:color-mix(in srgb,var(--danger) 10%,var(--panel));
+}
 
 .solo-dial-trigger {
   position:absolute; inset:0; z-index:2; border:0; border-radius:50%; background:transparent; touch-action:pan-y; cursor:grab;

@@ -474,6 +474,13 @@ io.on('connection', async(socket) => {
   action('appointmentAdd',async({title,details,dueAt})=>{title=typeof title==='string'?title.trim().slice(0,80):'';details=typeof details==='string'?details.trim().slice(0,240):'';dueAt=Number(dueAt);if(!title)fail('اكتب اسم الموعد.');if(!Number.isFinite(dueAt))fail('اختر تاريخ الموعد ووقته.');const appointment={id:randomUUID(),title,details,due_at:Math.round(dueAt),completed:0,created_at:clock.now()};await run('INSERT INTO appointments(id,player,title,details,due_at,completed,created_at) VALUES(?,?,?,?,?,?,?)',appointment.id,id,title,details,appointment.due_at,0,appointment.created_at);return {appointment};});
   action('appointmentToggle',async({appointment})=>{const target=typeof appointment==='string'&&await query('SELECT completed FROM appointments WHERE id=? AND player=?',appointment,id);if(!target)fail('الموعد غير موجود.');const completed=target.completed?0:1;await run('UPDATE appointments SET completed=? WHERE id=? AND player=?',completed,appointment,id);return {completed};});
   action('appointmentDelete',async({appointment})=>{if(typeof appointment!=='string'||!(await run('DELETE FROM appointments WHERE id=? AND player=?',appointment,id)).changes)fail('الموعد غير موجود.');return {};});
+  action('appointmentsDeleteEnded',async()=>{
+    const deleted=await db.all(
+      'DELETE FROM appointments WHERE player=? AND (completed<>0 OR due_at<=?) RETURNING id',
+      id,clock.now()
+    );
+    return {deleted:deleted.map(item=>item.id)};
+  });
   function adminAction(event, fn) {
     socket.on(event,(payload,ack) => {
       if (typeof ack!=='function') return;
