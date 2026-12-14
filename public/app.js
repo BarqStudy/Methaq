@@ -2604,7 +2604,7 @@ function directoryResults() {
   const atRoot=!query&&!directoryCategory;
   const hub=atRoot?`<div class="group-hub">${categories.map(([key,category])=>{
     const count=category.sections.reduce((total,section)=>total+section.entries.length,0);
-    return directoryRow(category.icon,category.title,`${count} مجموعة وقناة${category.subtitle?' · '+category.subtitle:''}`,`data-action="groupCategory" data-value="${key}" data-group-tone="${key}"`);
+    return directoryRow(category.icon,category.title,`${count} مجموعة وقناة${category.subtitle?' · '+category.subtitle:''}`,`data-action="groupCategory" data-value="${key}"`);
   }).join('')}</div>`:'';
   categories.push(['',{title:'قروبات مستقلة',icon:'users',sections:[{entries:customUniversityGroups.filter(group=>!group.category)}]}]);
   const words=query.split(/\s+/);
@@ -2616,7 +2616,7 @@ function directoryResults() {
         return words.every(word=>searchable.includes(word));
       });
       if(!rows.length)return '';
-      return `<section class="panel directory-list group-list" data-group-tone="${key}"><h2>${esc(section.title||category.title)}</h2>${rows.map(group=>{
+      return `<section class="panel directory-list group-list"><h2>${esc(section.title||category.title)}</h2>${rows.map(group=>{
         const link=normalizeGroupLink(groupLinks[group.id]);
         return `<div class="directory-row"><span class="directory-icon">${icon(section.icon||category.icon)}</span>
           <span class="directory-copy"><strong>${esc(group.title)}</strong>${group.subtitle?`<small>${esc(group.subtitle)}</small>`:''}</span>
