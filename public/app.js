@@ -305,6 +305,16 @@ try {
 const maxStudyChapters = 100;
 const chapterStudyKey = 'methaq.chapter-study.' + (tg?.initDataUnsafe?.user?.id ?? 'local');
 const validChapterCount = count => Number.isInteger(count) && count>=1 && count<=maxStudyChapters;
+const chapterFolderColors = {
+  theme: ['لون الثيم',''],
+  blue: ['أزرق','#4387e5'],
+  green: ['أخضر','#30966d'],
+  purple: ['بنفسجي','#9462ce'],
+  rose: ['وردي','#d25c85'],
+  amber: ['عنبر','#cf8a34'],
+  teal: ['فيروزي','#2b9aab']
+};
+const chapterFolderColorKey = value => Object.hasOwn(chapterFolderColors,value) ? value : 'theme';
 let chapterStudy;
 let chapterSubjects=[];
 let addingChapterSubject=false;
@@ -388,9 +398,24 @@ function swipeDelete(content,action,value,label) {
     ${content}
   </div>`;
 }
+function chapterFolderColorPicker(value) {
+  const selected=chapterFolderColorKey(value);
+  return `<fieldset class="chapter-folder-colors"><legend>لون المجلد</legend>
+    ${Object.entries(chapterFolderColors).map(([key,[label,color]])=>`<label>
+      <input type="radio" name="folderColor" value="${key}" ${key===selected?'checked':''}>
+      <span class="chapter-folder-option">
+        <span class="chapter-folder-swatch" style="--folder-color:${color||'var(--accent)'}">${icon('check')}</span>
+        ${label}
+      </span>
+    </label>`).join('')}
+  </fieldset>`;
+}
 function chaptersPage() {
   if (chapterStudy) return `<div class="inner focus-home">
-    ${swipeDelete(`<div class="swipe-front" tabindex="0">${heading(esc(chapterStudy.name))}</div>`,'confirmDeleteChapterSubject',chapterStudy.id,'حذف المقرر')}
+    <div class="chapter-subject-header">
+      ${swipeDelete(`<div class="swipe-front" tabindex="0">${heading(esc(chapterStudy.name))}</div>`,'confirmDeleteChapterSubject',chapterStudy.id,'حذف المقرر')}
+      <button type="button" class="secondary chapter-folder-edit" data-action="editChapterFolderColor" aria-haspopup="dialog">${icon('palette')} لون المجلد</button>
+    </div>
     ${swipeDeleteHint('اسحب عنوان المقرر لليمين لإظهار زر الحذف.')}
     ${chapterStudyCard()}
   </div>`;
@@ -400,18 +425,30 @@ function chaptersPage() {
       <label class="field">اسم المادة<input name="subject" maxlength="80" required></label>
       <label class="field">شابترات المذاكرة<input name="study" aria-describedby="chapter-list-help" dir="ltr" maxlength="500" placeholder="1-5, 8"></label>
       <p class="bodycopy" id="chapter-list-help">اكتب أرقام الشابترات من 1 إلى 100. افصل بينها بفاصلة أو استخدم شرطة لتحديد نطاق.</p>
+      ${chapterFolderColorPicker()}
       <p class="bodycopy" role="alert" id="chapter-form-error"></p>
       <button type="submit" class="primary wide">${icon('play')} ابدأ</button>
     </form>`:button('addChapterSubject','أضف مادة','primary wide','plus')}
     ${chapterSubjects.length?swipeDeleteHint():''}
     <div class="directory-entries">${chapterSubjects.map(subject=>{
+      const [,color]=chapterFolderColors[chapterFolderColorKey(subject.color)];
+      const tint=color?` data-folder-tint style="--folder-color:${color}"`:'';
       return `<div class="chapter-subject-swipe">
         <button type="button" class="chapter-subject-delete" data-action="confirmDeleteChapterSubject" data-value="${esc(subject.id)}" aria-label="حذف مقرر ${esc(subject.name)}">${icon('trash-2')}</button>
-        ${directoryRow('book-open',subject.name,`مذاكرة ${num(subject.checked.length)}/${num(subject.chapters.length)}`,`data-action="openChapterSubject" data-value="${esc(subject.id)}"`)}
+        ${directoryRow('folder',subject.name,`مذاكرة ${num(subject.checked.length)}/${num(subject.chapters.length)}`,`data-action="openChapterSubject" data-value="${esc(subject.id)}"${tint}`)}
       </div>`;
     }).join('')}</div>
   </div>`;
 }
+dialog.addEventListener('submit',event=>{
+  const form=event.target;
+  if (form.id!=='chapter-folder-color-form') return;
+  event.preventDefault();
+  if (!chapterStudy || form.dataset.subject!==chapterStudy.id) return;
+  const color=chapterFolderColorKey(form.elements.folderColor.value);
+  dialog.close();
+  updateChapterStudy({...chapterStudy,color},'[data-action="editChapterFolderColor"]');
+});
 const seenSoloSwipeGuides=new Set();
 function showSoloSwipeGuide() {
   if (tab!=='home'||blocked||dialog.open||tourIndex>=0) return;
@@ -1826,6 +1863,17 @@ document.addEventListener('click',event=>{
     window.scrollTo({top:0,behavior:'instant'});
     page.querySelector('#chapter-study-form input')?.focus({preventScroll:true});
   }
+  else if(action==='editChapterFolderColor' && chapterStudy && !dialog.open){
+    dialog.innerHTML=`<form id="chapter-folder-color-form" class="stack" data-subject="${esc(chapterStudy.id)}">
+      <h2>تغيير لون المجلد</h2>
+      ${chapterFolderColorPicker(chapterStudy.color)}
+      <div class="actions">
+        <button type="submit" class="primary">حفظ اللون</button>
+        ${button('close','إلغاء')}
+      </div>
+    </form>`;
+    openBottomSheet(dialog);
+  }
   else if(action==='confirmDeleteChapterSubject'){
     const subject=chapterSubjects.find(item=>item.id===value);
     if (!subject || dialog.open) return;
@@ -2388,7 +2436,8 @@ page.addEventListener('submit',event=>{
       return;
     }
     const id=Array.from(crypto.getRandomValues(new Uint32Array(4)),part=>part.toString(16).padStart(8,'0')).join('');
-    updateChapterStudy({id,name,chapters,checked:[]});
+    const color=chapterFolderColorKey(formElement.elements.folderColor.value);
+    updateChapterStudy({id,name,chapters,checked:[],color});
     window.scrollTo({top:0,behavior:'instant'});
     return;
   }
