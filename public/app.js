@@ -245,10 +245,12 @@ function dial(text,label,progress=0,interactive=false,solo=false) {
   ${interactive||solo?'':`<span class="satellite one">${icon('user-round')}</span><span class="satellite two">${icon('user-round')}</span>`}</div>`;
 }
 const pinnedItemTypes={chapter:'مقرر',note:'ملاحظة',group:'قروب'};
+let activeDashboardPin;
 function getPinnedItems() {
   const key='methaq.pins.'+(user?.id??tg?.initDataUnsafe?.user?.id??'guest:'+guestId);
   if (key!==pinnedStorageKey) {
     pinnedStorageKey=key;
+    activeDashboardPin=undefined;
     try {
       const saved=JSON.parse(localStorage.getItem(key));
       pinnedItems=Array.isArray(saved)?saved.filter(item=>item&&Object.hasOwn(pinnedItemTypes,item.kind)&&typeof item.id==='string'):[];
@@ -279,18 +281,46 @@ function pinnedItemDetails({kind,id}) {
   return group&&{title:group.title,symbol:'users',action:'openPinnedGroup',link:normalizeGroupLink(groupLinks[id])};
 }
 function dashboardPins() {
-  const rows=getPinnedItems().map(item=>{
-    const details=pinnedItemDetails(item);
-    if (!details) return '';
+  const items=getPinnedItems().map(item=>({item,details:pinnedItemDetails(item)})).filter(entry=>entry.details);
+  if (!items.length) return '';
+  const count=items.length;
+  const active=Math.max(0,items.findIndex(({item})=>`${item.kind}:${item.id}`===activeDashboardPin));
+  const rows=items.map(({item,details},index)=>{
+    const depth=(index-active+count)%count;
     const {title,symbol,action,link}=details;
     const content=`<span class="dashboard-pin-icon">${icon(symbol)}</span>
       <bdi class="dashboard-pin-name">${esc(title)}</bdi>${link?icon('external-link'):''}`;
-    return `<li>${link?`<a class="dashboard-pin-open" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${content}</a>`:
+    return `<li data-pin-key="${item.kind}:${esc(item.id)}" data-depth="${depth}" ${depth?'inert':''}>${link?`<a class="dashboard-pin-open" href="${esc(link)}" target="_blank" rel="noopener noreferrer" draggable="false">${content}</a>`:
       `<button type="button" class="dashboard-pin-open" data-action="${action}" data-value="${esc(item.id)}">${content}</button>`}${pinControl(item.kind,item.id,title)}</li>`;
   }).join('');
-  return rows?`<section class="dashboard-pins" aria-labelledby="dashboard-pins-title">
-    <h2 id="dashboard-pins-title">المثبّتات</h2><ul role="list">${rows}</ul>
-  </section>`:'';
+  return `<section class="dashboard-pins" aria-labelledby="dashboard-pins-title">
+    <header class="dashboard-pins-header">
+      <h2 id="dashboard-pins-title">المثبّتات</h2>
+      ${count>1?`<div class="dashboard-pin-navigation">
+        <button type="button" data-action="cycleDashboardPin" data-value="-1" aria-label="المثبّت السابق" aria-controls="dashboard-pin-stack">${icon('chevron-right')}</button>
+        <span class="dashboard-pin-position" role="status" dir="ltr">${num(active+1)} / ${num(count)}</span>
+        <button type="button" data-action="cycleDashboardPin" data-value="1" aria-label="المثبّت التالي" aria-controls="dashboard-pin-stack">${icon('chevron-left')}</button>
+      </div>`:''}
+    </header>
+    <ul class="dashboard-pin-stack" id="dashboard-pin-stack" role="list" data-index="${active}" data-layers="${Math.min(3,count)}">${rows}</ul>
+  </section>`;
+}
+function layerDashboardPins(stack,active,direction=1) {
+  const count=stack.children.length;
+  Array.from(stack.children).forEach((card,index)=>{
+    const depth=((index-active)*direction+count)%count;
+    card.dataset.depth=depth;
+    card.inert=depth!==0;
+  });
+}
+function moveDashboardPin(stack,direction) {
+  if (!stack?.isConnected||stack.children.length<2) return;
+  const count=stack.children.length;
+  const active=(Number(stack.dataset.index)+direction+count)%count;
+  activeDashboardPin=stack.children[active].dataset.pinKey;
+  stack.dataset.index=active;
+  layerDashboardPins(stack,active);
+  stack.previousElementSibling.querySelector('.dashboard-pin-position').textContent=`${num(active+1)} / ${num(count)}`;
 }
 function savePinnedItems(next) {
   try {
@@ -312,8 +342,12 @@ function togglePinnedItem(control) {
   if (!pinned&&!pinnedItemDetails({kind,id})) return;
   const next=pinned?items.filter(item=>item.kind!==kind||item.id!==id):[{kind,id},...items];
   if (!savePinnedItems(next)) return;
+  const stack=control.closest('.dashboard-pin-stack');
+  if (stack&&stack.children.length>1) moveDashboardPin(stack,1);
   render(true);
-  page.querySelector(`[data-action="togglePin"][data-kind="${kind}"][data-value="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+  const replacement=stack?page.querySelector('.dashboard-pin-stack [data-depth="0"] .pin-control'):
+    page.querySelector(`[data-action="togglePin"][data-kind="${kind}"][data-value="${CSS.escape(id)}"]`);
+  replacement?.focus({preventScroll:true});
   toast(pinned?'تم إلغاء التثبيت.':'تم التثبيت في الرئيسية.');
 }
 function dashboard() {
@@ -2052,6 +2086,7 @@ document.addEventListener('click',event=>{
   } else if(action==='tourPrevious'){tourIndex=Math.max(0,tourIndex-1);showTourStep();}
   else if(action==='tourSkip')endTour(true);
   else if(action==='togglePin')togglePinnedItem(b);
+  else if(action==='cycleDashboardPin')moveDashboardPin(page.querySelector('.dashboard-pin-stack'),Number(value));
   else if(action==='openPinnedNote'){
     tab='notes';
     render(true);
@@ -2513,6 +2548,54 @@ document.addEventListener('click',event=>{
   else if (action==='newGoalSession') {if(dialog.open)dialog.close();revisited=true;emit('dismissOutcome');room=null;tab='home';render(true);window.scrollTo({top:0,behavior:'instant'});}
   else emit(action,{item:value});
 });
+let dashboardPinSwipe, suppressPinClick=false;
+page.addEventListener('pointerdown',event=>{
+  if (!event.isPrimary||event.button!==0) return;
+  suppressPinClick=false;
+  dashboardPinSwipe=null;
+  const stack=event.target.closest('.dashboard-pin-stack');
+  if (stack?.children.length>1&&!event.target.closest('.pin-control')) {
+    dashboardPinSwipe={stack,id:event.pointerId,x:event.clientX,y:event.clientY};
+  }
+});
+page.addEventListener('pointermove',event=>{
+  if (dashboardPinSwipe?.id!==event.pointerId) return;
+  const {stack,x,y}=dashboardPinSwipe;
+  const dx=event.clientX-x, dy=event.clientY-y;
+  if (!stack.isConnected||(!suppressPinClick&&Math.max(Math.abs(dx),Math.abs(dy))<8)) return;
+  if (!suppressPinClick) {
+    stack.setPointerCapture(event.pointerId);
+    stack.classList.add('is-dragging');
+    suppressPinClick=true;
+  }
+  const direction=Math.sign(Math.abs(dx)>=Math.abs(dy)?dx:-dy);
+  if (direction&&direction!==dashboardPinSwipe.direction) {
+    dashboardPinSwipe.direction=direction;
+    layerDashboardPins(stack,Number(stack.dataset.index),direction);
+  }
+  stack.style.setProperty('--pin-drag-x',Math.max(-68,Math.min(68,dx*.65))+'px');
+  stack.style.setProperty('--pin-drag-y',Math.max(-24,Math.min(24,dy*.42))+'px');
+});
+function finishDashboardPinSwipe(event) {
+  if (dashboardPinSwipe?.id!==event.pointerId) return;
+  const {stack,x,y}=dashboardPinSwipe;
+  dashboardPinSwipe=null;
+  stack.classList.remove('is-dragging');
+  stack.style.removeProperty('--pin-drag-x');
+  stack.style.removeProperty('--pin-drag-y');
+  const dx=event.clientX-x, dy=event.clientY-y;
+  const distance=Math.abs(dx)>=Math.abs(dy)?dx:-dy;
+  if (event.type==='pointerup'&&suppressPinClick&&Math.abs(distance)>=34) moveDashboardPin(stack,Math.sign(distance));
+  else if (suppressPinClick) layerDashboardPins(stack,Number(stack.dataset.index));
+}
+page.addEventListener('pointerup',finishDashboardPinSwipe);
+page.addEventListener('pointercancel',finishDashboardPinSwipe);
+page.addEventListener('click',event=>{
+  if (!suppressPinClick||!event.detail||!event.target.closest('.dashboard-pin-stack')) return;
+  suppressPinClick=false;
+  event.preventDefault();
+  event.stopPropagation();
+},true);
 page.addEventListener('pointerdown',event=>{
   const dialControl=event.target.closest('.interactive-dial');
   if(!dialControl)return;
