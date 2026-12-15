@@ -256,9 +256,9 @@ function getPinnedItems() {
   }
   return pinnedItems;
 }
-function pinControl(kind,id) {
+function pinControl(kind,id,title=pinnedItemTypes[kind]) {
   const pinned=getPinnedItems().some(item=>item.kind===kind&&item.id===id);
-  const label=`${pinned?'إلغاء التثبيت':'تثبيت'} · ${pinnedItemTypes[kind]}`;
+  const label=`${pinned?'إلغاء التثبيت':'تثبيت'} · ${esc(title)}`;
   return `<button type="button" class="pin-control" data-action="togglePin" data-kind="${kind}" data-value="${esc(id)}"
     aria-pressed="${pinned}" aria-label="${label}" title="${label}">${icon(pinned?'pin-off':'pin')}</button>`;
 }
@@ -283,12 +283,14 @@ function dashboardPins() {
     const details=pinnedItemDetails(item);
     if (!details) return '';
     const {title,symbol,action,link}=details;
-    const content=`<span class="directory-icon">${icon(symbol)}</span><span class="directory-copy"><strong>${esc(title)}</strong>
-      <small>${pinnedItemTypes[item.kind]}</small></span>${icon(link?'external-link':'chevron-left')}`;
-    return `<li>${link?`<a class="directory-row" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${content}</a>`:
-      `<button type="button" class="directory-row" data-action="${action}" data-value="${esc(item.id)}">${content}</button>`}${pinControl(item.kind,item.id)}</li>`;
+    const content=`<span class="dashboard-pin-icon">${icon(symbol)}</span>
+      <bdi class="dashboard-pin-name">${esc(title)}</bdi>${link?icon('external-link'):''}`;
+    return `<li>${link?`<a class="dashboard-pin-open" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${content}</a>`:
+      `<button type="button" class="dashboard-pin-open" data-action="${action}" data-value="${esc(item.id)}">${content}</button>`}${pinControl(item.kind,item.id,title)}</li>`;
   }).join('');
-  return rows?`<section class="panel dashboard-pins"><h2>المثبّتة</h2><ul>${rows}</ul></section>`:'';
+  return rows?`<section class="dashboard-pins" aria-labelledby="dashboard-pins-title">
+    <h2 id="dashboard-pins-title">المثبّتات</h2><ul role="list">${rows}</ul>
+  </section>`:'';
 }
 function savePinnedItems(next) {
   try {

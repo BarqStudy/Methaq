@@ -1701,11 +1701,38 @@ html.mode-reveal::view-transition-new(root){z-index:1}
 .pin-control[aria-pressed=true],.academic-import[data-action=openImportedAppointment] {
   color:var(--accent); background:var(--accent-soft); border-color:var(--accent-line);
 }
-.dashboard-pins h2 { font-size:17px; padding-inline:8px; margin-block-end:5px; }
-.dashboard-pins ul { list-style:none; padding:0; margin:0; }
-.dashboard-pins li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
-.dashboard-pins li+li { border-block-start:1px solid var(--line); }
-.dashboard-pins .directory-copy strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dashboard-pins { margin-block-start:16px; }
+.dashboard-pins h2 { font-size:14px; font-weight:600; color:var(--muted); margin-block-end:7px; padding-inline:4px; }
+.dashboard-pins ul {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));
+  gap:7px; list-style:none; margin:0; padding:0;
+}
+.dashboard-pins li {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; min-inline-size:0;
+  border:1px solid var(--ios-hairline,var(--line)); border-radius:15px;
+  background:var(--ios-card,var(--panel));
+}
+.dashboard-pin-open {
+  display:flex; align-items:center; gap:9px; min-inline-size:0; min-block-size:50px;
+  padding:6px 9px; border:0; border-radius:14px; background:none; color:var(--text); text-align:start;
+}
+.dashboard-pin-open:focus-visible,.dashboard-pins .pin-control:focus-visible { outline-offset:-2px; }
+.dashboard-pin-icon {
+  display:grid; place-items:center; flex:none; inline-size:32px; block-size:32px;
+  border-radius:10px; background:var(--accent-soft); color:var(--accent);
+}
+.dashboard-pin-icon i { inline-size:16px; block-size:16px; }
+.dashboard-pin-name {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  min-inline-size:0; overflow:hidden; overflow-wrap:anywhere;
+  font-size:14px; font-weight:600; line-height:1.35;
+}
+.dashboard-pin-open > i { flex:none; inline-size:13px; block-size:13px; color:var(--muted); }
+.dashboard-pins .pin-control[aria-pressed=true] {
+  border-color:transparent; background:transparent; color:var(--muted); border-radius:12px;
+}
+.dashboard-pins .pin-control i { inline-size:15px; block-size:15px; }
+.dashboard-pins .pin-control:is(:hover,:focus-visible) { color:var(--accent); }
 .academic-event-actions { display:grid; justify-items:end; align-items:center; gap:5px; }
 .academic-import {
   display:inline-flex; align-items:center; justify-content:center; gap:4px;
