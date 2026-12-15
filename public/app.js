@@ -2568,21 +2568,29 @@ page.addEventListener('pointermove',event=>{
     stack.classList.add('is-dragging');
     suppressPinClick=true;
   }
-  const direction=Math.sign(Math.abs(dx)>=Math.abs(dy)?dx:-dy);
+  const horizontal=Math.abs(dx)>=Math.abs(dy);
+  const distance=horizontal?dx:-dy;
+  const direction=Math.sign(distance);
+  const reveal=Math.min(1,Math.abs(distance)/100);
   if (direction&&direction!==dashboardPinSwipe.direction) {
     dashboardPinSwipe.direction=direction;
     layerDashboardPins(stack,Number(stack.dataset.index),direction);
   }
-  stack.style.setProperty('--pin-drag-x',Math.max(-68,Math.min(68,dx*.65))+'px');
-  stack.style.setProperty('--pin-drag-y',Math.max(-24,Math.min(24,dy*.42))+'px');
+  stack.classList.toggle('is-revealing-left',horizontal&&dx>0);
+  stack.style.setProperty('--pin-reveal',reveal);
+  stack.style.setProperty('--pin-drag-x',Math.max(-144,Math.min(144,dx*(horizontal ? .86 : .24)))+'px');
+  stack.style.setProperty('--pin-drag-y',Math.max(-64,Math.min(64,dy*(horizontal ? .18 : .78)))+'px');
+  stack.style.setProperty('--pin-tilt',(horizontal?direction*reveal*2.5:0)+'deg');
 });
 function finishDashboardPinSwipe(event) {
   if (dashboardPinSwipe?.id!==event.pointerId) return;
   const {stack,x,y}=dashboardPinSwipe;
   dashboardPinSwipe=null;
-  stack.classList.remove('is-dragging');
+  stack.classList.remove('is-dragging','is-revealing-left');
+  stack.style.removeProperty('--pin-reveal');
   stack.style.removeProperty('--pin-drag-x');
   stack.style.removeProperty('--pin-drag-y');
+  stack.style.removeProperty('--pin-tilt');
   const dx=event.clientX-x, dy=event.clientY-y;
   const distance=Math.abs(dx)>=Math.abs(dy)?dx:-dy;
   if (event.type==='pointerup'&&suppressPinClick&&Math.abs(distance)>=34) moveDashboardPin(stack,Math.sign(distance));
