@@ -245,6 +245,7 @@ function dial(text,label,progress=0,interactive=false,solo=false) {
   ${interactive||solo?'':`<span class="satellite one">${icon('user-round')}</span><span class="satellite two">${icon('user-round')}</span>`}</div>`;
 }
 const pinnedItemTypes={chapter:'مقرر',note:'ملاحظة',group:'قروب'};
+const pinnedSections={chapter:'المذاكرة',note:'ملاحظاتي',group:'قروبات الجامعة',appointment:'مواعيدي',academic:'تقويم الجامعة'};
 let activeDashboardPin;
 function getPinnedItems() {
   const key='methaq.pins.'+(user?.id??tg?.initDataUnsafe?.user?.id??'guest:'+guestId);
@@ -253,15 +254,15 @@ function getPinnedItems() {
     activeDashboardPin=undefined;
     try {
       const saved=JSON.parse(localStorage.getItem(key));
-      pinnedItems=Array.isArray(saved)?saved.filter(item=>item&&Object.hasOwn(pinnedItemTypes,item.kind)&&typeof item.id==='string'):[];
+      pinnedItems=Array.isArray(saved)?saved.filter(item=>item&&Object.hasOwn(pinnedSections,item.kind)&&typeof item.id==='string'):[];
     } catch { pinnedItems=[]; }
   }
   return pinnedItems;
 }
-function pinControl(kind,id,title=pinnedItemTypes[kind]) {
+function pinControl(kind,id,title=pinnedItemTypes[kind]??'موعد',swipe=false) {
   const pinned=getPinnedItems().some(item=>item.kind===kind&&item.id===id);
   const label=`${pinned?'إلغاء التثبيت':'تثبيت'} · ${esc(title)}`;
-  return `<button type="button" class="pin-control" data-action="togglePin" data-kind="${kind}" data-value="${esc(id)}"
+  return `<button type="button" class="pin-control${swipe?' swipe-pin-control':''}" data-action="togglePin" data-kind="${kind}" data-value="${esc(id)}"
     aria-pressed="${pinned}" aria-label="${label}" title="${label}">${icon(pinned?'pin-off':'pin')}</button>`;
 }
 function findUniversityGroup(id) {
@@ -277,6 +278,11 @@ function pinnedItemDetails({kind,id}) {
     const note=textNotes?.find(item=>item.id===id);
     return note&&{title:note.body.replace(/\s+/g,' ').slice(0,120),symbol:Object.hasOwn(noteIcons,note.icon)?note.icon:'notebook-pen',action:'openPinnedNote'};
   }
+  if (kind==='appointment'||kind==='academic') {
+    const event=(kind==='appointment'?appointmentsData:academicData.events)?.find(item=>item.id===id);
+    return event&&{title:event.title,symbol:kind==='appointment'?'calendar-clock':'calendar-days',
+      action:kind==='appointment'?'openPinnedAppointment':'openPinnedAcademic'};
+  }
   const group=findUniversityGroup(id);
   return group&&{title:group.title,symbol:'users',action:'openPinnedGroup',link:normalizeGroupLink(groupLinks[id])};
 }
@@ -289,7 +295,8 @@ function dashboardPins() {
     const depth=(index-active+count)%count;
     const {title,symbol,action,link}=details;
     const content=`<span class="dashboard-pin-icon">${icon(symbol)}</span>
-      <bdi class="dashboard-pin-name">${esc(title)}</bdi>${link?icon('external-link'):''}`;
+      <span class="dashboard-pin-copy"><small>${pinnedSections[item.kind]}</small>
+      <bdi class="dashboard-pin-name">${esc(title)}</bdi></span>${link?icon('external-link'):''}`;
     return `<li data-pin-key="${item.kind}:${esc(item.id)}" data-depth="${depth}" ${depth?'inert':''}>${link?`<a class="dashboard-pin-open" href="${esc(link)}" target="_blank" rel="noopener noreferrer" draggable="false">${content}</a>`:
       `<button type="button" class="dashboard-pin-open" data-action="${action}" data-value="${esc(item.id)}">${content}</button>`}${pinControl(item.kind,item.id,title)}</li>`;
   }).join('');
@@ -336,7 +343,7 @@ function removePin(kind,id) {
 }
 function togglePinnedItem(control) {
   const {kind,value:id}=control.dataset;
-  if (!Object.hasOwn(pinnedItemTypes,kind)) return;
+  if (!Object.hasOwn(pinnedSections,kind)) return;
   const items=getPinnedItems();
   const pinned=items.some(item=>item.kind===kind&&item.id===id);
   if (!pinned&&!pinnedItemDetails({kind,id})) return;
@@ -346,7 +353,8 @@ function togglePinnedItem(control) {
   if (stack&&stack.children.length>1) moveDashboardPin(stack,1);
   render(true);
   const replacement=stack?page.querySelector('.dashboard-pin-stack [data-depth="0"] .pin-control'):
-    page.querySelector(`[data-action="togglePin"][data-kind="${kind}"][data-value="${CSS.escape(id)}"]`);
+    page.querySelector(`[data-action="togglePin"][data-kind="${kind}"][data-value="${CSS.escape(id)}"]`)
+      ?.parentElement.querySelector('.swipe-front[tabindex],.directory-row');
   replacement?.focus({preventScroll:true});
   toast(pinned?'تم إلغاء التثبيت.':'تم التثبيت في الرئيسية.');
 }
@@ -515,14 +523,27 @@ function parseChapterList(value) {
   return [...chapters].sort((a,b)=>a-b);
 }
 let subjectSwipe;
+const revealedSwipeSelector='.chapter-subject-swipe:is(.is-revealed,.is-pin-revealed)';
+function revealRowAction(row,state) {
+  page.querySelector(revealedSwipeSelector)?.classList.remove('is-revealed','is-pin-revealed');
+  if (state) row.classList.add(state);
+}
 function swipeDeleteHint(text='اسحب العنصر لليمين لإظهار زر الحذف.') {
   return `<p class="swipe-delete-hint">${icon('move-right')}<span>${text}</span></p>`;
 }
-function swipeDelete(content,action,value,label) {
+function swipePinHint(withDelete=false) {
+  return `<p class="swipe-delete-hint">${icon(withDelete?'move-horizontal':'move-left')}
+    <span>${withDelete?'اسحب لليمين للحذف، ولليسار للتثبيت.':'اسحب لليسار لإظهار زر التثبيت.'}</span></p>`;
+}
+function swipeRow(content,id,{remove,kind}={}) {
   return `<div class="chapter-subject-swipe">
-    <button type="button" class="chapter-subject-delete" data-action="${action}" data-value="${esc(value)}" aria-label="${esc(label)}">${icon('trash-2')}</button>
+    ${remove?`<button type="button" class="chapter-subject-delete" data-action="${remove[0]}" data-value="${esc(id)}" aria-label="${esc(remove[1])}">${icon('trash-2')}</button>`:''}
+    ${kind?pinControl(kind,id,undefined,true):''}
     ${content}
   </div>`;
+}
+function swipeDelete(content,action,value,label,kind) {
+  return swipeRow(content,value,{remove:[action,label],kind});
 }
 function chapterFolderColorPicker(value) {
   const selected=chapterFolderColorKey(value);
@@ -539,13 +560,10 @@ function chapterFolderColorPicker(value) {
 function chaptersPage() {
   if (chapterStudy) return `<div class="inner focus-home">
     <div class="chapter-subject-header">
-      ${swipeDelete(`<div class="swipe-front" tabindex="0">${heading(esc(chapterStudy.name))}</div>`,'confirmDeleteChapterSubject',chapterStudy.id,'حذف المقرر')}
-      <div class="pin-actions">
-        ${pinControl('chapter',chapterStudy.id)}
-        <button type="button" class="secondary chapter-folder-edit" data-action="editChapterFolderColor" aria-haspopup="dialog">${icon('palette')} لون المجلد</button>
-      </div>
+      ${swipeDelete(`<div class="swipe-front" tabindex="0">${heading(esc(chapterStudy.name))}</div>`,'confirmDeleteChapterSubject',chapterStudy.id,'حذف المقرر','chapter')}
+      <button type="button" class="secondary chapter-folder-edit" data-action="editChapterFolderColor" aria-haspopup="dialog">${icon('palette')} لون المجلد</button>
     </div>
-    ${swipeDeleteHint('اسحب عنوان المقرر لليمين لإظهار زر الحذف.')}
+    ${swipePinHint(true)}
     ${chapterStudyCard()}
   </div>`;
   return `<div class="inner stack focus-home">${heading('مذاكرة الشابترات','أضف موادك وحدّد شابترات المذاكرة، وتابع تقدّمك في كل مادة.')}
@@ -558,14 +576,13 @@ function chaptersPage() {
       <p class="bodycopy" role="alert" id="chapter-form-error"></p>
       <button type="submit" class="primary wide">${icon('play')} ابدأ</button>
     </form>`:button('addChapterSubject','أضف مادة','primary wide','plus')}
-    ${chapterSubjects.length?swipeDeleteHint():''}
+    ${chapterSubjects.length?swipePinHint(true):''}
     <div class="directory-entries">${chapterSubjects.map(subject=>{
       const [,color]=chapterFolderColors[chapterFolderColorKey(subject.color)];
       const tint=color?` data-folder-tint style="--folder-color:${color}"`:'';
-      return `<div class="chapter-subject-swipe">
-        <button type="button" class="chapter-subject-delete" data-action="confirmDeleteChapterSubject" data-value="${esc(subject.id)}" aria-label="حذف مقرر ${esc(subject.name)}">${icon('trash-2')}</button>
-        ${directoryRow('folder',subject.name,`مذاكرة ${num(subject.checked.length)}/${num(subject.chapters.length)}`,`data-action="openChapterSubject" data-value="${esc(subject.id)}"${tint}`)}
-      </div>`;
+      return swipeDelete(directoryRow('folder',subject.name,`مذاكرة ${num(subject.checked.length)}/${num(subject.chapters.length)}`,
+        `data-action="openChapterSubject" data-value="${esc(subject.id)}"${tint}`),
+        'confirmDeleteChapterSubject',subject.id,`حذف مقرر ${subject.name}`,'chapter');
     }).join('')}</div>
   </div>`;
 }
@@ -825,7 +842,7 @@ async function loadAcademicCalendars() {
       selectedUniversityTerm=index>=0?index:undefined;
     }
     if (!academicFilterOptions().some(([key])=>key===universityFilter)) universityFilter='all';
-    if (tab==='university' || tab==='admin') render(true);
+    if (tab==='university'||tab==='admin'||(tab==='dashboard'&&getPinnedItems().some(item=>item.kind==='academic'))) render(true);
   } catch { /* Keep the built-in calendar available offline. */ }
 }
 let selectedUniversityTerm;
@@ -863,7 +880,7 @@ function universityPage() {
       ${saved?'':'aria-haspopup="dialog"'} aria-label="${label}: ${esc(event[0])}">${icon(saved?'check':'calendar-plus')}<span>${label}</span></button>`;
   }
   function eventRow(event,expired=false) {
-    const [title,start,end,,tags=[]]=event;
+    const [title,start,end,,tags=[],id]=event;
     const [type,category,symbol]=typeOf(event)||['general','موعد','calendar-days'];
     const tagNames=academicData.labels.filter(label=>label.kind==='tag'&&tags.includes(label.id)).map(label=>label.name);
     const ongoing = end && start <= today;
@@ -871,11 +888,13 @@ function universityPage() {
     const status = expired ? '<span class="countdown-chip">انتهى</span>'
       : !end && start===today ? '<span class="countdown-chip">اليوم</span>'
       : countdown(target,ongoing?'حتى نهاية الفترة':'حتى الموعد');
-    return `<li class="academic-event ${expired?'is-ended':''}" data-event-type="${type}">
+    const content=`<div class="academic-event swipe-front ${expired?'is-ended':''}" data-event-type="${type}"
+      ${id?`tabindex="0" data-academic-event="${esc(id)}"`:''}>
       <time class="academic-day" datetime="${start}">${Number(start.slice(-2))}</time>
       <div class="academic-event-copy"><small>${icon(symbol)} ${esc(category)}${tagNames.length?' · '+esc(tagNames.join('، ')):''}</small><strong>${esc(title)}</strong>
       <small><time datetime="${start}">${formatUniversityDate(start)}</time>${end?` – <time datetime="${end}">${formatUniversityDate(end)}</time>`:''}</small></div>
-      <div class="academic-event-actions">${status}${!expired?importControl(event):''}</div></li>`;
+      <div class="academic-event-actions">${status}${!expired?importControl(event):''}</div></div>`;
+    return `<li>${id?swipeRow(content,id,{kind:'academic'}):content}</li>`;
   }
   function timeline(list,expired=false) {
     const months = new Map();
@@ -885,6 +904,19 @@ function universityPage() {
       months.get(month).push(entry);
     }
     return [...months].map(([month,entries])=>`<section class="academic-month"><h3>${universityMonth.format(new Date(month+'-01T12:00:00Z'))}</h3><ol>${entries.map(entry=>eventRow(entry,expired)).join('')}</ol></section>`).join('');
+  }
+  function academicHighlight(next) {
+    const id=next[5];
+    const content=`<section class="academic-highlight swipe-front" ${id?`tabindex="0" data-academic-event="${esc(id)}"`:''}>
+      <span>${icon('calendar-clock')} ${next[1]<today?'جارٍ الآن':'أقرب موعد'}</span>
+      <h2>${esc(next[0])}</h2>
+      <div class="academic-highlight-footer">
+        <time datetime="${next[1]}">${formatUniversityDate(next[1])}</time>${next[2]?`<time datetime="${next[2]}">إلى ${formatUniversityDate(next[2])}</time>`:''}
+        ${!next[2]&&next[1]===today?'<span class="countdown-chip">اليوم</span>':countdown(Date.parse(next[1]<=today&&next[2]?next[2]+'T23:59:59+03:00':next[1]+'T00:00:00+03:00'),next[1]<=today?'حتى نهاية الفترة':'الوقت المتبقي')}
+      </div>
+      ${importControl(next)}
+    </section>`;
+    return id?swipeRow(content,id,{kind:'academic'}):content;
   }
   return `<div class="inner appointments-page academic-calendar">
     ${heading(esc(calendar?.name||defaultAcademicCalendar.name),esc(calendar?calendar.subtitle:academicDataLoaded?'':defaultAcademicCalendar.subtitle))}
@@ -898,15 +930,8 @@ function universityPage() {
       ${terms.map(([label],index)=>`<button type="button" data-action="universityTerm" data-value="${index}" aria-pressed="${index===selected}">${esc(label)}</button>`).join('')}
     </nav>
     ${!terms.length?'<p class="panel bodycopy">ما أضيفت فصول لهذا التقويم بعد.</p>':''}
-    ${next?`<section class="academic-highlight">
-      <span>${icon('calendar-clock')} ${next[1]<today?'جارٍ الآن':'أقرب موعد'}</span>
-      <h2>${esc(next[0])}</h2>
-      <div class="academic-highlight-footer">
-        <time datetime="${next[1]}">${formatUniversityDate(next[1])}</time>${next[2]?`<time datetime="${next[2]}">إلى ${formatUniversityDate(next[2])}</time>`:''}
-        ${!next[2]&&next[1]===today?'<span class="countdown-chip">اليوم</span>':countdown(Date.parse(next[1]<=today&&next[2]?next[2]+'T23:59:59+03:00':next[1]+'T00:00:00+03:00'),next[1]<=today?'حتى نهاية الفترة':'الوقت المتبقي')}
-      </div>
-      ${importControl(next)}
-    </section>`:''}
+    ${calendar&&events.length?swipePinHint():''}
+    ${next?academicHighlight(next):''}
     <div class="academic-list-head">
       <h2 class="academic-title">أحداث ${name}</h2>
       <button type="button" id="academic-filter" class="academic-filter-control" data-action="openAcademicFilter" aria-haspopup="dialog" aria-label="نوع الموعد: ${esc(filterLabel)}">
@@ -1028,7 +1053,7 @@ async function loadAppointments() {
     appointmentsLoadFailed = true;
   } finally {
     appointmentsBusy = false;
-    if (tab==='appointments'||tab==='university') render(true);
+    if (tab==='appointments'||tab==='university'||(tab==='dashboard'&&getPinnedItems().some(item=>item.kind==='appointment'))) render(true);
     else updateAccountHighlight();
   }
 }
@@ -1041,6 +1066,9 @@ async function deleteEndedAppointments(control) {
     if (result.error) throw new Error(result.error);
     const deleted=new Set(result.deleted);
     if (appointmentsData) appointmentsData=appointmentsData.filter(item=>!deleted.has(item.id));
+    const pins=getPinnedItems();
+    const remainingPins=pins.filter(item=>item.kind!=='appointment'||!deleted.has(item.id));
+    if (remainingPins.length!==pins.length) savePinnedItems(remainingPins);
     saveAppointmentsCache();
     if (dialog.contains(control)) dialog.close();
     if (deleted.size) {
@@ -1056,7 +1084,7 @@ async function deleteEndedAppointments(control) {
     control.disabled=false;
   }
 }
-function liquidCalendar(entries){const today=appointmentDayKey(Date.now());if(!calendarCursor){const [year,month]=today.split('-').map(Number);calendarCursor={year,month};calendarSelected=today;}const {year,month}=calendarCursor,firstDay=new Date(Date.UTC(year,month-1,1)).getUTCDay(),days=new Date(Date.UTC(year,month,0)).getUTCDate(),monthDate=new Date(Date.UTC(year,month-1,15)),title=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),hijriTitle=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),events=new Map();for(const item of entries){const key=appointmentDayKey(item.due_at);if(!events.has(key))events.set(key,[]);events.get(key).push(item);}const selectedEvents=events.get(calendarSelected)||[],selectedLabel=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(calendarSelected+'T12:00:00Z'));return `<section class="liquid-calendar"><div class="calendar-glow one"></div><div class="calendar-glow two"></div><header class="calendar-head"><div><small>${hijriTitle}</small><h2>${title}</h2></div><nav aria-label="التنقل بين الأشهر"><button type="button" data-action="calendarMove" data-value="-1" aria-label="الشهر السابق">${icon('chevron-right')}</button><button type="button" data-action="calendarToday">اليوم</button><button type="button" data-action="calendarMove" data-value="1" aria-label="الشهر التالي">${icon('chevron-left')}</button></nav></header><div class="calendar-weekdays">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map(day=>`<span>${day.slice(0,2)}</span>`).join('')}</div><div class="calendar-grid">${'<i></i>'.repeat(firstDay)}${Array.from({length:days},(_,index)=>{const day=index+1,key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,count=events.get(key)?.length||0;return `<button type="button" data-action="calendarSelect" data-value="${key}" class="${key===today?'is-today ':''}${key===calendarSelected?'is-selected ':''}${count?'has-events':''}" aria-label="${day}${count?'، '+count+' مواعيد':''}"><span>${day}</span>${count?`<b>${count>3?'3+':count}</b>`:''}</button>`;}).join('')}</div><div class="calendar-agenda"><div class="agenda-head"><div><small>اليوم المحدد</small><strong>${selectedLabel}</strong></div><span>${num(selectedEvents.length)} موعد</span></div>${selectedEvents.length?`<div class="agenda-chips">${selectedEvents.map(item=>swipeDelete(`<div class="agenda-chip swipe-front" tabindex="0"><time>${new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Riyadh'}).format(new Date(Number(item.due_at)))}</time><strong>${esc(item.title)}</strong></div>`,'confirmDeleteAppointment',item.id,'حذف الموعد')).join('')}</div>`:'<p class="agenda-empty">يوم هادئ — لا توجد مواعيد.</p>'}</div></section>`;}
+function liquidCalendar(entries){const today=appointmentDayKey(Date.now());if(!calendarCursor){const [year,month]=today.split('-').map(Number);calendarCursor={year,month};calendarSelected=today;}const {year,month}=calendarCursor,firstDay=new Date(Date.UTC(year,month-1,1)).getUTCDay(),days=new Date(Date.UTC(year,month,0)).getUTCDate(),monthDate=new Date(Date.UTC(year,month-1,15)),title=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),hijriTitle=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthDate),events=new Map();for(const item of entries){const key=appointmentDayKey(item.due_at);if(!events.has(key))events.set(key,[]);events.get(key).push(item);}const selectedEvents=events.get(calendarSelected)||[],selectedLabel=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(calendarSelected+'T12:00:00Z'));return `<section class="liquid-calendar"><div class="calendar-glow one"></div><div class="calendar-glow two"></div><header class="calendar-head"><div><small>${hijriTitle}</small><h2>${title}</h2></div><nav aria-label="التنقل بين الأشهر"><button type="button" data-action="calendarMove" data-value="-1" aria-label="الشهر السابق">${icon('chevron-right')}</button><button type="button" data-action="calendarToday">اليوم</button><button type="button" data-action="calendarMove" data-value="1" aria-label="الشهر التالي">${icon('chevron-left')}</button></nav></header><div class="calendar-weekdays">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map(day=>`<span>${day.slice(0,2)}</span>`).join('')}</div><div class="calendar-grid">${'<i></i>'.repeat(firstDay)}${Array.from({length:days},(_,index)=>{const day=index+1,key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,count=events.get(key)?.length||0;return `<button type="button" data-action="calendarSelect" data-value="${key}" class="${key===today?'is-today ':''}${key===calendarSelected?'is-selected ':''}${count?'has-events':''}" aria-label="${day}${count?'، '+count+' مواعيد':''}"><span>${day}</span>${count?`<b>${count>3?'3+':count}</b>`:''}</button>`;}).join('')}</div><div class="calendar-agenda"><div class="agenda-head"><div><small>اليوم المحدد</small><strong>${selectedLabel}</strong></div><span>${num(selectedEvents.length)} موعد</span></div>${selectedEvents.length?`<div class="agenda-chips">${selectedEvents.map(item=>swipeDelete(`<div class="agenda-chip swipe-front" tabindex="0"><time>${new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Riyadh'}).format(new Date(Number(item.due_at)))}</time><strong>${esc(item.title)}</strong></div>`,'confirmDeleteAppointment',item.id,'حذف الموعد','appointment')).join('')}</div>`:'<p class="agenda-empty">يوم هادئ — لا توجد مواعيد.</p>'}</div></section>`;}
 const completionStyles = {ring:'نقطة',check:'تأكيد',fill:'ممتلئ',switch:'تبديل',classic:'مربع',star:'بريق',diamond:'مُعيّن',heart:'نبضة'};
 const completionStyleKey = () => 'methaq.completion-style.'+(user?.id ?? tg?.initDataUnsafe?.user?.id ?? guestId);
 function completionStyle() {
@@ -1154,14 +1182,14 @@ function appointmentsPage() {
   const ended=entries.filter(item=>!isUpcoming(item)).sort((a,b)=>b.due_at-a.due_at);
   const rows=(list,past=false)=>list.map((item,index)=>{
     const status=item.completed?'منجز':past?'انتهى الموعد':'';
-    return swipeDelete(`<article tabindex="0" data-tone="${index%4}" class="swipe-front panel appointment-card ${item.completed?'is-completed':''}">
+    return swipeDelete(`<article tabindex="0" data-appointment-id="${esc(item.id)}" data-tone="${index%4}" class="swipe-front panel appointment-card ${item.completed?'is-completed':''}">
       <button type="button" class="appointment-check" aria-pressed="${Boolean(item.completed)}" data-action="toggleAppointment" data-value="${esc(item.id)}" aria-label="${item.completed?'إلغاء إنجاز الموعد':'إنجاز الموعد'}">${completionMark(marker,item.completed)}</button>
       <div><strong>${esc(item.title)}</strong><time>${icon('calendar-clock')} ${appointmentDate(item.due_at)}</time>${item.details?`<p>${esc(item.details)}</p>`:''}
         ${item.reminder_at&&!status?`<time>${icon('bell')} تذكير ${appointmentDate(item.reminder_at)}</time>`:''}</div>
       <div class="event-countdown">${status?`<span class="countdown-chip">${status}</span>`:countdown(Number(item.due_at))}</div>
-    </article>`,'confirmDeleteAppointment',item.id,'حذف الموعد');
+    </article>`,'confirmDeleteAppointment',item.id,'حذف الموعد','appointment');
   }).join('');
-  const deleteHint=swipeDeleteHint('لحذف موعد، اسحب بطاقته لليمين واضغط السلة ثم أكّد الحذف.');
+  const deleteHint=swipePinHint(true);
   return `<div class="inner appointments-page">${plannerHeader()}
     ${liquidCalendar(entries)}
     <button type="button" class="primary wide add-appointment" data-action="newAppointment">${icon('calendar-plus')} أضف موعد</button>
@@ -1774,7 +1802,7 @@ function updateClock() {
   const countdownNow = Date.now();
   const nextAppointment=page.querySelector('[data-next-appointment]');
   if (nextAppointment && Number(nextAppointment.dataset.nextAppointment)<=countdownNow &&
-      !dialog.open && !subjectSwipe && !page.querySelector('.chapter-subject-swipe.is-revealed')) {
+      !dialog.open && !subjectSwipe && !page.querySelector(revealedSwipeSelector)) {
     render(true);
     return;
   }
@@ -1937,11 +1965,8 @@ function textNotesPage() {
     return swipeDelete(`<article class="text-note note-check-row swipe-front" tabindex="0" data-note-id="${esc(note.id)}">
       <button type="button" class="note-icon-button" data-action="editTextNoteIcon" data-value="${esc(note.id)}" aria-label="تغيير أيقونة الملاحظة" aria-haspopup="dialog">${icon(symbol)}</button>
       <div class="note-content"><p>${esc(note.body)}</p>${note.note_date?`<time datetime="${esc(note.note_date)}"><bdi>${esc(note.note_date)}</bdi></time>`:''}</div>
-      <div class="pin-actions">
-        ${pinControl('note',note.id)}
-        <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${completionMark(selectedCompletionStyle(),note.done)}</button>
-      </div>
-    </article>`,'confirmDeleteTextNote',note.id,'حذف الملاحظة');
+      <button type="button" class="note-check" data-action="toggleTextNote" data-value="${esc(note.id)}" aria-label="إنجاز الملاحظة" aria-pressed="${Boolean(note.done)}">${completionMark(selectedCompletionStyle(),note.done)}</button>
+    </article>`,'confirmDeleteTextNote',note.id,'حذف الملاحظة','note');
   }).join('');
   return `<div class="inner stack text-notes-page" dir="rtl">${plannerHeader()}
     <section class="panel notes-progress">${taskProgress(complete,entries.length,'تقدّم الإنجاز')}</section>
@@ -1957,7 +1982,7 @@ function textNotesPage() {
         ['shareTextNotes','مشاركة','share-2']
       ].map(([action,label,symbol])=>`<button type="button" class="plain" data-action="${action}" ${entries.length?'':'disabled'}>
         ${icon(symbol)}<span>${label}</span></button>`).join('')}</div></details></header>
-    ${entries.length?swipeDeleteHint('اسحب الملاحظة لليمين واضغط السلة ثم أكّد حذفها.') : ''}
+    ${entries.length?swipePinHint(true):''}
     ${cards||(!textNotesError?`<p class="bodycopy">${textNotes?'ما عندك ملاحظات بعد.':'جارٍ تحميل الملاحظات…'}</p>`:'')}</section></div>`;
 }
 dialog.addEventListener('submit',async event=>{
@@ -2063,6 +2088,8 @@ async function shareInvite(button) {
 }
 document.addEventListener('click',event=>{
   if (soloControl && !event.target.closest('.solo-dial-trigger,#solo-dial-controls')) revealSoloControl('');
+  const revealed=page.querySelector(revealedSwipeSelector);
+  if (revealed&&!revealed.contains(event.target)) revealRowAction(revealed,'');
   const notesMenu=page.querySelector('.notes-options[open]');
   if (notesMenu && !notesMenu.contains(event.target)) notesMenu.open=false;
   if (blocked) return;
@@ -2156,7 +2183,7 @@ document.addEventListener('click',event=>{
   else if(action==='reminderClose'||action==='reminderSnooze'||action==='reminderStart')answerAppointmentReminder(value,action==='reminderStart'?'start':'snooze',b);
   else if(action==='retryAppointments'){if(socket?.connected)loadAppointments();else toast('الاتصال غير متاح حاليًا.');}
   else if(action==='openAcademicAppointment')openAcademicAppointment(value);
-  else if(action==='openImportedAppointment'){
+  else if(action==='openImportedAppointment'||action==='openPinnedAppointment'){
     const appointment=appointmentsData?.find(item=>item.id===value);
     if (!appointment) return;
     tab='appointments';
@@ -2164,7 +2191,25 @@ document.addEventListener('click',event=>{
     const [year,month]=calendarSelected.split('-').map(Number);
     calendarCursor={year,month};
     render(true);
-    window.scrollTo({top:0,behavior:'instant'});
+    if (action==='openPinnedAppointment') {
+      const card=page.querySelector(`[data-appointment-id="${CSS.escape(value)}"]`);
+      card?.scrollIntoView({block:'center'});
+      card?.focus({preventScroll:true});
+    } else window.scrollTo({top:0,behavior:'instant'});
+  }
+  else if(action==='openPinnedAcademic'){
+    const event=academicData.events.find(item=>item.id===value);
+    const term=academicData.terms.find(item=>item.id===event?.term_id);
+    if (!term) return;
+    tab='university';
+    selectedAcademicCalendar=term.calendar_id;
+    selectedUniversityTerm=academicData.terms.filter(item=>item.calendar_id===term.calendar_id).indexOf(term);
+    universityFilter='all';
+    showPastUniversityEvents=(event.end_date||event.start_date)<appointmentDayKey(Date.now());
+    render(true);
+    const card=page.querySelector(`[data-academic-event="${CSS.escape(value)}"]`);
+    card?.scrollIntoView({block:'center'});
+    card?.focus({preventScroll:true});
   }
   else if(['openAdminAcademicCalendar','openAdminAcademicTerm','openAdminAcademicEvent','adminAcademicBack'].includes(action)){
     if (action==='openAdminAcademicCalendar') {
@@ -2505,7 +2550,7 @@ document.addEventListener('click',event=>{
     }).catch(error=>toast(error.message||'تعذّر تحديث الموعد.')).finally(()=>{b.disabled=false;});
   }
   else if(action==='confirmDeleteAppointment')modal('حذف الموعد','سيُحذف هذا الموعد نهائيًا.',button('deleteAppointment','حذف الموعد','danger','trash-2',value)+button('close','رجوع','secondary'));
-  else if(action==='deleteAppointment'){dialog.close();socket.timeout(6000).emitWithAck('appointmentDelete',{appointment:value}).then(result=>{if(result.error)throw new Error(result.error);appointmentsData=appointmentsData.filter(item=>item.id!==value);saveAppointmentsCache();render(true);toast('تم حذف الموعد.');}).catch(error=>toast(error.message||'تعذّر حذف الموعد.'));}
+  else if(action==='deleteAppointment'){dialog.close();socket.timeout(6000).emitWithAck('appointmentDelete',{appointment:value}).then(result=>{if(result.error)throw new Error(result.error);appointmentsData=appointmentsData.filter(item=>item.id!==value);removePin('appointment',value);saveAppointmentsCache();render(true);toast('تم حذف الموعد.');}).catch(error=>toast(error.message||'تعذّر حذف الموعد.'));}
   else if(action==='confirmDeleteEndedAppointments'){
     modal('حذف المواعيد المنتهية؟','سيُحذف نهائيًا كل موعد منجز أو مرّ وقته.',
       button('deleteEndedAppointments','حذف الكل','danger','trash-2')+button('close','إلغاء'));
@@ -2675,9 +2720,11 @@ page.addEventListener('pointerup',finishSoloSwipe);
 page.addEventListener('pointercancel',finishSoloSwipe);
 let swipedSubjectRow;
 page.addEventListener('pointerdown',event=>{
+  if (!event.isPrimary||event.button!==0) return;
+  subjectSwipe=null;
   swipedSubjectRow=null;
   const row=event.target.closest('.chapter-subject-swipe');
-  if (!row || !event.isPrimary || event.button!==0 || !event.target.closest('.directory-row,.swipe-front')) return;
+  if (!row||!event.target.closest('.directory-row,.swipe-front')) return;
   subjectSwipe={row,id:event.pointerId,x:event.clientX,y:event.clientY};
 });
 page.addEventListener('pointercancel',event=>{
@@ -2689,21 +2736,26 @@ page.addEventListener('pointerup',event=>{
   subjectSwipe=null;
   const distance=event.clientX-x;
   if (Math.abs(distance)<44 || Math.abs(distance)<=Math.abs(event.clientY-y)) return;
-  page.querySelector('.chapter-subject-swipe.is-revealed')?.classList.remove('is-revealed');
-  row.classList.toggle('is-revealed',distance>0);
+  const state=distance>0?'is-revealed':'is-pin-revealed';
+  const action=row.querySelector(distance>0?':scope > .chapter-subject-delete':':scope > .swipe-pin-control');
+  revealRowAction(row,action?state:'');
   swipedSubjectRow=row;
 });
 page.addEventListener('keydown',event=>{
   const row=event.target.closest('.chapter-subject-swipe');
-  if (!row || !['ArrowRight','Escape'].includes(event.key)) return;
+  if (!row || !['ArrowRight','ArrowLeft','Escape'].includes(event.key)) return;
   if (event.target.matches('input,textarea,select')) return;
+  const state=event.key==='ArrowRight'?'is-revealed':event.key==='ArrowLeft'?'is-pin-revealed':'';
+  const action=state&&row.querySelector(state==='is-revealed'?':scope > .chapter-subject-delete':':scope > .swipe-pin-control');
+  if (!action&&!row.matches(revealedSwipeSelector)) return;
   event.preventDefault();
-  row.classList.toggle('is-revealed',event.key==='ArrowRight');
-  if (event.key==='ArrowRight') row.querySelector('.chapter-subject-delete')?.focus();
+  revealRowAction(row,action?state:'');
+  if (action) action.focus();
   else row.querySelector('.directory-row,.swipe-front[tabindex],summary')?.focus();
 });
 page.addEventListener('click',event=>{
   if (event.detail && swipedSubjectRow && event.target.closest('.directory-row,.swipe-front') && swipedSubjectRow.contains(event.target)) {
+    event.preventDefault();
     event.stopPropagation();
     swipedSubjectRow=null;
   }
@@ -2992,15 +3044,14 @@ function directoryResults() {
       if(!rows.length)return '';
       return `<section class="panel directory-list group-list"><h2>${esc(section.title||category.title)}</h2>${rows.map(group=>{
         const link=normalizeGroupLink(groupLinks[group.id]);
-        return `<div class="directory-row"><span class="directory-icon">${icon(section.icon||category.icon)}</span>
+        return swipeRow(`<div class="directory-row" tabindex="0"><span class="directory-icon">${icon(section.icon||category.icon)}</span>
           <span class="directory-copy"><strong>${esc(group.title)}</strong>${group.subtitle?`<small>${esc(group.subtitle)}</small>`:''}</span>
-          <div class="pin-actions">${pinControl('group',group.id)}
-            ${link?`<a class="secondary directory-join" href="${esc(link)}" target="_blank" rel="noopener noreferrer">انضمام</a>`:'<button type="button" class="secondary directory-join" disabled aria-label="رابط الانضمام غير متاح">انضمام</button>'}
-          </div></div>`;
+          ${link?`<a class="secondary directory-join" href="${esc(link)}" target="_blank" rel="noopener noreferrer">انضمام</a>`:'<button type="button" class="secondary directory-join" disabled aria-label="رابط الانضمام غير متاح">انضمام</button>'}
+        </div>`,group.id,{kind:'group'});
       }).join('')}</section>`;
     });
   }).join('');
-  return hub+lists||'<p class="panel bodycopy">لا توجد نتائج.</p>';
+  return hub+(lists?swipePinHint()+lists:'')||'<p class="panel bodycopy">لا توجد نتائج.</p>';
 }
 function directoryPage() {
   const title=UNIVERSITY_GROUPS_DATA[directoryCategory]?.title||'قروبات الجامعة';
