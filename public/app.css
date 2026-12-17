@@ -1786,6 +1786,34 @@ html.mode-reveal::view-transition-new(root){z-index:1}
   min-inline-size:0; overflow:hidden; overflow-wrap:anywhere;
   font-size:14px; font-weight:600; line-height:1.35;
 }
+.gpa-page { padding-block:12px 24px; }
+.gpa-page .panel > h2 { font-size:19px; }
+.gpa-page .field { min-inline-size:0; margin:0; font-size:13px; }
+.gpa-page .field :is(input,select) {
+  display:block; width:100%; min-inline-size:0; min-block-size:44px; margin-block-start:6px;
+  padding:8px 10px; border:1px solid var(--line); border-radius:12px;
+  background:var(--surface); color:var(--text); font-size:16px;
+}
+.gpa-scale { max-inline-size:155px; }
+.gpa-courses { display:grid; gap:8px; padding:0; list-style:none; }
+.gpa-course,.gpa-fields { display:grid; align-items:end; gap:8px; }
+.gpa-course { grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr) 44px; }
+.gpa-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.gpa-fields[hidden] { display:none; }
+.gpa-remove { min-block-size:44px; padding:0; display:grid; place-items:center; }
+.gpa-course:only-child { grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr); }
+.gpa-course:only-child .gpa-remove { display:none; }
+.gpa-add { justify-self:start; min-block-size:44px; }
+.gpa-use-semester { display:flex; align-items:center; gap:8px; color:var(--text); font-size:14px; }
+.gpa-use-semester input { inline-size:18px; block-size:18px; flex:none; accent-color:var(--accent); }
+.gpa-result {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 8px;
+  border:1px solid var(--line); border-radius:14px; padding:10px 12px; background:var(--accent-soft);
+}
+.gpa-result > span { font-weight:600; }
+.gpa-result output { font-size:23px; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.gpa-result p { grid-column:1/-1; font-size:12px; }
+.gpa-result p:empty { display:none; }
 .dashboard-pin-open > i { flex:none; inline-size:13px; block-size:13px; color:var(--muted); }
 .dashboard-pins .pin-control[aria-pressed=true] {
   border-color:transparent; background:transparent; color:var(--muted); border-radius:12px;

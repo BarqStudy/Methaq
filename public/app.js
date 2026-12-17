@@ -2,6 +2,7 @@ import {defaultAcademicCalendar,universityTerms,universityEventTypes} from './ac
 import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties,noteIcons } from './catalog.js?v=20261212-8';
 import { readReferralInvite,telegramInviteUrl } from './invite.js';
 import {UNIVERSITY_GROUPS_DATA,normalizeGroupLink} from './university-directory.js?v=3';
+import {gpaPage,setupGpaCalculator} from './gpa.js?v=1';
 let directorySearch='';
 let directoryCategory=null;
 let groupLinks={}, customUniversityGroups=[], groupLinksRequest=0;
@@ -43,6 +44,7 @@ const launch = {startParam:tg?.initDataUnsafe?.start_param,hash:location.hash,se
 const invite = null;
 let referralLaunch = readReferralInvite(launch);
 const icon = (name) => '<i aria-hidden="true" data-icon="'+name+'" style="--icon:url(/icons/'+name+'.svg)"></i>';
+setupGpaCalculator(page,icon);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = (v) => Number(v || 0).toLocaleString('en-US');
 const remainingTime=(value,now=Date.now())=>{const minutes=Math.max(0,Math.ceil((value-now)/60000));const days=Math.floor(minutes/1440);const hours=Math.floor((minutes%1440)/60);const rest=minutes%60;return [days&&num(days)+' يوم',hours&&num(hours)+' ساعة',!days&&!hours&&num(rest)+' دقيقة'].filter(Boolean).join(' و ');};
@@ -381,6 +383,7 @@ function dashboard() {
         ${service('home','timer','مؤقت التركيز')}
     </nav>
     <nav class="directory-entries" aria-label="أقسام إضافية">
+      ${directoryRow('calculator','حساب المعدل','الفصلي والتراكمي','data-tab="gpa"')}
       ${directoryRow('users','قروبات الجامعة','','data-tab="groups"')}
     </nav>
   </div>`;
@@ -1739,7 +1742,7 @@ function render(force=false) {
   const phase = !revisited && room?.phase;
   const key = [tab,phase,room?.id,isInvite()].join('|');
   if (force || key!==viewKey || ['active','lobby','outcome'].includes(phase)) {
-    const content = blocked ? '<div class="inner">'+heading(esc(blocked),'تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='admin'?adminPage():tab==='chapters'?chaptersPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='groups'?directoryPage():tab==='notes'?textNotesPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
+    const content = blocked ? '<div class="inner">'+heading(esc(blocked),'تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='gpa'?gpaPage(heading,icon):tab==='admin'?adminPage():tab==='chapters'?chaptersPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='groups'?directoryPage():tab==='notes'?textNotesPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
     if (page.dataset.content !== content) {
       const previous = document.activeElement;
       const selector = previous?.dataset.action && '[data-action="'+previous.dataset.action+'"][data-value="'+previous.dataset.value+'"]';
