@@ -2,7 +2,6 @@ import { randomBytes,randomUUID } from 'node:crypto';
 import { defaultAppearance,glassRange,plans } from './public/catalog.js';
 
 const day=86400000;
-export const cosmeticDuration=3*day;
 export const paidPrices=Object.fromEntries(Object.keys(plans).map(plan=>{
   const value=Number(process.env[plan.toUpperCase()+'_STARS']);
   return [plan,Number.isSafeInteger(value)&&value>0?value:0];
@@ -11,7 +10,6 @@ export const paidPrices=Object.fromEntries(Object.keys(plans).map(plan=>{
 export async function createMembership(db,now) {
   await db.exec(`
     CREATE TABLE IF NOT EXISTS memberships (player TEXT PRIMARY KEY,pro_until BIGINT NOT NULL DEFAULT 0,special INTEGER NOT NULL DEFAULT 0);
-    CREATE TABLE IF NOT EXISTS cosmetic_expiry (player TEXT NOT NULL,item TEXT NOT NULL,expires_at BIGINT NOT NULL,PRIMARY KEY(player,item));
     CREATE TABLE IF NOT EXISTS appearance_migrations (name TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS appearances (player TEXT PRIMARY KEY,mode TEXT NOT NULL,palette TEXT NOT NULL,transparency INTEGER NOT NULL DEFAULT ${glassRange.defaultValue});
     CREATE TABLE IF NOT EXISTS custom_palettes (player TEXT PRIMARY KEY,fill TEXT NOT NULL,first_color TEXT NOT NULL,second_color TEXT NOT NULL);
@@ -54,9 +52,7 @@ export async function createMembership(db,now) {
     async deleteCode(code){return Boolean((await db.run('DELETE FROM membership_codes WHERE code=?',code)).changes);},
     async redeemCode(player,code){return db.transaction(async()=>{const record=await db.query('SELECT plan,redeemed_by FROM membership_codes WHERE code=?'+(db.kind==='postgres'?' FOR UPDATE':''),code);if(!record||record.redeemed_by||(await planStatus(player)).tier==='special')return false;const used=await db.run('UPDATE membership_codes SET redeemed_by=?,redeemed_at=? WHERE code=? AND redeemed_by IS NULL',player,now(),code);if(!used.changes)return false;await grant(player,record.plan);return true;});},
     async appearance(player){return (await db.query('SELECT mode,palette,transparency FROM appearances WHERE player=?',player))||{...defaultAppearance};},
-    async cosmetics(player){return Object.fromEntries((await db.all('SELECT item,expires_at FROM cosmetic_expiry WHERE player=? AND expires_at>?',player,now())).map(row=>[row.item,Number(row.expires_at)]));},
     async setAppearance(player,mode,palette,transparency){const existing=await db.query('SELECT transparency FROM appearances WHERE player=?',player);await db.run(`INSERT INTO appearances(player,mode,palette,transparency) VALUES(?,?,?,?) ON CONFLICT(player) DO UPDATE SET mode=excluded.mode,palette=excluded.palette,transparency=excluded.transparency`,player,mode,palette,transparency??existing?.transparency??glassRange.defaultValue);},
-    async grantCosmetic(player,item){await db.run(`INSERT INTO cosmetic_expiry(player,item,expires_at) VALUES(?,?,?) ON CONFLICT(player,item) DO UPDATE SET expires_at=excluded.expires_at`,player,item,now()+cosmeticDuration);},
     async newInvoice(player,plan){const payload='membership_'+randomUUID();await db.run('INSERT INTO membership_invoices(payload,player,plan,amount,created) VALUES(?,?,?,?,?)',payload,player,plan,paidPrices[plan],now());return payload;},
     async validateCheckout(payload,payment){const record=await db.query('SELECT * FROM membership_invoices WHERE payload=?',payload);if(!invoiceMatches(record,payment)||record.charge||now()-Number(record.created)>day)return false;const status=await planStatus(record.player);return status.tier!=='special'&&!(record.plan==='pro'&&status.tier==='pro');},
     async fulfill(payload,payment){return db.transaction(async()=>{const record=await db.query('SELECT * FROM membership_invoices WHERE payload=?'+(db.kind==='postgres'?' FOR UPDATE':''),payload);if(!invoiceMatches(record,payment)||!payment.charge||record.charge||await db.query('SELECT 1 FROM membership_invoices WHERE charge=?',payment.charge))return null;const status=await planStatus(record.player);if(status.tier==='special'||(record.plan==='pro'&&status.tier==='pro'))return null;await db.run('UPDATE membership_invoices SET charge=? WHERE payload=? AND charge IS NULL',payment.charge,payload);await grant(record.player,record.plan);return record.player;});}
