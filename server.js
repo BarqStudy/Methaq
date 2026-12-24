@@ -1,12 +1,11 @@
 import {defaultAcademicCalendar,universityTerms,universityEventTypes} from './public/academic-default.js';
 import express from 'express';
 import { createServer } from 'node:http';
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Server } from 'socket.io';
 import { Telegraf, Markup } from 'telegraf';
-import { items,glassRange,defaultAppearance,palettes,rewards,successReward,referralPoints,noteIcons } from './public/catalog.js';
+import { glassRange,defaultAppearance,palettes,specialties,noteIcons } from './public/catalog.js';
 import { createMembership } from './membership.js';
-import { roomInviteUrl } from './public/invite.js';
 import { UNIVERSITY_GROUP_IDS, UNIVERSITY_GROUPS_DATA, normalizeGroupLink } from './public/university-directory.js';
 import { createDatabase } from './database.js';
 
@@ -33,11 +32,6 @@ const dev = process.env.NODE_ENV !== 'production' &&
   (process.env.DEV_GUESTS === '1' || (!BOT_TOKEN && process.env.DEV_GUESTS === undefined));
 const db=await createDatabase();
 await db.exec(`
-  CREATE TABLE IF NOT EXISTS referrals (
-    invitee TEXT PRIMARY KEY, inviter TEXT NOT NULL, rewarded_room TEXT, created_at BIGINT NOT NULL DEFAULT 0
-  );
-  CREATE INDEX IF NOT EXISTS referrals_inviter ON referrals(inviter);
-  CREATE TABLE IF NOT EXISTS referral_codes(player TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE);
   CREATE TABLE IF NOT EXISTS telegram_students(id TEXT PRIMARY KEY,name TEXT NOT NULL,handle TEXT);
   CREATE TABLE IF NOT EXISTS academic_migrations(name TEXT PRIMARY KEY);
   CREATE TABLE IF NOT EXISTS academic_calendars(id TEXT PRIMARY KEY, name TEXT NOT NULL, subtitle TEXT NOT NULL, created_at BIGINT NOT NULL);
@@ -48,22 +42,13 @@ await db.exec(`
   CREATE TABLE IF NOT EXISTS university_group_links(id TEXT PRIMARY KEY, url TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS delegated_admins(id TEXT PRIMARY KEY);
   CREATE TABLE IF NOT EXISTS banned_students(id TEXT PRIMARY KEY, banned_by TEXT NOT NULL, banned_at BIGINT NOT NULL);
-  CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, points INTEGER DEFAULT 0, streak INTEGER DEFAULT 0,
-    last_day TEXT, inventory TEXT DEFAULT '{}', equipped TEXT DEFAULT '{}');
-  CREATE TABLE IF NOT EXISTS results(room TEXT, player TEXT, status TEXT, reward INTEGER, minutes INTEGER,
-    date TEXT DEFAULT '', goal_done INTEGER, forgiven INTEGER DEFAULT 0, old_streak INTEGER DEFAULT 0,
-    PRIMARY KEY(room,player));
-  CREATE INDEX IF NOT EXISTS results_player_date ON results(player,date);
-  CREATE TABLE IF NOT EXISTS live_rooms(id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at BIGINT NOT NULL);
-  CREATE TABLE IF NOT EXISTS point_grants(
-    id TEXT PRIMARY KEY,player TEXT NOT NULL,amount INTEGER NOT NULL,remaining INTEGER NOT NULL,
-    expires_at BIGINT NOT NULL,created_by TEXT NOT NULL,created_at BIGINT NOT NULL
+  CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, equipped TEXT DEFAULT '{}');
+  CREATE TABLE IF NOT EXISTS focus_sessions(
+    id TEXT PRIMARY KEY,player TEXT NOT NULL,minutes INTEGER NOT NULL,
+    subject_name TEXT,chapter INTEGER,appointment_id TEXT,
+    day TEXT NOT NULL,completed_at BIGINT NOT NULL
   );
-  CREATE INDEX IF NOT EXISTS point_grants_player_expiry ON point_grants(player,expires_at);
-  CREATE TABLE IF NOT EXISTS room_pairs(room TEXT PRIMARY KEY,first_player TEXT NOT NULL,second_player TEXT NOT NULL,started_at BIGINT NOT NULL);
-  CREATE INDEX IF NOT EXISTS room_pairs_players ON room_pairs(first_player,second_player);
-  CREATE TABLE IF NOT EXISTS outcome_views(room TEXT NOT NULL,player TEXT NOT NULL,seen_at BIGINT NOT NULL,PRIMARY KEY(room,player));
-  CREATE TABLE IF NOT EXISTS pending_direct_invites(recipient TEXT PRIMARY KEY,room TEXT NOT NULL,sender TEXT NOT NULL,minutes INTEGER NOT NULL,created_at BIGINT NOT NULL);
+  CREATE INDEX IF NOT EXISTS focus_sessions_player_day ON focus_sessions(player,day);
   DROP TABLE IF EXISTS study_notes;
   DROP TABLE IF EXISTS note_folders;
   CREATE TABLE IF NOT EXISTS text_notes(id TEXT PRIMARY KEY,player TEXT NOT NULL,body TEXT NOT NULL,note_date TEXT,created_at BIGINT NOT NULL);
@@ -75,7 +60,6 @@ try { await db.exec('ALTER TABLE banned_students ADD COLUMN removed INTEGER NOT 
 catch (error) { if (!/duplicate|already exists/i.test(error.message)) throw error; }
 try{await db.exec('ALTER TABLE players ADD COLUMN tour_seen INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE players ADD COLUMN starter_examples INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
-try{await db.exec('ALTER TABLE referrals ADD COLUMN created_at BIGINT NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE appointments ADD COLUMN notified INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec('ALTER TABLE appointments ADD COLUMN is_example INTEGER NOT NULL DEFAULT 0');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 try{await db.exec("ALTER TABLE text_notes ADD COLUMN icon TEXT NOT NULL DEFAULT 'notebook-pen'");}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
@@ -86,17 +70,20 @@ for (const column of ['snoozed_until','started_at','reminder_at']) {
 }
 try{await db.exec('ALTER TABLE appointments ADD COLUMN academic_event_id TEXT');}catch(error){if(!/duplicate|already exists/i.test(error.message))throw error;}
 await db.exec('CREATE UNIQUE INDEX IF NOT EXISTS appointments_player_academic ON appointments(player,academic_event_id)');
+// Solo-platform cleanup: drop remnants of duo sessions, the store, and points.
+for (const table of ['referrals','referral_codes','results','live_rooms','point_grants','room_pairs','outcome_views','pending_direct_invites','cosmetic_expiry']) {
+  await db.exec('DROP TABLE IF EXISTS '+table);
+}
+for (const column of ['points','streak','last_day','inventory']) {
+  try { await db.exec('ALTER TABLE players DROP COLUMN '+column); }
+  catch (error) { if (!/no such column|does not exist|unknown column/i.test(error.message)) throw error; }
+}
 const appointmentFields='id,title,details,due_at,completed,created_at,snoozed_until,started_at,is_example,academic_event_id,reminder_at';
 const appointmentReminderTime='coalesce(snoozed_until,reminder_at,due_at)';
 const app = express();
 export const http = createServer(app);
 const io = new Server(http, { pingInterval:4000, pingTimeout:4000, maxHttpBufferSize:1500000 });
-const rooms = new Map();
-const memberships = new Map();
-const newRoomCode=()=>{let code;do{code=randomBytes(4).toString('hex').toUpperCase();}while([...rooms.values()].some(room=>room.code===code));return code;};
-const minute = 60000;
 const validDuration=value=>Number.isInteger(value)&&value>=5&&value<=180&&value%5===0;
-const sessionBreak=value=>value<=25?5:value<=50?10:value<=90?12:value<=120?15:20;
 export const clock = { now: Date.now };
 const membership = await createMembership(db,() => clock.now());
 const fail = (message) => { throw new Error(message); };
@@ -143,12 +130,6 @@ await transaction(async()=>{
   }
 });
 
-// Marathon tickets were replaced by membership access. Refund any remaining inventory once.
-for(const player of await db.all('SELECT id,inventory FROM players')) {
-  const inventory=JSON.parse(player.inventory||'{}');
-  if(inventory.marathon>0){await run('UPDATE players SET points=points+?,inventory=? WHERE id=?',inventory.marathon*items.marathon[2],JSON.stringify({...inventory,marathon:undefined}),player.id);}
-}
-
 const accountRestriction=id=>query('SELECT removed FROM banned_students WHERE id=?',id);
 const isBanned=async id=>Boolean(await accountRestriction(id));
 const adminRole=async id=>admins.has(id)?'owner':(await query('SELECT 1 FROM delegated_admins WHERE id=?',id))?'admin':null;
@@ -160,24 +141,6 @@ const findStudents=phrase=>db.all(`SELECT student.id,student.name,student.handle
 const bannedMessage = 'حُظر هذا الحساب من استخدام ميثاق.';
 const removedMessage = 'أُزيل هذا الحساب من ميثاق.';
 let adminQueue = Promise.resolve();
-async function expirePointGrants(player) {
-  const condition=player?' AND player=?':'';
-  const args=player?[clock.now(),player]:[clock.now()];
-  const expired=await db.all(`SELECT player,sum(remaining) AS amount FROM point_grants WHERE expires_at<=? AND remaining>0${condition} GROUP BY player`,...args);
-  if(!expired.length)return [];
-  await transaction(async()=>{
-    for(const row of expired){const amount=Number(row.amount);await run('UPDATE players SET points=CASE WHEN points>? THEN points-? ELSE 0 END WHERE id=?',amount,amount,row.player);}
-    await run(`DELETE FROM point_grants WHERE expires_at<=?${condition}`,...args);
-  });
-  return expired.map(row=>row.player);
-}
-async function consumeTemporaryPoints(player,amount){
-  let left=amount;
-  const grants=await db.all('SELECT id,remaining FROM point_grants WHERE player=? AND expires_at>? AND remaining>0 ORDER BY expires_at,created_at',player,clock.now());
-  for(const grant of grants){if(!left)break;const used=Math.min(left,Number(grant.remaining));await run('UPDATE point_grants SET remaining=remaining-? WHERE id=?',used,grant.id);left-=used;}
-}
-await expirePointGrants();
-setInterval(async()=>{try{for(const id of await expirePointGrants())await updatePlayer(id);}catch(error){console.error('تعذّر إنهاء النقاط المؤقتة.',error.message);}},60000).unref();
 let appointmentNotifierBusy=false;
 export async function notifyDueAppointments() {
   if (!bot || appointmentNotifierBusy) return;
@@ -205,88 +168,45 @@ setInterval(()=>notifyDueAppointments().catch(error=>console.error('تعذّر �
 async function updatePlayer(id) {
   if (!await query('SELECT 1 FROM players WHERE id=?',id)) return;
   io.to('player:'+id).emit('profile',await profile(id));
-  const room = rooms.get(memberships.get(id));
-  if (room) await send(room);
 }
 
-async function canRefer(id, inviter) {
-  return id!==inviter && telegramIdPattern.test(id) && telegramIdPattern.test(inviter) &&
-    !await query("SELECT 1 FROM results WHERE player=? AND status='success' LIMIT 1",id);
-}
-async function attachAndRewardReferral(invitee,inviter){
-  if(!await canRefer(invitee,inviter))return false;
-  return transaction(async()=>{
-    const now=clock.now();
-    const saudiOffset=3*60*60*1000;
-    const dayStart=now-((now+saudiOffset)%86400000);
-    const used=Number((await query('SELECT count(*) AS total FROM referrals WHERE inviter=? AND created_at>=?',inviter,dayStart))?.total||0);
-    if(used>=3)return 'daily-limit';
-    const attached=await run("INSERT INTO referrals(invitee,inviter,rewarded_room,created_at) VALUES(?,?,?,?) ON CONFLICT(invitee) DO NOTHING",invitee,inviter,'JOINED',now);
-    if(!attached.changes)return false;
-    await run('UPDATE players SET points=points+? WHERE id IN (?,?)',referralPoints,invitee,inviter);
-    return true;
-  });
-}
-
-async function referralCode(id) {
-  let row = await query('SELECT code FROM referral_codes WHERE player=?',id);
-  while (!row) {
-    const code = 'REF-'+randomBytes(5).toString('hex').toUpperCase();
-    await run('INSERT INTO referral_codes(player,code) VALUES(?,?) ON CONFLICT DO NOTHING',id,code);
-    row = await query('SELECT code FROM referral_codes WHERE player=?',id);
-  }
-  return row.code;
-}
+const saudiDayKey = value => new Intl.DateTimeFormat('en-CA',{calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Riyadh'}).format(new Date(value));
 
 async function analytics(id) {
-  const now = clock.now();
-  const days = Array.from({length:7},(_,i)=>new Date(now-(6-i)*86400000).toISOString().slice(0,10));
-  const [activity,outbound,code,linked,leaders]=await Promise.all([
-    db.all(`SELECT substr(date,1,10) AS day, sum(minutes) AS minutes FROM results WHERE player=? AND status='success' AND date>=? GROUP BY day`,id,days[0]),
-    query('SELECT count(*) AS invited,count(rewarded_room) AS rewarded FROM referrals WHERE inviter=?',id),
-    query('SELECT code FROM referral_codes WHERE player=?',id),
-    query('SELECT 1 FROM referrals WHERE invitee=?',id),
-    db.all(`SELECT pairs.first_player,pairs.second_player,pairs.sessions,coalesce(a.name,'طالب ميثاق') AS first_name,coalesce(b.name,'طالب ميثاق') AS second_name FROM (SELECT first_player,second_player,count(*) AS sessions FROM room_pairs GROUP BY first_player,second_player ORDER BY sessions DESC LIMIT 10) pairs LEFT JOIN telegram_students a ON a.id=pairs.first_player LEFT JOIN telegram_students b ON b.id=pairs.second_player ORDER BY pairs.sessions DESC`)
-  ]);
+  const sessions = await db.all(
+    'SELECT minutes,subject_name,chapter,day,completed_at FROM focus_sessions WHERE player=? ORDER BY completed_at DESC LIMIT 500', id);
+  const today = saudiDayKey(clock.now());
+  const days = Array.from({length:7},(_,i)=>{
+    const date=new Date(today+'T12:00:00Z'); date.setUTCDate(date.getUTCDate()-(6-i));
+    return date.toISOString().slice(0,10);
+  });
   return {
-    weekly: days.map(day=>({day,minutes:Number(activity.find(entry=>entry.day===day)?.minutes || 0)})),
-    referrals: { invited:Number(outbound.invited),rewarded:Number(outbound.rewarded),code:code?.code,linked:Boolean(linked) },
-    leaderboard:leaders.map(row=>({...row,sessions:Number(row.sessions)}))
+    weekly: days.map(day=>({day,minutes:sessions.filter(s=>s.day===day).reduce((sum,s)=>sum+Number(s.minutes),0)})),
+    focusSessions: sessions.map(s=>({minutes:Number(s.minutes),subjectName:s.subject_name,chapter:s.chapter,day:s.day,completedAt:Number(s.completed_at)}))
   };
 }
 
 async function profile(id, includeAnalytics=true) {
-  const [player,stats,history,plan,cosmetics,appearance,referral,analysis,pointExpiry]=await Promise.all([
-    query('SELECT * FROM players WHERE id=?',id),
-    query(`SELECT count(*) FILTER (WHERE status='success') AS completed,coalesce(sum(minutes) FILTER (WHERE status='success'),0) AS minutes,count(*) FILTER (WHERE status='left' AND forgiven=0) AS left FROM results WHERE player=?`,id),
-    db.all('SELECT * FROM results WHERE player=? ORDER BY date DESC LIMIT 20',id),
-    membership.planStatus(id),membership.cosmetics(id),membership.appearance(id),
-    query('SELECT count(*) AS referrals FROM referrals WHERE rewarded_room IS NOT NULL AND (inviter=? OR invitee=?)',id,id),
-    includeAnalytics?analytics(id):Promise.resolve(null),
-    db.all('SELECT remaining,expires_at FROM point_grants WHERE player=? AND expires_at>? AND remaining>0 ORDER BY expires_at',id,clock.now())
+  const [player,stats,plan,appearance,analysis] = await Promise.all([
+    query('SELECT id,equipped,tour_seen,starter_examples FROM players WHERE id=?',id),
+    query('SELECT count(*) AS completed,coalesce(sum(minutes),0) AS minutes FROM focus_sessions WHERE player=?',id),
+    membership.planStatus(id), membership.appearance(id),
+    includeAnalytics ? analytics(id) : Promise.resolve(null)
   ]);
-  const today = new Date(clock.now()).toISOString().slice(0,10);
-  const yesterday = new Date(clock.now()-86400000).toISOString().slice(0,10);
-  const streak = [today,yesterday].includes(player.last_day) ? player.streak : 0;
-   appearance.custom = await membership.customPalette(id);
-  const inventory = JSON.parse(player.inventory);
-  const equipped = JSON.parse(player.equipped);
-  for(const slot of ['theme','decoration','celebration','title','frame'])if(equipped[slot]&&!items[equipped[slot]])delete equipped[slot];
-  if (equipped.title && equipped.frame) delete equipped.frame;
+  appearance.custom = await membership.customPalette(id);
+  let equipped = {};
+  try { equipped = JSON.parse(player?.equipped || '{}'); } catch { equipped = {}; }
+  equipped = specialties[equipped.decoration] ? {decoration:equipped.decoration} : {};
   const role = await adminRole(id);
-  return { ...player, tourSeen:Boolean(player.tour_seen), streak, inventory, equipped, plan, cosmetics, appearance, now:clock.now(),
+  return {
+    id, tourSeen:Boolean(player?.tour_seen), starter_examples:Boolean(player?.starter_examples),
+    equipped, plan, appearance, now:clock.now(),
     admin:Boolean(role), adminRole:role, adminAccess:adminAccess(id,role),
-    referralBonus:Number(referral.referrals)*referralPoints,
-    ...(analysis||{}), pointGrants:pointExpiry.map(row=>({amount:Number(row.remaining),expiresAt:Number(row.expires_at)})),pointExpiry:pointExpiry[0]?.expires_at?Number(pointExpiry[0].expires_at):null,completed:Number(stats.completed),minutes:Number(stats.minutes),left:Number(stats.left),
-    reliability: Number(stats.completed)+Number(stats.left) ? Math.round(100*Number(stats.completed)/(Number(stats.completed)+Number(stats.left))) : 100, history };
+    completed:Number(stats?.completed || 0), minutes:Number(stats?.minutes || 0),
+    ...(analysis || {})
+  };
 }
 
-async function use(id, item) {
-  const { inventory } = await profile(id);
-  if (!inventory[item]) fail('هذا العنصر غير متوفر في مخزونك.');
-  inventory[item]--;
-  await run('UPDATE players SET inventory=? WHERE id=?', JSON.stringify(inventory), id);
-}
 
 function authenticate(auth = {}) {
   if (BOT_TOKEN && typeof auth.initData === 'string' && auth.initData) {
@@ -307,101 +227,6 @@ function authenticate(auth = {}) {
   fail('افتح ميثاق التركيز من تطبيق تليجرام.');
 }
 
-const roomSaveTimes=new WeakMap();
-async function saveRoom(room,force=false) {
-  if(!force&&clock.now()-(roomSaveTimes.get(room)||0)<5000)return;
-  roomSaveTimes.set(room,clock.now());
-  await run(`INSERT INTO live_rooms(id,state,updated_at) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,updated_at=excluded.updated_at`,room.id,JSON.stringify(room),clock.now());
-}
-
-async function send(room) {
-  io.to(room.id).emit('room',{...room,now:clock.now(),members:room.members.map(member=>({...member,equipped:member.equipped||{}}))});
-  saveRoom(room).catch(error=>console.error('تعذّر حفظ الغرفة.',error.message));
-}
-
-async function finish(room, leaving) {
-  if (room.phase !== 'active') return;
-  const now = clock.now();
-  await transaction(async() => {
-    for (const p of room.members) {
-      const current = await profile(p.id,false);
-      const status = !leaving ? 'success' : leaving === p.id ? 'left' : 'steadfast';
-      const reward = status === 'success' ? successReward : status === 'left' ? -Math.min(rewards.withdrawal,current.points) : rewards.steadfast;
-      const today = new Date(now).toISOString().slice(0,10);
-      const streak = status === 'success' ? current.streak + Number(current.last_day !== today) : status === 'left' ? 0 : current.streak;
-      if(reward<0)await consumeTemporaryPoints(p.id,-reward);
-      await run('UPDATE players SET points=points+?, streak=?, last_day=? WHERE id=?', reward, streak, status === 'success' ? today : current.last_day, p.id);
-      const date = new Date(now).toISOString().replace('T',' ').slice(0,19);
-      await run('INSERT INTO results(room,player,status,reward,minutes,old_streak,date) VALUES(?,?,?,?,?,?,?) ON CONFLICT(room,player) DO NOTHING',room.id,p.id,status,reward,room.minutes,current.streak,date);
-    }
-  });
-  room.phase = 'outcome';
-  room.outcomeType=leaving?'withdrawal':'success';
-  room.finished = now;
-  delete room.breakUntil;
-  await saveRoom(room,true);
-  await Promise.all(room.members.map(async player=>io.to('player:'+player.id).emit('profile',await profile(player.id))));
-  await send(room);
-  for(const member of room.members){if(io.sockets.adapter.rooms.get('player:'+member.id)?.size)await run('INSERT INTO outcome_views(room,player,seen_at) VALUES(?,?,?) ON CONFLICT(room,player) DO NOTHING',room.id,member.id,clock.now());}
-}
-
-async function tick(room, now) {
-  if (room.phase !== 'active') return;
-  if (now >= room.endAt) return finish(room);
-  if (now < room.startsAt || now < room.pauseUntil) return;
-  await send(room);
-}
-
-let ticking=false;
-setInterval(async() => {
-  if(ticking)return; ticking=true;
-  const now = clock.now();
-  try { for (const [id,room] of rooms) {
-    if ((room.finished && now-room.finished > 86400000) || (room.phase === 'lobby' && now-room.created > 86400000)) {
-      rooms.delete(id);
-      for (const p of room.members) if (memberships.get(p.id) === id) memberships.delete(p.id);
-      await run('DELETE FROM live_rooms WHERE id=?',id);
-    } else await tick(room, now);
-  }} finally {ticking=false;}
-}, 1000).unref();
-
-async function leaveWaitingRoom(room, id) {
-  const playerRoom = 'player:'+id;
-  if (room?.phase !== 'lobby') return;
-  if (room.members[0].id === id) {
-    for (const member of room.members) {
-      memberships.delete(member.id);
-      io.to('player:'+member.id).emit('room',null);
-    }
-    io.in(room.id).socketsLeave(room.id);
-    rooms.delete(room.id);
-    await run('DELETE FROM live_rooms WHERE id=?',room.id);
-    return;
-  }
-  room.members = room.members.filter(p => p.id !== id);
-  for (const p of room.members) p.ready = false;
-  memberships.delete(id);
-  io.in(playerRoom).socketsLeave(room.id);
-  io.to(playerRoom).emit('room',null);
-  if (!room.members.length){rooms.delete(room.id);await run('DELETE FROM live_rooms WHERE id=?',room.id);}else await send(room);
-}
-
-async function dismissOutcome(room,id){
-  if(room?.phase!=='outcome')return;
-  room.dismissed ||= [];
-  if(!room.dismissed.includes(id))room.dismissed.push(id);
-  await run('INSERT INTO outcome_views(room,player,seen_at) VALUES(?,?,?) ON CONFLICT(room,player) DO NOTHING',room.id,id,clock.now());
-  memberships.delete(id);
-  const playerRoom='player:'+id;
-  io.in(playerRoom).socketsLeave(room.id);
-  io.to(playerRoom).emit('room',null);
-  if(room.members.every(member=>room.dismissed.includes(member.id))){rooms.delete(room.id);await run('DELETE FROM live_rooms WHERE id=?',room.id);}
-  else await saveRoom(room,true);
-}
-
-for(const row of await db.all('SELECT state FROM live_rooms')){
-  try{const room=JSON.parse(row.state);if(room?.id&&room?.members){const changed=!/^[A-F0-9]{8}$/.test(room.code);if(changed)room.code=newRoomCode();await Promise.all(room.members.map(async member=>{delete member.exitAt;delete member.checkUntil;delete member.nextCheck;delete member.activity;member.equipped=JSON.parse((await query('SELECT equipped FROM players WHERE id=?',member.id))?.equipped||'{}');if(!room.dismissed?.includes(member.id))memberships.set(member.id,room.id);}));rooms.set(room.id,room);if(changed)await saveRoom(room,true);}}catch{/* Ignore corrupt room snapshots. */}
-}
 
 io.use(async(socket,next) => {
   try {
@@ -444,10 +269,9 @@ io.on('connection', async(socket) => {
       id
     )
   }));
-  await Promise.all([
-    telegramIdPattern.test(id)?run(`INSERT INTO telegram_students(id,name,handle) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,handle=excluded.handle`,id,user.name,user.handle||null):Promise.resolve(),
-    telegramIdPattern.test(id)?referralCode(id):Promise.resolve()
-  ]);
+  if (telegramIdPattern.test(id)) {
+    await run(`INSERT INTO telegram_students(id,name,handle) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,handle=excluded.handle`,id,user.name,user.handle||null);
+  }
   const playerRoom = 'player:'+id;
   await socket.join(playerRoom);
   const restriction = await accountRestriction(id);
@@ -456,29 +280,9 @@ io.on('connection', async(socket) => {
     socket.disconnect(true);
     return;
   }
-  const current = () => rooms.get(memberships.get(id));
-  const previous = current();
-  if (previous) {
-    const alreadySeen=previous.phase==='outcome'&&(await query('SELECT 1 FROM outcome_views WHERE room=? AND player=?',previous.id,id)||clock.now()-Number(previous.finished||0)>60000);
-    if(alreadySeen)await dismissOutcome(previous,id);
-    else{
-      socket.join(previous.id);
-      await tick(previous,clock.now());
-      await send(previous);
-      if(previous.phase==='outcome')await run('INSERT INTO outcome_views(room,player,seen_at) VALUES(?,?,?) ON CONFLICT(room,player) DO NOTHING',previous.id,id,clock.now());
-    }
-  }
   const syncProfile=async()=>io.to(playerRoom).emit('profile',await profile(id));
   const initialProfile=await profile(id,false);
   socket.emit('hello',{user,profile:initialProfile,bot:BOT_USERNAME,shortName:APP_SHORT_NAME});
-  const pendingInvite=await query('SELECT * FROM pending_direct_invites WHERE recipient=?',id);
-  if(pendingInvite){
-    const invitedRoom=rooms.get(pendingInvite.room);
-    if(invitedRoom?.phase==='lobby'&&invitedRoom.members.length===1){
-      socket.emit('directInvite',{code:invitedRoom.id,name:pendingInvite.sender,minutes:Number(pendingInvite.minutes)});
-    }
-    await run('DELETE FROM pending_direct_invites WHERE recipient=?',id);
-  }
   analytics(id).then(details=>socket.connected&&socket.emit('profile',{...initialProfile,...details,now:clock.now()})).catch(error=>console.error('تعذّر تحميل تفاصيل الحساب.',error.message));
 
   function action(event, fn) {
@@ -713,65 +517,10 @@ io.on('connection', async(socket) => {
         ON CONFLICT(id) DO UPDATE SET banned_by=excluded.banned_by,banned_at=excluded.banned_at,removed=excluded.removed`,student,id,clock.now(),Number(removed));
       io.to('player:'+student).emit('banned',removed?removedMessage:bannedMessage);
       io.in('player:'+student).disconnectSockets(true);
-      await leaveWaitingRoom(rooms.get(memberships.get(student)),student);
     } else await run('DELETE FROM banned_students WHERE id=?',student);
     return {ok:true};
   });
-  let nextInviteAt = 0;
-  socket.on('prepareInvite', async (_payload, ack) => {
-    if (typeof ack !== 'function') return;
-    const telegramId = Number(id);
-    if (!bot || !Number.isSafeInteger(telegramId) || telegramId <= 0) {
-      return ack({ error:'أرسل الدعوة من داخل تطبيق تليجرام.' });
-    }
-    const room = current();
-    if (room?.phase !== 'lobby' || room.members.length !== 1) {
-      return ack({ error:'الدعوة متاحة عندما تكون الغرفة بانتظار شريك.' });
-    }
-    const url = roomInviteUrl({ bot:BOT_USERNAME, shortName:APP_SHORT_NAME, code:room.id });
-    if (!url) return ack({ error:'تعذّر تجهيز الدعوة. تحقّق من اسم البوت في الاستضافة.' });
-    if (clock.now() < nextInviteAt) return ack({ error:'انتظر قليلًا قبل إعادة المحاولة.' });
-    nextInviteAt = clock.now()+10000;
-    try {
-      const prepared = await bot.telegram.callApi('savePreparedInlineMessage', {
-        user_id:telegramId,
-        allow_user_chats:true,
-        result:{
-          type:'article',
-          id:room.id,
-          title:'دعوة إلى ميثاق التركيز',
-          input_message_content:{ message_text:'انضم إليّ في جلسة تركيز ثنائية لمدة '+room.minutes+' دقيقة.' },
-          reply_markup:{ inline_keyboard:[[{ text:'انضمام', url }]] }
-        }
-      }, { signal:AbortSignal.timeout(8000) });
-      if (current() !== room || room.phase !== 'lobby' || room.members.length !== 1) {
-        return ack({ error:'تغيّرت حالة الغرفة. افتح غرفة جديدة لإرسال دعوة.' });
-      }
-      nextInviteAt = 0;
-      ack({ messageId:prepared.id });
-    } catch {
-      ack({ error:'تعذّر تجهيز رسالة الدعوة من تليجرام. جرّب بعد قليل.' });
-    }
-  });
-  action('claimReferral', async({code}) => {
-    const normalized = typeof code==='string' ? code.trim().toUpperCase() : '';
-    if (!/^REF-[A-F0-9]{10}$/.test(normalized)) fail('اكتب كود الدعوة الذي يبدأ بـ REF-.');
-    const inviter = (await query('SELECT player FROM referral_codes WHERE code=?',normalized))?.player;
-    if (!inviter || await isBanned(inviter)) fail('كود الدعوة غير متاح.');
-    if (id===inviter) fail('استخدم كود صديقك.');
-    const linked = await query('SELECT inviter FROM referrals WHERE invitee=?',id);
-    if (linked) fail('يمكن لكل حساب تفعيل كود دعوة واحد فقط.');
-    if (!await canRefer(id,inviter)) fail('أدخل كود الدعوة قبل إكمال جلستك الأولى.');
-    const attached=await attachAndRewardReferral(id,inviter);
-    if(attached==='daily-limit')fail('وصل هذا الكود إلى الحد اليومي: 3 استخدامات. جرّب غدًا.');
-    if(attached!==true)fail('تعذر تفعيل كود الدعوة. حاول مرة أخرى.');
-    await syncProfile();
-    io.to('player:'+inviter).emit('profile',await profile(inviter));
-  });
-  action('refreshProfile', async() => {
-    await syncProfile();
-    if (current()) await send(current());
-  });
+  action('refreshProfile', async() => { await syncProfile(); });
   action('completeTour',async()=>{await run('UPDATE players SET tour_seen=1 WHERE id=?',id);});
   action('appearance', async({mode,palette,transparency}) => {
     if (!['dark','light'].includes(mode) || !Object.hasOwn(palettes,palette)) fail('المظهر غير متاح.');
@@ -793,8 +542,7 @@ io.on('connection', async(socket) => {
       await membership.setAppearance(id,mode,defaultAppearance.palette,defaultAppearance.transparency);
       await run('UPDATE players SET equipped=? WHERE id=?',JSON.stringify(equipped),id);
     });
-    const room=current();const member=room?.members.find(entry=>entry.id===id);if(member)member.equipped={...equipped};
-    await syncProfile();if(room)await send(room);
+    await syncProfile();
   });
 
   action('customPalette', async({fill,first,second}) => {
@@ -806,181 +554,27 @@ io.on('connection', async(socket) => {
     });
     await syncProfile();
   });
-  async function enter(room, goal) {
-    const old = current();
-    if (old && old.phase !== 'outcome') fail('أكمل غرفتك الحالية أولًا.');
-    if (old) io.in(playerRoom).socketsLeave(old.id);
-    const equipped=JSON.parse((await query('SELECT equipped FROM players WHERE id=?',id))?.equipped||'{}');
-    const tier=(await membership.planStatus(id)).tier;
-    room.members.push({ id, name:user.name, photo:user.photo, goal, ready:false, activity:clock.now(),equipped,tier });
-    memberships.set(id,room.id);
-    io.in(playerRoom).socketsJoin(room.id);
-    await send(room);
-  }
-  const goalText = (value) => {
-    const goal = String(value || '').trim().slice(0,160);
-    return goal || 'جلسة تركيز';
-  };
-  action('create', async({ minutes, goal, pact }) => {
-    if (!validDuration(minutes)) fail('اختر مدة بين 5 و180 دقيقة بمضاعفات 5.');
-    const roomId=randomUUID().replaceAll('-','');
-    const room = { id:roomId, code:newRoomCode(), phase:'lobby', created:clock.now(),
-      minutes, pact:String(pact || '').trim().slice(0,160), members:[] };
-    rooms.set(room.id,room);
-    await enter(room,goalText(goal));
-  });
-  action('join', async({ code, goal }) => {
-    const normalized = typeof code==='string' ? code.trim().toUpperCase() : '';
-    const room = rooms.get(normalized.toLowerCase()) || (/^[A-F0-9]{8}$/.test(normalized)
-      ? [...rooms.values()].find(room=>room.code===normalized) : null);
-    if(room?.members.some(member=>member.id===id)){
-      memberships.set(id,room.id);io.in(playerRoom).socketsJoin(room.id);await send(room);return {own:true};
-    }
-    if (!room || room.phase !== 'lobby' || room.members.length >= 2) fail('الغرفة ممتلئة أو انتهت صلاحية الدعوة.');
-    const inviter = room.members[0].id;
-    await enter(room,goalText(goal));
-    if(await attachAndRewardReferral(id,inviter)===true){await syncProfile();io.to('player:'+inviter).emit('profile',await profile(inviter));}
-  });
-  let nextDirectInvite = 0;
-  action('directInvite', async({handle}) => {
-    const room = current();
-    if (room?.phase!=='lobby' || room.members.length!==1) fail('الدعوة متاحة عندما تكون الغرفة بانتظار شريك.');
-    const target = typeof handle==='string' ? handle.trim().replace(/^@/,'').toLowerCase() : '';
-    if (!/^[a-z0-9_]{5,32}$/.test(target)) fail('اكتب اسم مستخدم تليجرام.');
-    const recipient=await query('SELECT id FROM telegram_students WHERE handle=?',target);
-    if(!recipient)fail('هذا الحساب لم يفتح ميثاق من قبل. أرسل له الرابط أولًا.');
-    if(recipient.id===id)fail('لا يمكنك دعوة حسابك نفسه.');
-    const recipientRoom=rooms.get(memberships.get(recipient.id));
-    if (recipientRoom && recipientRoom.phase!=='outcome') fail('شريكك موجود في غرفة أخرى.');
-    if (clock.now() < nextDirectInvite) fail('انتظر قليلًا قبل إرسال دعوة أخرى.');
-    nextDirectInvite = clock.now()+5000;
-    const targetRoom='player:'+recipient.id;
-    if(io.sockets.adapter.rooms.get(targetRoom)?.size){
-      io.to(targetRoom).emit('directInvite',{code:room.id,name:user.name,minutes:room.minutes});
-      await run('DELETE FROM pending_direct_invites WHERE recipient=?',recipient.id);
-    }else{
-      await run(`INSERT INTO pending_direct_invites(recipient,room,sender,minutes,created_at) VALUES(?,?,?,?,?) ON CONFLICT(recipient) DO UPDATE SET room=excluded.room,sender=excluded.sender,minutes=excluded.minutes,created_at=excluded.created_at`,recipient.id,room.id,user.name,room.minutes,clock.now());
-    }
-  });
-  action('leaveLobby', () => leaveWaitingRoom(current(),id));
-  action('dismissOutcome',()=>dismissOutcome(current(),id));
-  action('outcomeBreak',async()=>{
-    const room=current();
-    if(room?.phase!=='outcome'||room.outcomeType!=='success')fail('الاستراحة غير متاحة الآن.');
-    if(!room.breakUntil||room.breakUntil<=clock.now())room.breakUntil=clock.now()+sessionBreak(room.minutes)*minute;
-    await saveRoom(room,true);await send(room);
-  });
-  action('ready', async() => {
-    const room = current();
-    if (room?.phase !== 'lobby') return;
-    const p = room.members.find(p => p.id === id);
-    const starting = room.members.length === 2 && room.members.every(m => m.id === id || m.ready);
-    if (starting && room.members.some(member => !io.sockets.adapter.rooms.get('player:'+member.id)?.size)) {
-      fail('بانتظار عودة شريكك للاتصال.');
-    }
-    p.ready = true;
-    if (starting) {
-      room.phase = 'active';
-      room.startsAt = clock.now()+3000;
-      room.endAt = room.startsAt+room.minutes*minute;
-      const pairIds=room.members.map(member=>member.id).sort();
-      await run('INSERT INTO room_pairs(room,first_player,second_player,started_at) VALUES(?,?,?,?) ON CONFLICT(room) DO NOTHING',room.id,pairIds[0],pairIds[1],clock.now());
-    }
-    await send(room);
-  });
-  async function active() {
-    const room = current();
-    if (room) await tick(room,clock.now());
-    if (room?.phase !== 'active') fail('الجلسة غير نشطة.');
-    return [room,room.members.find(p => p.id === id),room.members.find(p => p.id !== id)];
-  }
-  action('presence',()=>{});
-  action('activity',()=>{});
-  action('withdraw', async() => { const [room] = await active(); await finish(room,id); });
-  action('signal', async({item}) => {
-    const room = current();
-    if (item === 'horn' && (room?.phase !== 'outcome' || !(await profile(id)).history.some(r=>r.room===room.id && r.status==='success'))) fail('بوق الفوز متاح بعد إتمام الجلسة.');
-    const [,p,partner] = item === 'horn' ? [room, room.members.find(m=>m.id===id),room.members.find(m=>m.id!==id)] : await active();
-    if (clock.now()-(p.lastSignal || 0)<10000) fail('انتظر قليلًا قبل إرسال تنبيه آخر.');
-    if (['zap','coffee','horn'].includes(item)) await use(id,item);
-    else fail('تفاعل غير صالح.');
-    p.lastSignal=clock.now();
-    io.to('player:'+partner.id).emit('signal',item);
-    if(['zap','coffee','horn'].includes(item))io.to(room.id).emit('giftMoment',{item,from:p.name,to:partner.name});
-    await saveRoom(room);await syncProfile();
-  });
-  action('requestPause', async() => {
-    const [room] = await active();
-    if (clock.now() < room.startsAt || (room.premiumPauseUsed && !(await profile(id)).inventory.pause) || room.pauseUntil > clock.now() || room.pauseRequest?.until > clock.now()) fail('الاستراحة غير متاحة الآن.');
-    room.pauseRequest = { id, until:clock.now()+30000 };
-    await send(room);
-  });
-  action('answerPause', async({accept}) => {
-    const [room] = await active();
-    const request = room.pauseRequest;
-    if (!request || request.id === id || request.until < clock.now()) fail('انتهت صلاحية طلب الاستراحة.');
-    if (accept === true) {
-      if (!room.premiumPauseUsed) room.premiumPauseUsed = true;
-      else await use(request.id,'pause');
-      room.pauseUntil = clock.now()+3*minute;
-      room.endAt += 3*minute;
-      io.to('player:'+request.id).emit('profile',await profile(request.id));
-    }
-    room.pauseRequest = null;
-    await send(room);
-  });
-  action('buy', async({item,quantity=1}) => {
-    if (!Object.hasOwn(items,item) || item==='marathon') fail('العنصر غير موجود.');
-    const [category,,cost] = items[item];
-    const { points,inventory,cosmetics } = await profile(id);
-    if ([1,2,4].includes(category)) fail('العنصر متاح مجانًا.');
-    const total = cost*quantity;
-    const stackable = category===0 || category===3;
-    if (!Number.isSafeInteger(quantity) || quantity<1 || (!stackable && quantity!==1) || !Number.isSafeInteger(total)) fail('الكمية غير صالحة.');
-    if (points < total) fail('رصيدك لا يكفي لهذا العنصر.');
-    if (([1,4,5].includes(category) && inventory[item]) || (category === 2 && cosmetics[item])) fail('هذا العنصر موجود في مخزونك.');
-    const nextCount = category===2 ? 1 : (inventory[item] || 0)+quantity;
-    if (!Number.isSafeInteger(nextCount)) fail('الكمية غير صالحة.');
-    inventory[item] = nextCount;
-    await transaction(async() => {
-      if (category === 2) await membership.grantCosmetic(id,item);
-      await consumeTemporaryPoints(id,total);
-      await run('UPDATE players SET points=points-?,inventory=? WHERE id=?',total,JSON.stringify(inventory),id);
-    });
-    await syncProfile();
-  });
   action('equip', async({item}) => {
-    if (!Object.hasOwn(items,item) || ![1,2,4,5].includes(items[item][0])) fail('العنصر غير متاح.');
-    const { inventory,cosmetics } = await profile(id);
-    const category = items[item][0];
-    if (!([1,2,4].includes(category)) && !(category === 2 ? cosmetics[item] : inventory[item])) fail('العنصر غير متاح.');
-    const equipped = JSON.parse((await query('SELECT equipped FROM players WHERE id=?',id)).equipped);
-    const slot = category === 5 ? 'celebration' : category === 4 ? 'decoration' : category === 1 ? 'theme' : item === 'frame' ? 'frame' : 'title';
-    if (equipped[slot]===item) equipped[slot]=null;
-    else {
-      if (category===2) delete equipped[slot==='title'?'frame':'title'];
-      equipped[slot]=item;
-    }
+    if (!Object.hasOwn(specialties,item)) fail('الثيم غير متاح.');
+    const row = await query('SELECT equipped FROM players WHERE id=?',id);
+    let equipped = {};
+    try { equipped = JSON.parse(row?.equipped || '{}'); } catch { equipped = {}; }
+    equipped = equipped.decoration === item ? {} : {decoration:item};
     await run('UPDATE players SET equipped=? WHERE id=?',JSON.stringify(equipped),id);
-    const room=current();const member=room?.members.find(entry=>entry.id===id);if(member)member.equipped={...equipped};
-    await syncProfile();
-    if (current()) await send(current());
-  });
-  action('result', async({done}) => {
-    const room = current();
-    if (room?.phase !== 'outcome' || typeof done !== 'boolean') return;
-    await run("UPDATE results SET goal_done=? WHERE room=? AND player=? AND status='success'",Number(done),room.id,id);
     await syncProfile();
   });
-  action('protect', async({item}) => {
-    if (!['shield','eraser'].includes(item)) fail('عنصر غير صالح.');
-    const last = (await profile(id)).history[0];
-    if (last?.status !== 'left' || (item === 'eraser' && last.forgiven)) fail('لا يوجد انسحاب حديث لمعالجته.');
+  action('recordFocusSession', async({sessionId,minutes,subjectName,chapter,appointmentId,completedAt}) => {
+    if (typeof sessionId !== 'string' || !/^[a-zA-Z0-9-]{8,80}$/.test(sessionId)) fail('الجلسة غير صالحة.');
+    if (!validDuration(minutes)) fail('مدة الجلسة غير صالحة.');
+    const subject = typeof subjectName === 'string' ? subjectName.trim().slice(0,80) : null;
+    const chapterNumber = Number.isInteger(chapter) && chapter >= 1 && chapter <= 100 ? chapter : null;
+    const appointment = typeof appointmentId === 'string' && appointmentId.length <= 80 ? appointmentId : null;
+    const completed = Number.isFinite(Number(completedAt)) ? Math.min(clock.now(), Math.max(0, Math.round(Number(completedAt)))) : clock.now();
     await transaction(async() => {
-      if (item === 'shield' && (!last.old_streak || (await profile(id)).streak)) fail('لا توجد سلسلة لاستعادتها.');
-      await use(id,item);
-      if (item === 'shield') await run('UPDATE players SET streak=? WHERE id=?',last.old_streak,id);
-      else await run('UPDATE results SET forgiven=1 WHERE room=? AND player=?',last.room,id);
+      await run(`INSERT INTO focus_sessions(id,player,minutes,subject_name,chapter,appointment_id,day,completed_at)
+        VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`,
+        sessionId,id,minutes,subject||null,chapterNumber,appointment,saudiDayKey(completed),completed);
+      if (appointment) await run('UPDATE appointments SET completed=1 WHERE id=? AND player=?',appointment,id);
     });
     await syncProfile();
   });
@@ -1017,8 +611,8 @@ app.use(express.static('public'));
 http.listen(Number(process.env.PORT || 3000),'0.0.0.0',() => console.log('Methaq listening'));
 if (bot && PUBLIC_URL && process.env.RUN_BOT === '1') {
   if (PUBLIC_URL && process.env.RUN_BOT === '1') {
-    bot.start(ctx => ctx.reply('ابدأ جلسة تركيز ثنائية مع ميثاق التركيز.', Markup.inlineKeyboard([Markup.button.webApp('افتح ميثاق التركيز',PUBLIC_URL)])));
-    bot.help(ctx => ctx.reply('افتح التطبيق عبر /start وأنشئ غرفة وشارك الدعوة مع شريكك.'));
+    bot.start(ctx => ctx.reply('مساحتك الدراسية في ميثاق التركيز: مؤقّت تركيز ومهام ومذاكرة وتقويم جامعة.', Markup.inlineKeyboard([Markup.button.webApp('افتح ميثاق التركيز',PUBLIC_URL)])));
+    bot.help(ctx => ctx.reply('افتح التطبيق عبر /start لتنظيم مهامك ومذاكرتك وجلسات تركيزك.'));
   }
   bot.catch(error => { console.error('تعذّر معالجة تحديث تليجرام.',error.name); throw error; });
   bot.launch({allowedUpdates:['message']}).catch(() => console.error('تعذّر تشغيل بوت تليجرام. تحقّق من الاتصال وإعدادات البوت.'));

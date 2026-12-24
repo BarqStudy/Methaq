@@ -5,7 +5,7 @@ import test from 'node:test';
 import { io } from 'socket.io-client';
 import { Telegram } from 'telegraf';
 
-test('runs Telegram invitations, admin changes, custom appearance, and referral rewards', {timeout:8000}, async (t) => {
+test('runs appointments, admin changes, custom appearance, and solo focus sessions', {timeout:8000}, async (t) => {
   process.env.BOT_TOKEN = 'fixture:token';
   process.env.BOT_USERNAME = 'MethaqTestBot';
   process.env.APP_SHORT_NAME = '';
@@ -58,7 +58,6 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   assert.deepEqual((await command(returning,'appointmentsList')).appointments,[]);
   assert.deepEqual((await command(returning,'textNotesList')).notes,[]);
   returning.disconnect();
-  assert.ok((await command(recipient,'prepareInvite')).error);
   assert.ok((await command(recipient,'adminList')).error);
   const hostProfile = once(host,'profile');
   await command(host,'refreshProfile');
@@ -82,18 +81,6 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   assert.ok((await command(recipient,'appointmentsList')).appointments.some(item=>item.id===peerPast.appointment.id));
   assert.deepEqual((await command(host,'appointmentsDeleteEnded')).deleted,[]);
   await command(recipient,'appointmentDelete',{appointment:peerPast.appointment.id});
-  const referral = hostDetails.referrals.code;
-  assert.match(referral,/^REF-[A-F0-9]{10}$/);
-  assert.ok((await command(host,'claimReferral',{code:referral})).error);
-  const acceptedReferral = once(host,'profile');
-  assert.deepEqual(await command(recipient,'claimReferral',{code:referral.toLowerCase()}),{ok:true});
-  assert.equal((await acceptedReferral)[0].referrals.invited,1);
-  const guestProfile = once(recipient,'profile');
-  await command(recipient,'refreshProfile');
-  const [guestDetails] = await guestProfile;
-  assert.equal(guestDetails.adminAccess,'different-account');
-  assert.equal(guestDetails.points,100);
-  assert.ok((await command(recipient,'claimReferral',{code:referral})).error);
   const students = await command(host,'adminList',{search:'@student_102'});
   assert.equal(students.students[0].id,'102');
   assert.equal('points' in students.students[0],false);
@@ -253,66 +240,26 @@ test('runs Telegram invitations, admin changes, custom appearance, and referral 
   assert.deepEqual(await command(host,'adminSetRole',{student:'102',enabled:false}),{ok:true});
   assert.equal((await demoted)[0].admin,false);
   assert.ok((await command(recipient,'adminList')).error);
-  const created = once(host,'room');
-  assert.deepEqual(await command(host,'create',{minutes:25,goal:'مراجعة الدرس'}),{ok:true});
-  const [room] = await created;
-  const direct = once(recipient,'directInvite');
-  assert.deepEqual(await command(host,'directInvite',{handle:'@student_102'}),{ok:true});
-  assert.equal((await direct)[0].code,room.id);
-  assert.deepEqual(await command(host,'prepareInvite'),{messageId:'prepared-test-message'});
-  const preparedCall=api.mock.calls.find(call=>call.arguments[0]==='savePreparedInlineMessage');
-  assert.ok(preparedCall);
-  const [method,payload] = preparedCall.arguments;
-  assert.equal(method,'savePreparedInlineMessage');
-  assert.equal(payload.user_id,101);
-  assert.equal(payload.allow_user_chats,true);
-  const [[button]] = payload.result.reply_markup.inline_keyboard;
-  assert.equal(button.text,'انضمام');
-  assert.equal(button.url,'https://t.me/MethaqTestBot?startapp='+room.id);
-
-  const joined = once(recipient,'room');
-  assert.deepEqual(await command(recipient,'join',{code:room.code.toLowerCase(),goal:'القراءة'}),{ok:true});
-  assert.equal((await joined)[0].members.length,2);
-  assert.ok((await command(host,'prepareInvite')).error);
-  const hostReady = once(recipient,'room');
-  await command(host,'ready');
-  await hostReady;
-  const active = once(recipient,'room');
-  await command(recipient,'ready');
-  const [started] = await active;
-  assert.equal(started.phase,'active');
-  const finished = new Promise(resolve=>{
-    function onRoom(next) {
-      if (next.phase!=='outcome') return;
-      host.off('room',onRoom);
-      resolve(next);
-    }
-    host.on('room',onRoom);
-  });
-  const hostReward = once(host,'profile');
-  const recipientReward = once(recipient,'profile');
-  clock.now = () => started.endAt+1;
-  const [hostResult] = await hostReward;
-  const [recipientResult] = await recipientReward;
-  assert.equal(hostResult.points,145);
-  assert.equal(recipientResult.points,145);
-  assert.equal(hostResult.referralBonus,100);
-  assert.equal(hostResult.referrals.rewarded,1);
-  assert.equal(hostResult.weekly.reduce((sum,day)=>sum+day.minutes,0),25);
-  assert.equal(recipientResult.referralBonus,100);
-  const outcome = await finished;
-  assert.equal(outcome.breakUntil,undefined);
-  const breakStarted=once(host,'room');
-  assert.deepEqual(await command(host,'outcomeBreak'),{ok:true});
-  const [breakRoom]=await breakStarted;
-  assert.equal(breakRoom.breakUntil-breakRoom.now,5*60000);
-  assert.ok((await command(recipient,'buy',{item:'owl',quantity:2})).error);
-  const inventory = once(recipient,'profile');
-  assert.deepEqual(await command(recipient,'buy',{item:'coffee',quantity:3}),{ok:true});
-  const [purchased] = await inventory;
-  assert.equal(purchased.inventory.coffee,3);
-  assert.equal(purchased.points,25);
-  clock.now = Date.now;
+  const focusAppointment=await command(host,'appointmentAdd',{title:'مذاكرة الأحياء',dueAt:Date.now()+86400000});
+  const focusProfile=once(host,'profile');
+  assert.deepEqual(await command(host,'recordFocusSession',{
+    sessionId:'solo-session-1',minutes:25,subjectName:'الأحياء',chapter:2,
+    appointmentId:focusAppointment.appointment.id,completedAt:Date.now()
+  }),{ok:true});
+  const [focusDetails]=await focusProfile;
+  assert.equal(focusDetails.minutes,25);
+  assert.equal(focusDetails.completed,1);
+  assert.equal(focusDetails.weekly.reduce((sum,day)=>sum+day.minutes,0),25);
+  assert.equal(focusDetails.focusSessions[0].subjectName,'الأحياء');
+  assert.equal('points' in focusDetails,false);
+  assert.equal((await command(host,'appointmentsList')).appointments.find(item=>item.id===focusAppointment.appointment.id).completed,1);
+  assert.deepEqual(await command(host,'recordFocusSession',{
+    sessionId:'solo-session-1',minutes:25,subjectName:'الأحياء',chapter:2,completedAt:Date.now()
+  }),{ok:true});
+  const idempotentProfile=once(host,'profile');
+  await command(host,'refreshProfile');
+  assert.equal((await idempotentProfile)[0].completed,1);
+  assert.ok((await command(host,'recordFocusSession',{sessionId:'bad',minutes:7})).error);
 
   const banned = once(recipient,'banned');
   assert.deepEqual(await command(host,'adminBan',{student:'102',banned:true}),{ok:true});

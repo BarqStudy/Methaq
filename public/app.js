@@ -1,6 +1,6 @@
 import {defaultAcademicCalendar,universityTerms,universityEventTypes} from './academic-default.js';
-import { items,sections,sectionGroups,palettes,rewards,successReward,storeArt,defaultAppearance,glassRange,durations,referralPoints,specialties,noteIcons } from './catalog.js?v=20261212-8';
-import { readReferralInvite,telegramInviteUrl } from './invite.js';
+import { palettes,defaultAppearance,glassRange,durations,specialties,noteIcons } from './catalog.js?v=20261224-1';
+import { applySessionCompletion,dueReviews,examPlan,nextFinalExam,quietProgress,todayPlan } from './study-plan.js?v=1';
 import {UNIVERSITY_GROUPS_DATA,normalizeGroupLink} from './university-directory.js?v=3';
 import {gpaPage,setupGpaCalculator} from './gpa.js?v=1';
 let directorySearch='';
@@ -40,20 +40,15 @@ const notice = document.querySelector('#notice');
 dialog.addEventListener('close',()=>{
   document.documentElement.style.setProperty('--glass-transparency',(profile?.appearance?.transparency ?? glassRange.defaultValue)+'%');
 });
-const launch = {startParam:tg?.initDataUnsafe?.start_param,hash:location.hash,search:location.search};
-const invite = null;
-let referralLaunch = readReferralInvite(launch);
 const icon = (name) => '<i aria-hidden="true" data-icon="'+name+'" style="--icon:url(/icons/'+name+'.svg)"></i>';
 setupGpaCalculator(page,icon);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = (v) => Number(v || 0).toLocaleString('en-US');
 const remainingTime=(value,now=Date.now())=>{const minutes=Math.max(0,Math.ceil((value-now)/60000));const days=Math.floor(minutes/1440);const hours=Math.floor((minutes%1440)/60);const rest=minutes%60;return [days&&num(days)+' يوم',hours&&num(hours)+' ساعة',!days&&!hours&&num(rest)+' دقيقة'].filter(Boolean).join(' و ');};
-let room, socket, user, profile, bot, shortName, clockOffset = 0, chosen = 5, tab = 'dashboard', category = 0, pact = '', inviteDismissed = false;
+let socket, user, profile, bot, shortName, clockOffset = 0, chosen = 25, tab = 'dashboard';
 let viewKey, noticeTimeout, revisited;
-let preparingInvite = false;
 let expiryTimer;
 
-let purchaseBusy = false;
 let activityDay;
 let adminData, adminSearch = '', adminBusy = false, blocked = '';
 let appointmentsData=null,appointmentsBusy=false;
@@ -119,7 +114,6 @@ function showTourStep(){
   clearTimeout(tourPositionTimer);tourPositionTimer=setTimeout(positionTour,260);
 }
 function startTour(){
-  if(room?.phase==='active')return toast('الجولة متاحة بعد انتهاء جلسة التركيز.');
   if(dialog.open)dialog.close();
   tab='home';tourIndex=0;render(true);
   requestAnimationFrame(showTourStep);
@@ -136,7 +130,7 @@ function endTour(save=true){
 function maybeStartTour(){
   let completed=Boolean(profile?.tourSeen);try{completed ||= localStorage.getItem(tourStorageKey())==='done';}catch{/* Private mode. */}
   const mobile=matchMedia('(max-width:720px)').matches;
-  if(mobile&&!completed&&!room&&!blocked)setTimeout(()=>!room&&tourIndex<0&&startTour(),700);
+  if(mobile&&!completed&&!blocked)setTimeout(()=>tourIndex<0&&startTour(),700);
 }
 addEventListener('resize',()=>tourIndex>=0&&positionTour());
 addEventListener('scroll',()=>tourIndex>=0&&requestAnimationFrame(positionTour),{passive:true});
@@ -145,16 +139,13 @@ function emit(event,payload={}) {
   socket.timeout(12000).emit(event,payload,(error,response) => {
     if (response?.error) toast(response.error);
     else if (error) return;
-    else if (['buy','equip','protect'].includes(event)) toast('تم تحديث مخزونك.');
     else if (event==='customPalette') toast('تم حفظ ألوانك.');
     else if (event==='appearance') toast('تم حفظ المظهر.');
-    else if (event==='directInvite') toast('أُرسلت الدعوة داخل ميثاق.');
     else if (event==='resetAppearance') toast('عاد المظهر إلى الإعداد الافتراضي.');
-    else if (event==='claimReferral') toast('تمت إضافة 100 نقطة لك ولصديقك.');
   });
 }
 function avatar(person) {
-  const classes = 'avatar'+(person?.equipped?.frame ? ' gold-frame':'')+'';
+  const classes = 'avatar';
   const photo = person?.photo;
   return photo && /^https:\/\//i.test(photo)
     ? '<img class="'+classes+'" src="'+esc(photo)+'" alt="" referrerpolicy="no-referrer">'
@@ -193,7 +184,7 @@ function updateAccountHighlight(advance=false) {
     {target:'appointments',text:'أضف موعدك عشان ما يفوتك'},
     {target:'notes',text:'دوّن مهامك وتابع إنجازها'}
   );
-  control.hidden=Boolean(blocked || room?.phase==='active');
+  control.hidden=Boolean(blocked);
   if (control.hidden) return;
   const label=control.querySelector('.account-highlight-label');
   const current=highlights.findIndex(item=>item.target===control.dataset.tab && item.text===label.textContent);
@@ -222,19 +213,15 @@ function account() {
 }
 const button = (action,label,type='secondary',symbol='',value='') => `<button type="button" class="${type}" data-action="${action}" data-value="${value}">${symbol ? icon(symbol):''}${label}</button>`;
 const heading = (title,caption='') => `<div class="heading"><div class="heading-copy"><h1>${title}</h1>${caption?'<p>'+caption+'</p>':''}</div></div>`;
-const isInvite = () => invite && !inviteDismissed && (!room || revisited);
-
-const breakDuration=minutes=>minutes<=25?5:minutes<=50?10:minutes<=90?12:minutes<=120?15:20;
-const dialProgress = (minutes) => minutes<=25 ? Math.max(0,minutes) : Math.min(100,25+(minutes-25)*75/155);
 // The selectable 5–180 minute range is one clockwise revolution.
 const durationDialProgress = (minutes) => Math.max(0,Math.min(100,(Number(minutes)-5)*100/175));
 function decorationStyle() {
   const key = profile?.equipped?.decoration;
-  return specialties[key] ? 'data-decoration="'+key+'" style="--decoration:'+storeArt[key]+'"' : '';
+  return specialties[key] ? 'data-decoration="'+key+'" style="--decoration:'+specialties[key][2]+'"' : '';
 }
 function decorationIcon() {
   const key = profile?.equipped?.decoration;
-  return specialties[key] ? '<span class="decoration-art" aria-hidden="true">'+icon(items[key][3])+'</span>' : '';
+  return specialties[key] ? '<span class="decoration-art" aria-hidden="true">'+icon(specialties[key][1])+'</span>' : '';
 }
 const dialHandlePosition=progress=>{const angle=progress*3.6*Math.PI/180;return `left:${50+48*Math.sin(angle)}%;top:${50-48*Math.cos(angle)}%`;};
 function dial(text,label,progress=0,interactive=false,solo=false) {
@@ -244,10 +231,11 @@ function dial(text,label,progress=0,interactive=false,solo=false) {
         ${button('pauseSolo',soloSession.pausedMs===undefined?'إيقاف مؤقت':'استئناف','solo-dial-action '+(soloSession.pausedMs===undefined?'solo-action-pause':'solo-action-resume'),soloSession.pausedMs===undefined?'circle-pause':'circle-play')}
         ${button('endSolo','إيقاف','solo-dial-action solo-action-cancel','circle-stop')}
       </div>`:''}</div>
-  ${interactive||solo?'':`<span class="satellite one">${icon('user-round')}</span><span class="satellite two">${icon('user-round')}</span>`}</div>`;
+</div>`;
 }
 const pinnedItemTypes={chapter:'مقرر',note:'ملاحظة',group:'قروب'};
-const pinnedSections={chapter:'المذاكرة',note:'ملاحظاتي',group:'قروبات الجامعة',appointment:'مواعيدي',academic:'تقويم الجامعة'};
+const pinnedSections={today:'اليوم',chapter:'المذاكرة',note:'ملاحظاتي',group:'قروبات الجامعة',appointment:'مواعيدي',academic:'تقويم الجامعة'};
+let todayRevealed=false;
 let activeDashboardPin;
 function getPinnedItems() {
   const key='methaq.pins.'+(user?.id??tg?.initDataUnsafe?.user?.id??'guest:'+guestId);
@@ -272,6 +260,7 @@ function findUniversityGroup(id) {
     .flatMap(category=>category.sections.flatMap(section=>section.entries)).find(group=>group.id===id);
 }
 function pinnedItemDetails({kind,id}) {
+  if (kind==='today') return {title:'وش عليّ اليوم؟',symbol:'list-checks',action:'openToday'};
   if (kind==='chapter') {
     const subject=chapterSubjects.find(item=>item.id===id);
     return subject&&{title:subject.name,symbol:'book-open',action:'openChapterSubject'};
@@ -375,6 +364,7 @@ function dashboard() {
           ? '<p>جرّب ميثاق من مهامي والمقرر التجريبي في المذاكرة.</p>' : ''}
       </div>
     </section>
+    ${todayCard()}
     ${dashboardPins()}
     <nav class="dashboard-shortcuts" aria-label="اختصارات ميثاق">
         ${service('chapters','book-open','المذاكرة')}
@@ -384,6 +374,7 @@ function dashboard() {
     </nav>
     <nav class="directory-entries" aria-label="أقسام إضافية">
       ${directoryRow('calculator','حساب المعدل','الفصلي والتراكمي','data-tab="gpa"')}
+      ${directoryRow('chart-no-axes-column','تقدّمي','تركيزك وشابتراتك بهدوء','data-tab="stats"')}
       ${directoryRow('users','قروبات الجامعة','','data-tab="groups"')}
     </nav>
   </div>`;
@@ -486,6 +477,123 @@ function updateChapterStudy(next,focus='#chapter-study-heading') {
   page.querySelector(focus)?.focus({preventScroll:true});
 }
 
+
+const todayKey = () => new Intl.DateTimeFormat('en-CA',{calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Riyadh'}).format(new Date());
+const focusQueueKey = () => 'methaq.pending-focus.'+(user?.id ?? tg?.initDataUnsafe?.user?.id ?? guestId);
+function pendingFocusSessions() {
+  try { const saved=JSON.parse(localStorage.getItem(focusQueueKey())); return Array.isArray(saved)?saved:[]; }
+  catch { return []; }
+}
+function savePendingFocusSessions(queue) {
+  try { localStorage.setItem(focusQueueKey(),JSON.stringify(queue.slice(-50))); } catch { /* Keep the in-memory profile update only. */ }
+}
+async function flushPendingFocusSessions() {
+  if (!socket?.connected) return;
+  const queue=pendingFocusSessions();
+  if (!queue.length) return;
+  const remaining=[];
+  for (const record of queue) {
+    try {
+      const result=await socket.timeout(6000).emitWithAck('recordFocusSession',record);
+      if (result.error) throw new Error(result.error);
+    } catch { remaining.push(record); }
+  }
+  savePendingFocusSessions(remaining);
+}
+function persistChapterSubjects() {
+  try { localStorage.setItem(chapterStudyKey,JSON.stringify({subjects:chapterSubjects})); }
+  catch { toast('تعذّر حفظ التقدم على هذا الجهاز.'); }
+}
+function startLinkedSession(link,goal) {
+  if (soloSession) return toast('عندك جلسة تركيز جارية. أنهها أولًا.');
+  if (dialog.open) dialog.close();
+  const minutes=durations.includes(chosen)?chosen:25;
+  soloSession={id:crypto.randomUUID(),endsAt:Date.now()+minutes*60000,durationMs:minutes*60000,link,goal};
+  soloControl='';
+  saveSoloSession();
+  tab='home';
+  render(true);
+  window.scrollTo({top:0,behavior:'instant'});
+  toast('بدأت جلسة تركيز: '+goal);
+}
+function finishSoloSession(session) {
+  const minutes=Math.max(5,Math.round(session.durationMs/60000/5)*5);
+  const completedAt=Math.min(Date.now(),session.endsAt||Date.now());
+  const result=applySessionCompletion({
+    subjects:chapterSubjects,
+    appointments:appointmentsData||[],
+    link:session.link||null,
+    completedDayKey:todayKey()
+  });
+  chapterSubjects=result.subjects;
+  if (chapterStudy) chapterStudy=chapterSubjects.find(subject=>subject.id===chapterStudy.id)||chapterStudy;
+  persistChapterSubjects();
+  if (appointmentsData) { appointmentsData=result.appointments; saveAppointmentsCache(); }
+  const record={
+    sessionId:session.id||crypto.randomUUID(),minutes,completedAt,
+    subjectName:session.link?.subjectName||null,
+    chapter:session.link?.chapter||null,
+    appointmentId:session.link?.kind==='appointment'?session.link.id:null
+  };
+  savePendingFocusSessions([...pendingFocusSessions(),record]);
+  flushPendingFocusSessions();
+  toast(session.goal?`أتممت جلسة التركيز: ${session.goal}`:'أتممت جلسة التركيز. أحسنت!');
+}
+function academicEventsForPlan() {
+  if (academicData.events?.length) return academicData.events;
+  return universityTerms.flatMap(([,events])=>events.map(([title,start,end])=>({
+    title,start_date:start,end_date:end||null,
+    category:universityEventTypes.find(([, , ,pattern])=>pattern.test(title))?.[0]
+  })));
+}
+function examPlanCard() {
+  const exam=nextFinalExam(academicEventsForPlan(),todayKey());
+  if (!exam) return '';
+  const plan=examPlan({subjects:chapterSubjects,examDayKey:exam.start_date,todayKey:todayKey(),sessionMinutes:25});
+  if (!plan || !plan.totalRemaining) return '';
+  const todayList=plan.today.map(item=>`${esc(item.subjectName)} · الشابتر ${num(item.chapter)}`).join('، ');
+  return `<section class="panel stack exam-plan" aria-labelledby="exam-plan-heading">
+    <div class="stats-section-head"><span class="stats-icon">${icon('calendar-clock')}</span>
+      <div><h2 id="exam-plan-heading">خطة الاختبار</h2><p>${esc(exam.title)} بعد ${num(plan.daysLeft)} يوم</p></div></div>
+    <p class="bodycopy">باقي ${num(plan.totalRemaining)} شابتر. اقتراح اليوم: ${todayList||'مراجعة خفيفة'} — ${num(plan.suggestedSessions)} جلسة × ٢٥ دقيقة.</p>
+    ${plan.today.length?button('startExamPlan','ابدأ أول جلسة اليوم','primary wide','play'):''}
+  </section>`;
+}
+function todayCard() {
+  const pinned=getPinnedItems().some(item=>item.kind==='today'&&item.id==='today');
+  if (pinned && !todayRevealed) return '';
+  const plan=todayPlan({
+    appointments:appointmentsData||[],
+    academicEvents:academicEventsForPlan(),
+    subjects:chapterSubjects,
+    todayKey:todayKey()
+  });
+  const exam=nextFinalExam(academicEventsForPlan(),todayKey());
+  const examToday=exam?examPlan({subjects:chapterSubjects,examDayKey:exam.start_date,todayKey:todayKey()}):null;
+  const studyLabel=plan.study
+    ? (plan.study.kind==='review'
+      ? `مراجعة ${plan.study.subjectName} · الشابتر ${num(plan.study.chapter)}`
+      : `${plan.study.subjectName} · الشابتر ${num(plan.study.chapter)}`)
+    : 'أضف مادة في المذاكرة لتبدأ';
+  return `<section class="panel stack today-card" aria-labelledby="today-card-heading">
+    <div class="today-card-head">
+      <div class="stats-section-head"><span class="stats-icon">${icon('list-checks')}</span>
+        <div><h2 id="today-card-heading">وش عليّ اليوم؟</h2><p>أهم ما يستحق تركيزك الآن</p></div></div>
+      ${pinControl('today','today','وش عليّ اليوم؟')}
+    </div>
+    <div class="today-rows">
+      <div class="list-row"><span>${icon('calendar-clock')} أهم مهمة</span><strong>${plan.task?esc(plan.task.title):'لا مهام مفتوحة'}</strong></div>
+      <div class="list-row"><span>${icon('calendar-days')} أقرب موعد جامعي</span><strong>${plan.academic?esc(plan.academic.title):'لا مواعيد قادمة'}</strong></div>
+      <div class="list-row"><span>${icon('book-open')} مذاكرة اليوم</span><strong>${esc(studyLabel)}</strong></div>
+      ${examToday?.today?.length?`<div class="list-row"><span>${icon('target')} خطة الاختبار</span><strong>${num(examToday.today.length)} شابتر اليوم · باقي ${num(examToday.totalRemaining)}</strong></div>`:''}
+    </div>
+    <div class="actions">
+      ${plan.study?button('startTodayStudy','ابدأ جلسة مذاكرة','primary','play'):button('addChapterSubject','أضف مادة','primary','plus')}
+      ${plan.task?button('startTodayTask','ركّز على المهمة','secondary','timer'):''}
+    </div>
+  </section>`;
+}
+
 function taskProgress(completed,total,label) {
   const percent=total?Math.round(completed/total*100):0;
   return `<div class="task-progress" role="status">
@@ -502,13 +610,25 @@ function chapterStudyCard() {
     <h2 id="chapter-study-heading" tabindex="-1">المذاكرة</h2>
     ${taskProgress(completed,total,'تقدّم مذاكرة الشابترات')}
     ${total?`<div class="chapter-checklist task-glass-list">
-        ${chapters.map(chapter=>`<label class="chapter-check-row">
-          <span>الشابتر ${num(chapter)}</span>
-          ${styledCheckbox(`data-chapter-check="${chapter}" ${checked.includes(chapter)?'checked':''}`)}
-        </label>`).join('')}
+        ${chapters.map(chapter=>`<div class="chapter-check-row">
+          <label class="chapter-check-label"><span>الشابتر ${num(chapter)}</span>
+          ${styledCheckbox(`data-chapter-check="${chapter}" ${checked.includes(chapter)?'checked':''}`)}</label>
+          ${checked.includes(chapter)?'':`<button type="button" class="secondary chapter-start" data-action="startChapterSession" data-value="${chapter}">${icon('play')} ركّز</button>`}
+        </div>`).join('')}
       </div>
 `:'<p class="bodycopy">ما فيه شابترات مذاكرة في هذه المادة.</p>'}
+    ${reviewList(chapterStudy)}
   </section>`;
+}
+function reviewList(subject) {
+  const reviews=(subject.reviews||[]).filter(review=>!review.done).sort((a,b)=>a.due.localeCompare(b.due));
+  if (!reviews.length) return '';
+  const today=todayKey();
+  return `<div class="review-list"><h3>المراجعة المتباعدة</h3>${reviews.slice(0,6).map(review=>`
+    <div class="list-row"><span>${icon('rotate-ccw')} الشابتر ${num(review.chapter)} · مراجعة ${num(review.stage+1)}</span>
+      <strong>${review.due<=today?'مستحقة اليوم':'في '+esc(review.due)}</strong>
+      ${review.due<=today?`<button type="button" class="secondary chapter-start" data-action="startReviewSession" data-value="${review.chapter}:${review.stage}">${icon('play')} راجع</button>`:''}
+    </div>`).join('')}</div>`;
 }
 
 function parseChapterList(value) {
@@ -579,6 +699,7 @@ function chaptersPage() {
       <p class="bodycopy" role="alert" id="chapter-form-error"></p>
       <button type="submit" class="primary wide">${icon('play')} ابدأ</button>
     </form>`:button('addChapterSubject','أضف مادة','primary wide','plus')}
+    ${examPlanCard()}
     ${chapterSubjects.length?swipePinHint(true):''}
     <div class="directory-entries">${chapterSubjects.map(subject=>{
       const [,color]=chapterFolderColors[chapterFolderColorKey(subject.color)];
@@ -642,7 +763,7 @@ function showSoloSwipeGuide() {
 function home() {
   return `<div class="inner focus-home">
     <section class="panel preview home-timer ${soloSession?'solo-running':''}" ${decorationStyle()} aria-labelledby="focus-timer-title">
-      <div class="preview-top"><h2 id="focus-timer-title">مؤقت التركيز</h2></div>
+      <div class="preview-top"><h2 id="focus-timer-title">مؤقت التركيز</h2>${soloSession?.goal?`<span class="tag">${icon('target')} ${esc(soloSession.goal)}</span>`:''}</div>
       ${decorationIcon()}
       ${soloSession?dial(formatClock(Math.ceil(soloRemainingMs()/1000)),soloSession.pausedMs===undefined?'الوقت المتبقي':'متوقف مؤقتًا',100*soloRemainingMs()/soloSession.durationMs,false,true):
         dial(chosen+':00','',durationDialProgress(chosen),true)}
@@ -654,77 +775,30 @@ function home() {
     ${soloSession?'':button('startSolo','ابدأ التركيز','primary wide','play')}
   </div>`;
 }
-function person(p, active=false) {
-  if (!p) return `<button type="button" class="panel person waiting-person" data-action="invite">${avatar()}<div><h3>شريك التركيز</h3><p>اضغط لإرسال رابط الدعوة</p><span class="tag">${icon('send')} دعوة عبر تليجرام</span></div></button>`;
-  const status = active ? '<span class="dot pulse"></span> يركز الآن'
-    : p.ready ? 'وافق على الميثاق' : 'بانتظار الموافقة';
-  return `<article class="panel person">${avatar(p)}<div><h3 class="student-name">${esc(p.name)} ${p.id===user?.id?' <small class="muted">(أنت)</small>':''}</h3>
-  ${p.equipped?.title?'<small class="gold">'+items[p.equipped.title][1]+'</small>':''}<p>${esc(p.goal)}</p><span class="tag">${status}</span></div></article>`;
-}
-const pair = (active) => '<div class="pair">'+person(room.members.find(p=>p.id===user?.id),active)+person(room.members.find(p=>p.id!==user?.id),active)+'</div>';
-function lobby() {
-  const me = room.members.find(p=>p.id===user?.id);
-  return `<div class="inner">${heading('غرفة الانتظار','جلسة تركيز لمدة '+num(room.minutes)+' دقيقة')}<div class="stack">${pair(false)}
-  ${invitePanel()}
-  <section class="panel"><h2>ميثاق الجلسة</h2><p class="bodycopy">أتعهد بالبقاء حاضرًا والتركيز على هدفي. تمنح المنصة كل طرف ${num(rewards.achievement)} نقطة إنجاز عند الإتمام. عند الانسحاب تُحرق حتى 20 نقطة من رصيد المنسحب، وتمنح المنصة شريكه ${num(rewards.steadfast)} نقطة صمود.</p></section>
-  ${me?.ready?'<p class="tag">وافقت على الميثاق. بانتظار شريكك.</p>':button('ready','أوافق وأنا مستعد','primary','lock-keyhole')}
-  ${button('leaveLobby','مغادرة الغرفة','plain','log-out')}</div></div>`;
-}
-function active() {
-  const partner = room.members.find(p=>p.id!==user?.id);
-  const inventory = profile?.inventory || {};
-  const request = room.pauseRequest?.until > serverNow() && room.pauseRequest;
-  return `<div class="inner theme-${profile?.equipped?.theme || 'default'}">${heading('جلسة التركيز','ابقَ حاضرًا حتى نهاية المؤقت.')}<div class="stack">
-  <div class="room-code-hero"><span>${icon('hash')} رمز الغرفة</span><strong dir="ltr">${esc(room.code)}</strong>${button('copyCode','نسخ','plain','copy')}</div>
-  <section class="panel preview active-dial" ${decorationStyle()}>${decorationIcon()}${dial('00:00','الوقت المتبقي')}</section>${pair(true)}
-  ${request ? '<section class="panel actions">'+(request.id===user.id?'بانتظار موافقة شريكك على الاستراحة.':'شريكك يطلب استراحة لمدة 3 دقائق. '+button('answerPause','أوافق','primary','','yes')+button('answerPause','متابعة الجلسة','secondary','','no'))+'</section>':''}
-  <section class="panel focus-tools stack">
-    ${(inventory.zap||inventory.coffee||inventory.pause||!room.premiumPauseUsed)?`<div class="tool-section gift-section"><div class="tool-heading">${icon('gift')}<div><h3>تفاعل مع شريكك</h3><p>لفتة صغيرة تصل إليه فورًا</p></div></div><div class="gift-grid">${inventory.zap?button('signal','صعقة التركيز','secondary gift-action','zap','zap'):''}${inventory.coffee?button('signal','إهداء قهوة','secondary gift-action','coffee','coffee'):''}${inventory.pause||(true&&!room.premiumPauseUsed)?button('requestPause','استراحة محارب','secondary gift-action','timer-reset'):''}</div></div>`:''}
-    <div class="withdraw-section"><div><strong>إنهاء الجلسة</strong><small>سيُسجّل الانسحاب في حسابك</small></div>${button('withdraw','انسحاب','danger withdraw-action','log-out')}</div>
-  </section></div></div>`;
-}
-const labels = { success:'جلسة مكتملة', steadfast:'صمود الشريك', left:'انسحاب' };
-function outcome() {
-  const result = profile?.history.find(r=>r.room===room.id);
-  if (!result) return '';
-  const succeeded = result.status==='success';
-  const left = result.status==='left';
-  return `<div class="inner">${heading(succeeded?'أتممتما الميثاق!':left?'انتهت الجلسة بانسحابك':'صمدت حتى النهاية',succeeded?'أحسنتما الالتزام بجلسة التركيز.':left?'يمكنك بدء جلسة جديدة عندما تكون مستعدًا.':'منحتك المنصة '+num(result.reward)+' نقطة تعويض صمود.') }<div class="stack">
-  <section class="panel stack"><strong class="mint">${icon('sparkles')} ${result.reward>0?'+':''}${num(result.reward)} نقطة</strong>
-  ${succeeded ? `<p class="bodycopy">${result.reward===successReward ? num(rewards.achievement)+' نقطة إنجاز · ' : ''}سلسلة الالتزام ${num(profile.streak)} يوم</p><h2>هل أنجزت هدفك؟</h2><div class="actions">${button('result','نعم',result.goal_done===1?'primary':'secondary','','yes')}${button('result','ليس بعد',result.goal_done===0?'primary':'secondary','','no')}</div>
-  ${profile.inventory.horn?button('signal','بوق الفوز','secondary','megaphone','horn'):''}` : ''}
-  ${left && profile.inventory.shield && result.old_streak && !profile.streak ? button('protect','استخدام درع الحماية','secondary','shield','shield'):''}
-  </section>
-  ${succeeded && room.breakUntil ? `<section class="panel break-card">
-    <span class="tile-icon">${icon('timer-reset')}</span><div><h2>استراحة بعد التركيز</h2><p class="bodycopy">${num(breakDuration(room.minutes))} دقيقة قبل جلستك التالية</p></div>
-    <strong class="break-time" id="break-time" dir="ltr"></strong></section>`:''}
-  <div class="actions outcome-actions">${succeeded&&!room.breakUntil?button('outcomeBreak','أخذ استراحة','secondary','timer-reset'):''}${button('goHome','إنهاء والخروج','primary','log-out')}</div></div></div>`;
-}
 const weekDay = new Intl.DateTimeFormat('ar-SA-u-nu-latn',{weekday:'short',timeZone:'UTC'});
 const sessionDate = new Intl.DateTimeFormat('ar-SA-u-nu-latn',{day:'numeric',month:'short',calendar:'gregory',timeZone:'UTC'});
 const dateFromKey = (value) => new Date(value+'T00:00:00Z');
 function stats() {
   const p = profile || {};
+  const progress=quietProgress({sessions:p.focusSessions||[],subjects:chapterSubjects,todayKey:todayKey()});
+  const delta=progress.weekDelta;
   const values = [
-    ['timer','دقائق التركيز',p.minutes,'teal'],
-    ['circle-check','جلسات مكتملة',p.completed,'blue'],
-    ['flame','أيام متتالية',p.streak,'amber']
+    ['timer','دقائق التركيز',p.minutes||progress.totalMinutes,'teal'],
+    ['circle-check','جلسات مكتملة',p.completed||0,'blue'],
+    ['book-open','شابترات منجزة',progress.chaptersDone,'amber']
   ];
-  return `<div class="inner stats-page">${heading('إحصائياتك','تابع تقدّمك في جلسات التركيز.')}
+  return `<div class="inner stats-page">${heading('تقدّمي','تقدّم هادئ يقارنك بنفسك فقط.')}
     <div class="stats-metrics">${values.map(([symbol,label,value,tone])=>`<article class="panel stats-metric tone-${tone}">
       <span class="stats-icon">${icon(symbol)}</span><strong>${num(value)}</strong><span>${label}</span></article>`).join('')}</div>
-    <div class="stats-overview">${referralCard(p)}${activityCard(p.weekly || [])}</div>
-    <section class="panel leaderboard"><div class="stats-section-head"><span class="stats-icon">${icon('trophy')}</span><div><h2>ثنائيات الصدارة</h2><p class="bodycopy">أكثر شريكين دخلا جلسات تركيز معًا.</p></div></div>
-      ${(p.leaderboard||[]).length?`<ol>${p.leaderboard.map((pair,index)=>`<li><span class="leader-rank">${num(index+1)}</span><div><strong>${esc(pair.first_name)} × ${esc(pair.second_name)}</strong><small>${num(pair.sessions)} جلسة معًا</small></div>${index===0?icon('crown'):''}</li>`).join('')}</ol>`:'<p class="bodycopy">ابدأوا الجلسات لتظهر الصدارة.</p>'}</section>
-    <section class="panel stats-history">
-      <div class="stats-section-head"><span class="stats-icon">${icon('history')}</span><h2>سجل الجلسات</h2></div>
-      ${p.history?.length?`<ul>${p.history.map(r=>{
-        const symbols = { success:'circle-check', steadfast:'shield', left:'log-out' };
-        return `<li class="stats-history-row result-${r.status}"><span class="stats-icon">${icon(symbols[r.status])}</span>
-          <div><strong>${labels[r.status]}</strong><small>${sessionDate.format(dateFromKey(r.date.slice(0,10)))} · ${num(r.minutes)} دقيقة</small></div>
-          <span class="history-reward"><bdi>${r.reward>0?'+':''}${num(r.reward)}</bdi> نقطة</span></li>`;
-      }).join('')}</ul>`:`<div class="stats-empty">${icon('clipboard-list')}<p>سجل الجلسات فارغ.</p>${button('goHome','ابدأ جلسة','secondary','arrow-left')}</div>`}
-    </section></div>`;
+    <section class="panel stack quiet-progress">
+      <div class="stats-section-head"><span class="stats-icon">${icon('chart-no-axes-column')}</span>
+        <div><h2>انتظامك الأسبوعي</h2><p>${num(progress.weekMinutes)} دقيقة هذا الأسبوع · ${num(progress.activeDaysThisWeek)} أيام نشطة</p></div></div>
+      <p class="bodycopy">${delta>0?`زدت ${num(delta)} دقيقة عن الأسبوع الماضي.`:delta<0?`أقل بـ${num(-delta)} دقيقة عن الأسبوع الماضي — جلسة قصيرة اليوم تكفي للرجوع.`:'نفس إيقاع الأسبوع الماضي.'}</p>
+      ${progress.bySubject.length?progress.bySubject.map(entry=>`<div class="list-row"><span>${esc(entry.subjectName)}</span><strong>${num(entry.minutes)} دقيقة${entry.chaptersTotal?` · ${num(entry.chaptersDone)}/${num(entry.chaptersTotal)} شابتر`:''}</strong></div>`).join(''):'<p class="bodycopy">ابدأ جلسة من مادة أو مهمة وسيظهر تقدّمك هنا.</p>'}
+    </section>
+    ${activityCard(p.weekly || [])}
+    ${examPlanCard()}
+  </div>`;
 }
 function activityCard(week) {
   const total = week.reduce((sum,entry)=>sum+entry.minutes,0);
@@ -740,68 +814,6 @@ function activityCard(week) {
     }).join('')}</div>
     <p class="chart-detail" aria-live="polite">${selected?sessionDate.format(dateFromKey(selected.day))+' · '+num(selected.minutes)+' دقيقة':total?'اضغط على يوم لعرض مدته.':'يظهر نشاطك هنا بعد أول جلسة مكتملة.'}</p>
   </section>`;
-}
-function referralCard(p) {
-  const {code,invited=0,rewarded=0,linked} = p.referrals || {};
-  const link = code && telegramInviteUrl({bot,shortName,code});
-  return `<section class="panel referral-card">
-    <div class="stats-section-head"><span class="stats-icon">${icon('gift')}</span><div><h2>دعوة الأصدقاء</h2><p>${num(referralPoints)} نقطة لك ولصديقك فور تفعيل الكود · بحد أقصى 3 أصدقاء يوميًا.</p></div></div>
-    ${code?`<div class="referral-code"><div><label for="my-referral-code">كودك الشخصي</label><input id="my-referral-code" dir="ltr" value="${esc(code)}" readonly></div>${button('copyReferralCode','نسخ الكود','secondary','copy')}</div>
-      ${link?`<div class="actions referral-links">${button('shareReferral','شارك رابط الدعوة','primary','send')}${button('copyReferralLink','نسخ الرابط','plain','link-2')}</div>`:''}`:'<p class="bodycopy">افتح ميثاق من تليجرام للحصول على كودك.</p>'}
-    <div class="referral-counts">
-      <div><strong>${num(invited)}</strong><span>أصدقاء انضموا</span></div>
-      <div><strong>${num(rewarded)}</strong><span>أكملوا أول جلسة</span></div>
-      <div><strong>${num(p.referralBonus)}</strong><span>نقاط الدعوات</span></div>
-    </div>
-    ${code && !linked && !p.completed?`<details class="claim-referral"><summary>عندك كود من صديق؟</summary>
-      <form id="claim-referral-form"><input aria-label="كود دعوة صديق" name="code" dir="ltr" maxlength="14" placeholder="REF-…" required>
-      <button class="secondary">سجّل الكود</button></form></details>`:''}
-  </section>`;
-}
-async function shareReferral(copyOnly) {
-  const code = profile?.referrals?.code;
-  if (!code) return;
-  const link = telegramInviteUrl({bot,shortName,code});
-  if (!link) return;
-  if (!copyOnly && tg?.initData) {
-    const share = new URL('https://t.me/share/url');
-    share.searchParams.set('url',link);
-    share.searchParams.set('text','انضم إلى ميثاق التركيز وسجّل دعوتك.');
-    try { tg.openTelegramLink(share.href); return; } catch { /* Fall through to clipboard. */ }
-  }
-  try {
-    await navigator.clipboard.writeText(link);
-    toast('نُسخ رابط دعوتك.');
-  } catch {
-    modal('رابط دعوتك','اضغط مطولًا على الرابط لنسخه.',
-      '<input class="referral-link-field" value="'+esc(link)+'" dir="ltr" readonly>'+button('close','إغلاق','secondary'));
-  }
-}
-function pointsWallet(){
-  const total=Number(profile?.points||0);
-  const temporary=(profile?.pointGrants||[]).reduce((sum,grant)=>sum+Number(grant.amount||0),0);
-  return `<section class="panel points-wallet"><div class="wallet-main"><span class="wallet-icon">${icon('sparkles')}</span><div><small>رصيدك الحالي</small><strong>${num(total)}</strong><span>نقطة</span></div></div><div class="wallet-details"><div><small>رصيد دائم</small><strong>${num(Math.max(0,total-temporary))}</strong></div>${temporary?`<div class="temporary-balance" data-point-expiry="${profile.pointExpiry}"><small>نقاط مؤقتة</small><strong>+${num(temporary)}</strong><span>تنتهي خلال <b>${remainingTime(profile.pointExpiry,serverNow())}</b></span></div>`:`<div><small>النقاط المؤقتة</small><strong>—</strong><span>لا يوجد رصيد منتهٍ</span></div>`}</div></section>`;
-}
-function storeSectionIntro(group){
-  const info={
-    0:['shield','الحماية والوقت','أدوات عملية تُستخدم عند الحاجة: تحمي سلسلتك، تعالج انسحابًا سابقًا، أو تمنحك استراحة داخل الجلسة. كل استخدام يستهلك قطعة من مخزونك.','منتجات قابلة للاستهلاك'],
-    2:['badge-check','الألقاب والشارات','تظهر بجانب اسمك وتمنح حسابك هوية مميزة. المشتريات العادية صالحة 3 أيام، والمشتركون يستخدمون العناصر المشمولة طوال مدة العضوية.','يُفعّل لقب أو إطار واحد'],
-    3:['gift','التفاعلات','هدايا وإشارات ترسلها لشريكك أثناء جلسة التركيز. كل إرسال يستهلك قطعة واحدة، ويمكن شراء أكثر من قطعة مسبقًا.','تُستخدم داخل الجلسة'],
-    4:['palette','الثيمات','غيّر ألوان المنصة في الوضع الليلي والنهاري.','يُفعّل ثيم واحد فقط']
-  }[group];
-  if(!info)return '';
-  return `<section class="section-explainer"><span class="section-explainer-icon">${icon(info[0])}</span><div><h2>${info[1]}</h2><p>${info[2]}</p><small>${icon('circle-check')} ${info[3]}</small></div></section>`;
-}
-function store() {
-  return `<div class="inner store-page">${heading('متجر ميثاق','استخدم نقاطك لتخصيص تجربتك.')}${pointsWallet()}
-  <div class="filters">${sections.map((label,i)=>button('filter',label,sectionGroups[i]===category?'selected':'','',sectionGroups[i])).join('')}</div>
-  ${storeSectionIntro(category)}
-  ${shopItems(category)}</div>`;
-}
-function inventoryPage(){
-  const owned=Object.entries(items).filter(([key,[group]])=>(group===2?Boolean(profile?.cosmetics?.[key]):(profile?.inventory?.[key]||0)>0)||Object.values(profile?.equipped||{}).includes(key));
-  return `<div class="inner store-page">${heading('المخزون','كل مشترياتك وعناصرك في مكان واحد.')}
-    ${owned.length?`<div class="store-grid inventory-grid">${owned.map(([key,[group,label,,symbol,desc]])=>{const count=profile?.inventory?.[key]||0;const equipped=Object.values(profile?.equipped||{}).includes(key);const expiry=profile?.cosmetics?.[key];return `<article class="panel inventory-item"><div class="inventory-visual" style="--art:${storeArt[key]}"><span class="product-icon-3d">${icon(symbol)}${icon(symbol)}</span></div><div class="inventory-copy"><h3>${label}</h3><p class="bodycopy">${desc}</p><span class="tag">${equipped?'مفعّل':expiry?'متاح حتى '+new Date(expiry).toLocaleDateString('ar-SA-u-nu-latn'):num(count)+' في المخزون'}</span></div>${[1,2,4,5].includes(group)?button('equip',equipped?'إلغاء التفعيل':'استخدم','secondary','power',key):button('useInventory','استخدم قطعة واحدة','primary','play',key)}</article>`;}).join('')}</div>`:'<section class="panel empty-state">'+icon('package-open')+'<h2>مخزونك فارغ</h2><p class="bodycopy">ستظهر هنا العناصر التي تشتريها من المتجر.</p></section>'}</div>`;
 }
 const gregorianNoteDate=value=>new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{dateStyle:'long'}).format(new Date(Number(value)));
 const hijriNoteDate=value=>new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{dateStyle:'long'}).format(new Date(Number(value)));
@@ -845,7 +857,7 @@ async function loadAcademicCalendars() {
       selectedUniversityTerm=index>=0?index:undefined;
     }
     if (!academicFilterOptions().some(([key])=>key===universityFilter)) universityFilter='all';
-    if (tab==='university'||tab==='admin'||(tab==='dashboard'&&getPinnedItems().some(item=>item.kind==='academic'))) render(true);
+    if (tab==='university'||tab==='admin'||tab==='dashboard'||tab==='chapters') render(true);
   } catch { /* Keep the built-in calendar available offline. */ }
 }
 let selectedUniversityTerm;
@@ -1188,7 +1200,8 @@ function appointmentsPage() {
     return swipeDelete(`<article tabindex="0" data-appointment-id="${esc(item.id)}" data-tone="${index%4}" class="swipe-front panel appointment-card ${item.completed?'is-completed':''}">
       <button type="button" class="appointment-check" aria-pressed="${Boolean(item.completed)}" data-action="toggleAppointment" data-value="${esc(item.id)}" aria-label="${item.completed?'إلغاء إنجاز الموعد':'إنجاز الموعد'}">${completionMark(marker,item.completed)}</button>
       <div><strong>${esc(item.title)}</strong><time>${icon('calendar-clock')} ${appointmentDate(item.due_at)}</time>${item.details?`<p>${esc(item.details)}</p>`:''}
-        ${item.reminder_at&&!status?`<time>${icon('bell')} تذكير ${appointmentDate(item.reminder_at)}</time>`:''}</div>
+        ${item.reminder_at&&!status?`<time>${icon('bell')} تذكير ${appointmentDate(item.reminder_at)}</time>`:''}
+        ${item.completed?'':`<button type="button" class="secondary appointment-start" data-action="startAppointmentSession" data-value="${esc(item.id)}">${icon('play')} ركّز عليها</button>`}</div>
       <div class="event-countdown">${status?`<span class="countdown-chip">${status}</span>`:countdown(Number(item.due_at))}</div>
     </article>`,'confirmDeleteAppointment',item.id,'حذف الموعد','appointment');
   }).join('');
@@ -1241,69 +1254,6 @@ function settingsPage(){const cards=Object.entries(specialties).map(([key,[label
     <button type="button" class="theme-gallery-card specialty-choice" data-action="selectNeutralTheme" data-value="${mode}" aria-pressed="${isNeutralTheme(mode)}" style="--theme-a:${first};--theme-b:${second}">
       <span class="theme-status"></span><span class="theme-mini specialty-mini">${icon(symbol)}</span><strong>${label}</strong>
     </button>`).join('')}${cards}</div></section>${completionGallery()}${progressGallery()}<section class="panel appearance-overview settings-share"><h2>شارك ميثاق</h2><button class="share-morph" type="button" data-action="copyPlatform" aria-label="نسخ رابط ميثاق"><span class="share-morph-icon" aria-hidden="true">${icon('copy')}${icon('check')}</span><span class="share-morph-label" aria-hidden="true"><span>نسخ الرابط</span><span>تم النسخ</span></span></button></section></div>`;}
-function shopItems(groupIndex) {
-  const p = profile;
-  return `<p class="bodycopy section-rule">${icon('layers')} ${[1,2,4,5].includes(groupIndex)?'في هذا القسم يُفعّل منتج واحد فقط.':'في هذا القسم يُستخدم منتج واحد في كل مرة.'}</p>
-    <div class="store-grid product-grid">${Object.entries(items).filter(([key,x])=>key!=='marathon' && x[0]===groupIndex).map(([key,[group,label,cost,symbol,desc]])=>{
-    const count = p?.inventory[key] || 0;
-    const expires = p?.cosmetics?.[key];
-    const collectible = [1,2,4,5].includes(group);
-    const included=[1,2,4].includes(group);
-    const available = collectible && (included || (group===2 ? expires : count));
-    const equipped = Object.values(p?.equipped || {}).includes(key);
-    const detail = included ? 'مجاني' : group===2 && expires
-      ? 'متاح حتى '+new Date(expires).toLocaleDateString('ar-u-nu-latn') : num(cost)+' نقطة'+(group===2?' · صالح 3 أيام':count?' · في المخزون '+num(count):'');
-    return `<article class="panel store-item">
-      <div class="store-art art-${key}" style="--art:${storeArt[key]}"><span class="product-icon-3d">${icon(symbol)}${icon(symbol)}</span></div>
-      <h3>${label}</h3><p class="bodycopy">${desc}</p><span class="gold">${detail}</span>
-      <div class="store-controls">${available?button('equip',equipped?'إلغاء التفعيل':'تفعيل',equipped?'primary':'secondary','',key):`
-        <form class="buy-form" data-item="${key}">
-          ${!collectible?`<label>الكمية <span class="quantity-stepper">${button('quantityMinus','−','plain','','')}<input name="quantity" type="number" min="1" step="1" value="1" required inputmode="numeric">${button('quantityPlus','+','plain','','')}</span></label>`:''}
-          <button class="secondary" aria-label="شراء ${label}">${icon('shopping-cart')} شراء</button>
-        </form>`}
-      ${key==='eraser'&&count?button('protect','استخدام','plain','',key):''}</div></article>`;
-  }).join('')}</div>`;
-}
-
-function purchasePreference() {
-  return 'methaq.purchase-confirmation.'+(user?.id || guestId);
-}
-function purchasePrompt(item, quantity) {
-  if (purchaseBusy) return;
-  const [,label,price] = items[item];
-  if (Number(localStorage.getItem(purchasePreference())) > Date.now()) return purchase(item,quantity);
-  dialog.innerHTML = `<form id="confirm-purchase-form" class="stack purchase-warning" data-item="${item}" data-quantity="${quantity}">
-    <span class="tile-icon">${icon('triangle-alert')}</span><h2>تأكيد عملية الشراء</h2>
-    <p class="bodycopy">${label} × ${num(quantity)} · الإجمالي ${num(quantity*price)} نقطة</p>
-    <label class="purchase-choice">${styledCheckbox('name="skip"')} اشترِ مباشرة لمدة أسبوع دون عرض هذا التنبيه</label>
-    <div class="actions"><button class="primary">تأكيد الشراء</button>${button('close','إلغاء','secondary')}</div>
-  </form>`;
-  if (!dialog.open) openBottomSheet(dialog);
-}
-async function purchase(item, quantity, skip=false) {
-  if (purchaseBusy) return;
-  if (!socket?.connected) return toast('الاتصال غير متاح حاليًا.');
-  purchaseBusy = true;
-  try {
-    const result = await socket.timeout(5000).emitWithAck('buy',{item,quantity});
-    if (result.error) throw new Error(result.error);
-    if (skip) localStorage.setItem(purchasePreference(),Date.now()+7*86400000);
-    toast('تم الشراء وتحديث مخزونك.');
-  } catch (error) {
-    toast(error.message || 'تعذّر إتمام الشراء.');
-  } finally {
-    purchaseBusy=false;
-  }
-}
-dialog.addEventListener('submit',event=>{
-  const form = event.target;
-  if (form.id!=='confirm-purchase-form') return;
-  event.preventDefault();
-  const skip = new FormData(form).has('skip');
-  dialog.close();
-  purchase(form.dataset.item, Number(form.dataset.quantity),skip);
-});
-
 function universityGroupCategories() {
   return Object.entries(UNIVERSITY_GROUPS_DATA).map(([key,category])=>{
     const entries=customUniversityGroups.filter(group=>group.category===key);
@@ -1491,7 +1441,7 @@ function adminPage() {
     <div class="stack">${adminAcademicForms()}${adminAddGroupForm()}${adminGroupLinkForm()}<section class="panel stack"><h2>الطلاب</h2>
       <form id="admin-unban-form" class="join-code">
         <label class="field">رفع الحظر أو استعادة الحساب<input name="account" dir="ltr" maxlength="33" placeholder="@username / ID" required></label>
-        <button type="submit" class="secondary">${icon('unlock')} استعادة الوصول</button>
+        <button type="submit" class="secondary">${icon('lock-open')} استعادة الوصول</button>
       </form>
       <form id="admin-search-form" class="join-code"><label class="field">ابحث عن طالب<input name="search" value="${esc(adminSearch)}" placeholder="الاسم أو @username أو معرّف تليجرام"></label>
       <button class="secondary">${icon('search')} بحث</button></form>
@@ -1652,15 +1602,12 @@ dialog.addEventListener('submit',async event=>{
 });
 
 async function toggleEquip(item) {
-  if(!profile?.equipped||!items[item])return;
-  const category=items[item][0];
-  const slot=category===5?'celebration':category===4?'decoration':category===1?'theme':item==='frame'?'frame':'title';
+  if(!profile?.equipped||!specialties[item])return;
   const previous={...profile.equipped};
-  profile.equipped={...profile.equipped,[slot]:profile.equipped[slot]===item?null:item};
-  if(category===2&&profile.equipped[slot])delete profile.equipped[slot==='title'?'frame':'title'];
+  profile.equipped=profile.equipped.decoration===item?{}:{decoration:item};
   visualUpdatePending=true;
   applyAppearance();render(true);
-  if (category===4) animateAppearanceSurfaces();
+  animateAppearanceSurfaces();
   tg?.HapticFeedback?.selectionChanged();
   try{
     const response=await socket.timeout(5000).emitWithAck('equip',{item});
@@ -1732,17 +1679,15 @@ function render(force=false) {
   account();
   applyAppearance();
   const back=document.querySelector('#header-back');
-  back.inert=tab==='dashboard'||room?.phase==='active';
+  back.inert=tab==='dashboard';
   document.querySelectorAll('[data-tab]').forEach(b => {
-    if (room?.phase==='active' && b.dataset.tab!=='home') b.setAttribute('aria-disabled','true');
-    else b.removeAttribute('aria-disabled');
-    if (b.dataset.tab===tab || (b.closest('.dock') && ((tab==='rooms' && b.dataset.tab==='home') || (tab==='notes' && b.dataset.tab==='appointments')))) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+    b.removeAttribute('aria-disabled');
+    if (b.dataset.tab===tab || (b.closest('.dock') && tab==='notes' && b.dataset.tab==='appointments')) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
   positionDockIndicator();
-  const phase = !revisited && room?.phase;
-  const key = [tab,phase,room?.id,isInvite()].join('|');
-  if (force || key!==viewKey || ['active','lobby','outcome'].includes(phase)) {
-    const content = blocked ? '<div class="inner">'+heading(esc(blocked),'تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='gpa'?gpaPage(heading,icon):tab==='admin'?adminPage():tab==='chapters'?chaptersPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='groups'?directoryPage():tab==='notes'?textNotesPage():tab==='settings'?settingsPage():phase==='lobby'?lobby():phase==='active'?active():phase==='outcome'?outcome():home();
+  const key = tab;
+  if (force || key!==viewKey) {
+    const content = blocked ? '<div class="inner">'+heading(esc(blocked),'تواصل مع مشرف ميثاق للمساعدة.')+'</div>' : tab==='dashboard'?dashboard():tab==='gpa'?gpaPage(heading,icon):tab==='admin'?adminPage():tab==='chapters'?chaptersPage():tab==='university'?universityPage():tab==='appointments'?appointmentsPage():tab==='groups'?directoryPage():tab==='notes'?textNotesPage():tab==='settings'?settingsPage():tab==='stats'?stats():home();
     if (page.dataset.content !== content) {
       const previous = document.activeElement;
       const selector = previous?.dataset.action && '[data-action="'+previous.dataset.action+'"][data-value="'+previous.dataset.value+'"]';
@@ -1790,12 +1735,12 @@ function updateClock() {
   if (soloSession) {
     const remaining=soloRemainingMs();
     const soloClock=document.querySelector('#solo-clock');
-    if (!remaining) {
+    if (!remaining && soloSession.pausedMs===undefined) {
+      const finished=soloSession;
       clearSoloSession();
-      if (soloClock) {
-        render(true);
-        return;
-      }
+      finishSoloSession(finished);
+      render(true);
+      return;
     } else if (soloClock) {
       const time=formatClock(Math.ceil(remaining/1000));
       if (soloClock.textContent!==time) soloClock.textContent=time;
@@ -1813,26 +1758,6 @@ function updateClock() {
     const label = countdownText(Number(element.dataset.countdown),countdownNow);
     if (element.textContent!==label) element.textContent=label;
   });
-  const current=serverNow();
-  document.querySelectorAll('[data-point-expiry]').forEach(element=>{const label=element.querySelector('b');if(label)label.textContent=remainingTime(Number(element.dataset.pointExpiry),current);});
-  document.querySelectorAll('[data-membership-until]').forEach(element=>element.textContent=remainingTime(Number(element.dataset.membershipUntil),current));
-  const rest = document.querySelector('#break-time');
-  if (rest && room?.breakUntil) {
-    const seconds = Math.max(0,Math.ceil((room.breakUntil-serverNow())/1000));
-    rest.textContent = seconds>0 ? formatClock(seconds) : 'انتهت الاستراحة';
-  }
-  const digits = document.querySelector('#digits');
-  if (!digits || tab!=='home' || room?.phase!=='active') return;
-  const now = current;
-  const counting = now < room.startsAt;
-  const paused = now < room.pauseUntil;
-  const remaining = Math.max(0,(counting?room.startsAt:paused?room.pauseUntil:room.endAt)-now);
-  const value = Math.ceil(remaining/1000);
-  const completed=!counting&&!paused&&value===0;
-  digits.textContent = completed?'✓':counting ? String(value) : formatClock(value);
-  document.querySelector('#dial-label').textContent = completed?'اكتملت الجلسة':counting?'تبدأ الجلسة خلال':paused?'وقت الاستراحة':'الوقت المتبقي';
-  const focusRemaining = counting ? room.endAt-room.startsAt : room.endAt-(paused ? room.pauseUntil : now);
-  digits.closest('.dial').style.setProperty('--progress',dialProgress(focusRemaining/60000));
 }
 setInterval(updateClock,100);
 function showAppointmentReminder() {
@@ -2013,82 +1938,6 @@ function modal(title,text,buttons) {
   dialog.innerHTML = `<div class="stack"><h2>${title}</h2><p class="bodycopy">${text}</p><div class="actions">${buttons}</div></div>`;
   if (!dialog.open) openBottomSheet(dialog);
 }
-async function submitGoalResult(done){
-  if(!socket?.connected)return toast('الاتصال غير متاح حاليًا.');
-  try{
-    const response=await socket.timeout(6000).emitWithAck('result',{done});
-    if(response?.error)throw new Error(response.error);
-    if(done){
-      revisited=true;socket.emit('dismissOutcome',{},()=>{});room=null;tab='home';render(true);window.scrollTo({top:0,behavior:'instant'});
-    }else{
-      modal('نكمل الهدف بجلسة جديدة؟','ما أنجزته اليوم خطوة ممتازة. أنشئ غرفة جديدة وأكمل هدفك مع شريك تركيز.',button('newGoalSession','إنشاء غرفة جديدة','primary','plus')+button('close','البقاء هنا','secondary'));
-    }
-  }catch(error){toast(error.message||'تعذّر حفظ إجابتك.');}
-}
-const vibe = () => {
-  if (tg?.initData) tg.HapticFeedback?.impactOccurred('medium');
-  else navigator.vibrate?.(120);
-};
-function showGiftMoment(data={}) {
-  const labels={coffee:['coffee','كوب قهوة'],zap:['zap','صعقة تركيز'],horn:['sparkles','بوق الفوز']};
-  const [symbol,label]=labels[data.item]||['gift','هدية'];
-  document.querySelector('.gift-moment')?.remove();
-  const moment=document.createElement('div');
-  moment.className='gift-moment';
-  moment.setAttribute('role','status');
-  moment.innerHTML=`<div class="gift-confetti" aria-hidden="true">${'<i></i>'.repeat(12)}</div><div class="gift-orbit">${icon(symbol)}</div><small>${esc(data.from)} أهدى ${esc(data.to)}</small><strong>${label}</strong><span>وصلت اللفتة بنجاح</span>`;
-  document.body.append(moment);
-  vibe();
-  setTimeout(()=>{moment.classList.add('leaving');setTimeout(()=>moment.remove(),450);},3400);
-}
-function invitePanel(){
-  if(room.members.length===2)return '';
-  return `<section class="panel stack invite-options"><h2>طرق دعوة إضافية</h2><p class="bodycopy">أضف شريكك داخل ميثاق أو شاركه رمز الغرفة.</p>
-    <div class="invite-code"><label>رمز الغرفة<input id="invite-code" dir="ltr" value="${esc(room.code)}" readonly></label>${button('copyCode','نسخ الرمز','secondary','copy')}</div>
-    ${tg?.initData?`<form id="direct-invite-form" class="join-code"><label class="field">إضافة بالمعرف<input name="handle" dir="ltr" placeholder="@username" maxlength="33" required></label><button class="secondary">${icon('user-round-plus')} إضافة</button></form>`:''}
-    <p class="bodycopy invite-reward-note">${icon('gift')} بمجرد انضمام صديقك، تحصلان على ${num(referralPoints)} نقطة لكل واحد.</p></section>`;
-}
-function showCopied(control){
-  if(!control)return;
-  const original=control.innerHTML;
-  control.classList.add('copy-success');
-  control.innerHTML=icon('check')+' تم النسخ';
-  clearTimeout(control._copyTimer);
-  control._copyTimer=setTimeout(()=>{if(control.isConnected){control.classList.remove('copy-success');control.innerHTML=original;}},1800);
-}
-async function copyInvite(selector, message, control) {
-  const field = document.querySelector(selector);
-  if (!field) return;
-  try {
-    await navigator.clipboard.writeText(field.value);
-    showCopied(control);
-    toast(message);
-  } catch {
-    field.focus();
-    field.select();
-    field.setSelectionRange(0,field.value.length);
-    toast('اضغط مطولًا على الحقل واختر «نسخ».');
-  }
-}
-async function shareInvite(button) {
-  if (preparingInvite) return;
-  if (!tg?.isVersionAtLeast?.('8.0') || typeof tg.shareMessage !== 'function') {
-    return toast('حدّث تطبيق تليجرام لإرسال دعوة بزر انضمام.');
-  }
-  if (!socket?.connected) return toast('الاتصال غير متاح حاليًا.');
-  preparingInvite = true;
-  button.disabled = true;
-  try {
-    const { messageId,error } = await socket.timeout(10000).emitWithAck('prepareInvite',{});
-    if (!messageId) return toast(error || 'تعذّر تجهيز الدعوة.');
-    tg.shareMessage(messageId,sent=>{if(sent){if(dialog.open)dialog.close();toast('أُرسلت الدعوة.');}});
-  } catch {
-    toast('تعذّر فتح مشاركة الدعوة. جرّب مرة أخرى.');
-  } finally {
-    preparingInvite = false;
-    button.disabled = false;
-  }
-}
 document.addEventListener('click',event=>{
   if (soloControl && !event.target.closest('.solo-dial-trigger,#solo-dial-controls')) revealSoloControl('');
   const revealed=page.querySelector(revealedSwipeSelector);
@@ -2098,7 +1947,6 @@ document.addEventListener('click',event=>{
   if (blocked) return;
   const nav = event.target.closest('[data-tab]');
   if (nav) {
-    if (room?.phase==='active' && nav.dataset.tab!=='home') return toast('التنقل متاح بعد انتهاء جلسة التركيز.');
     if (tab!==nav.dataset.tab) {
       tab=nav.dataset.tab;
       render();
@@ -2332,10 +2180,32 @@ document.addEventListener('click',event=>{
     showPastUniversityEvents=!showPastUniversityEvents;
     render(true);
   }
+  else if(action==='startAppointmentSession'||action==='startTodayTask'){
+    const item=action==='startTodayTask'
+      ? todayPlan({appointments:appointmentsData||[],subjects:chapterSubjects,todayKey:todayKey()}).task
+      : (appointmentsData||[]).find(entry=>entry.id===value);
+    if (!item) return toast('المهمة غير متاحة.');
+    startLinkedSession({kind:'appointment',id:item.id},item.title);
+  }
+  else if(action==='startChapterSession'&&chapterStudy){
+    const chapter=Number(value);
+    startLinkedSession({kind:'chapter',subjectId:chapterStudy.id,subjectName:chapterStudy.name,chapter},`${chapterStudy.name} · الشابتر ${num(chapter)}`);
+  }
+  else if(action==='startReviewSession'&&chapterStudy){
+    const [chapter,stage]=value.split(':').map(Number);
+    startLinkedSession({kind:'review',subjectId:chapterStudy.id,subjectName:chapterStudy.name,chapter,stage},`مراجعة ${chapterStudy.name} · الشابتر ${num(chapter)}`);
+  }
+  else if(action==='startTodayStudy'||action==='startExamPlan'){
+    const study=action==='startExamPlan'
+      ? (()=>{const exam=nextFinalExam(academicEventsForPlan(),todayKey());const plan=exam?examPlan({subjects:chapterSubjects,examDayKey:exam.start_date,todayKey:todayKey()}):null;const first=plan?.today?.[0];return first?{kind:'chapter',...first}:null;})()
+      : todayPlan({appointments:appointmentsData||[],subjects:chapterSubjects,todayKey:todayKey()}).study;
+    if (!study) return toast('لا توجد مذاكرة مقترحة اليوم.');
+    startLinkedSession(study,`${study.kind==='review'?'مراجعة ':''}${study.subjectName} · الشابتر ${num(study.chapter)}`);
+  }
   else if(action==='startSolo'){
     if (soloSession) return;
     const durationMs=chosen*60000;
-    soloSession={endsAt:Date.now()+durationMs,durationMs};
+    soloSession={id:crypto.randomUUID(),endsAt:Date.now()+durationMs,durationMs};
     soloControl='';
     saveSoloSession();
     render(true);
@@ -2468,7 +2338,6 @@ document.addEventListener('click',event=>{
   else if (action==='duration') {
     chosen=+value; render(true);
   } else if(action==='headerBack'){
-    if(room?.phase==='active')return;
     if(tab==='chapters' && (chapterStudy || addingChapterSubject)){
       chapterStudy=null;
       addingChapterSubject=false;
@@ -2520,17 +2389,9 @@ document.addEventListener('click',event=>{
     }).catch(error=>toast(error.message||'تعذّر تفعيل الثيم.')).finally(()=>{b.disabled=false;});
   }
   else if(action==='equip')toggleEquip(value);
-  else if(action==='useInventory'){
-    if(value==='shield'||value==='eraser')emit('protect',{item:value});
-    else if(value==='pause')emit('requestPause');
-    else if(['zap','coffee','horn'].includes(value))emit('signal',{item:value});
-  }
-  else if(action==='quantityMinus'||action==='quantityPlus'){
-    const input=b.closest('.buy-form')?.querySelector('[name="quantity"]');if(input)input.value=Math.max(1,Number(input.value||1)+(action==='quantityPlus'?1:-1));
-  }
   else if(action==='backPage'){tab='home';render();window.scrollTo({top:0,behavior:'instant'});}
   else if (action==='openAdmin') {
-    if (!profile?.admin || room?.phase==='active') return;
+    if (!profile?.admin) return;
     if (dialog.open) dialog.close();
     tab='admin'; render(); window.scrollTo({top:0,behavior:'instant'});
     adminRequest('adminList',{search:adminSearch});
@@ -2562,16 +2423,8 @@ document.addEventListener('click',event=>{
   else if (action==='adminCopy') {
     navigator.clipboard?.writeText(value).then(()=>toast('نُسخ الكود.'),()=>toast('حدد الكود وانسخه يدويًا.'));
   }
-  else if (action==='goHome') { if(room?.phase==='outcome'){revisited=true;emit('dismissOutcome');room=null;}tab='home'; render(true); window.scrollTo({top:0,behavior:'instant'}); }
+  else if (action==='goHome') { tab='home'; render(true); window.scrollTo({top:0,behavior:'instant'}); }
   else if (action==='activityDay') { activityDay=value; render(true); }
-  else if (action==='copyReferralCode') copyInvite('#my-referral-code','نُسخ كود دعوتك.',b);
-  else if (action==='copyReferralLink' || action==='shareReferral') shareReferral(action==='copyReferralLink');
-  else if (action==='ignore') { inviteDismissed=true; render(true); }
-  else if (action==='invite') shareInvite(b);
-  else if (action==='copyInvite') copyInvite('#invite-url','نُسخ رابط الدعوة.',b);
-  else if (action==='copyCode') {const field=document.querySelector('#invite-code');if(field)copyInvite('#invite-code','نُسخ رمز الغرفة.',b);else navigator.clipboard?.writeText(room?.code||'').then(()=>{showCopied(b);toast('نُسخ رمز الغرفة.');});}
-  else if (action==='filter') { category=+value; render(true); }
-  else if (action==='withdraw') modal('هل تريد الانسحاب؟','يُسجّل الانسحاب وتُخصم حتى 20 نقطة من رصيدك.',button('confirmWithdraw','تأكيد الانسحاب','danger')+button('close','متابعة التركيز','secondary'));
   else if(action==='requestAdminRemoval'){
     const student=value;
     if (dialog.open) return;
@@ -2588,13 +2441,7 @@ document.addEventListener('click',event=>{
     adminRequest('adminBan',{student:value,banned:true,removed:true});
   }
   else if (action==='close') dialog.close();
-  else if (action==='confirmWithdraw') { dialog.close(); emit('withdraw'); }
-  else if (action==='reset') { revisited=true;emit('dismissOutcome');room=null;tab='home';render(true); }
-  else if (action==='outcomeBreak') emit('outcomeBreak');
-  else if (action==='answerPause') emit(action,{accept:value==='yes'});
-  else if (action==='result') submitGoalResult(value==='yes');
-  else if (action==='newGoalSession') {if(dialog.open)dialog.close();revisited=true;emit('dismissOutcome');room=null;tab='home';render(true);window.scrollTo({top:0,behavior:'instant'});}
-  else emit(action,{item:value});
+  else if (action==='openToday') { todayRevealed=true; tab='dashboard'; render(true); }
 });
 let dashboardPinSwipe, suppressPinClick=false;
 page.addEventListener('pointerdown',event=>{
@@ -2767,12 +2614,18 @@ page.addEventListener('change',event=>{
   const control=event.target;
   if (chapterStudy && control.matches('[data-chapter-check]')) {
     const chapter=Number(control.dataset.chapterCheck);
-    const checked=control.checked ? [...chapterStudy.checked,chapter] : chapterStudy.checked.filter(item=>item!==chapter);
-    updateChapterStudy({...chapterStudy,checked},`[data-chapter-check="${chapter}"]`);
+    if (control.checked) {
+      const result=applySessionCompletion({subjects:chapterSubjects,link:{kind:'chapter',subjectId:chapterStudy.id,subjectName:chapterStudy.name,chapter},completedDayKey:todayKey()});
+      chapterSubjects=result.subjects;
+      const subject=chapterSubjects.find(item=>item.id===chapterStudy.id);
+      updateChapterStudy(subject,`[data-chapter-check="${chapter}"]`);
+      toast('أنجزت الشابتر. جدوِلت مراجعته بعد يوم و٣ و٧ أيام.');
+    } else {
+      const checked=chapterStudy.checked.filter(item=>item!==chapter);
+      const reviews=(chapterStudy.reviews||[]).filter(review=>review.chapter!==chapter||review.done);
+      updateChapterStudy({...chapterStudy,checked,reviews},`[data-chapter-check="${chapter}"]`);
+    }
   }
-});
-page.addEventListener('input',event=>{
-  if (event.target.name==='pact') pact=event.target.value;
 });
 page.addEventListener('change',event=>{
   const form=event.target.closest('#admin-group-link-form');
@@ -2858,16 +2711,6 @@ page.addEventListener('submit',event=>{
     saveGroupLink(formElement);
     return;
   }
-  if (formElement.id==='claim-referral-form') {
-    event.preventDefault();
-    emit('claimReferral',{code:new FormData(formElement).get('code')});
-    return;
-  }
-  if (formElement.classList.contains('buy-form')) {
-    event.preventDefault();
-    purchasePrompt(formElement.dataset.item,Number(new FormData(formElement).get('quantity') || 1));
-    return;
-  }
   if (formElement.id==='admin-unban-form') {
     event.preventDefault();
     if (!socket?.connected) return toast('الاتصال غير متاح.');
@@ -2910,7 +2753,6 @@ setInterval(()=>updateAccountHighlight(true),5000);
 socket = window.io({auth:{initData:tg?.initData,guest:guestId,name}});
 function showBan(message) {
   blocked=message;
-  room=null;
   if (dialog.open) dialog.close();
   toast(message);
   render(true);
@@ -2923,28 +2765,26 @@ loadGroupLinks();
 socket.on('universityGroupLinkChanged',loadGroupLinks);
 socket.on('academicCalendarsChanged',loadAcademicCalendars);
 socket.on('connect',()=>{
+  flushPendingFocusSessions();
   loadAcademicCalendars();
   loadGroupLinks();
   if(/timeout|الاتصال|انقطع/i.test(notice.textContent))notice.textContent='';
 });
 function updateProfile(data) {
-  const bonus = profile ? data.referralBonus - profile.referralBonus : 0;
-  if (bonus>0) toast('وصلتك '+num(bonus)+' نقطة من دعوة صديق.');
   const optimistic=visualUpdatePending&&profile?{appearance:profile.appearance,equipped:profile.equipped}:null;
   if(optimistic)data={...data,...optimistic};
   const adminAccessChanged = profile?.admin !== data.admin || profile?.adminAccess !== data.adminAccess;
   profile = data;
   if (tab==='admin' && !profile.admin) { tab='home'; adminData=null; }
   if(user?.id){
-    const cached={points:data.points,pointGrants:data.pointGrants,pointExpiry:data.pointExpiry,streak:data.streak,inventory:data.inventory,equipped:data.equipped,plan:data.plan,cosmetics:data.cosmetics,appearance:data.appearance,reliability:data.reliability,completed:data.completed,minutes:data.minutes,left:data.left,tourSeen:data.tourSeen,now:data.now};
+    const cached={equipped:data.equipped,plan:data.plan,appearance:data.appearance,completed:data.completed,minutes:data.minutes,weekly:data.weekly,focusSessions:data.focusSessions,tourSeen:data.tourSeen,now:data.now};
     try{localStorage.setItem('methaq.profile.'+user.id,JSON.stringify(cached));}catch{/* Storage can be unavailable in private mode. */}
   }
   clearTimeout(expiryTimer);
-  const expires = [data.plan?.until,data.pointExpiry,...Object.values(data.cosmetics || {})].filter(value=>value>data.now);
+  const expires = [data.plan?.until].filter(value=>value>data.now);
   if (expires.length) expiryTimer = setTimeout(()=>emit('refreshProfile'),Math.min(2147483647,Math.min(...expires)-data.now+250));
   if(visualUpdatePending){account();applyAppearance();}
   else render(true);
-  if(referralLaunch&&data.referrals?.code){const code=referralLaunch;referralLaunch=null;emit('claimReferral',{code});}
   const adminSlot = dialog.querySelector('[data-settings-admin]');
   if (adminAccessChanged && adminSlot) adminSlot.innerHTML = settingsAdminAccess();
 }
@@ -2964,10 +2804,6 @@ socket.on('hello', data=>{
   maybeStartTour();
 });
 socket.on('profile',updateProfile);
-socket.on('signal',kind=>{
-  if(kind==='nudge')return;
-});
-socket.on('giftMoment',showGiftMoment);
 function openBottomSheet(sheet) {
   const existing=sheet.querySelector(':scope > .sheet-grabber');
   if (existing && sheet.open) return;
